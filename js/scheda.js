@@ -162,19 +162,24 @@ MR.scheda = (function () {
 
   // ------------------------------------------------ apertura
   async function apri(l, ctx) {
-    aperta = { luogo: l, ctx };
+    aperta = { luogo: l, ctx, v: null };
     const p = $('pannello');
     p.className = 'scheda aperta';
+    p.scrollTop = 0;
     const k = chiave(l);
     const pronta = pronte.get(k);
-    if (pronta && Date.now() - pronta.ora < MR.meteo.VALIDITA_MS) { disegna(l, ctx, pronta); return; }
+    if (pronta && Date.now() - pronta.ora < MR.meteo.VALIDITA_MS) {
+      aperta.v = pronta;
+      disegna(l, ctx, pronta);
+      aggiungiExtra(l, pronta); // stazione e valanghe anche quando la scheda è già in memoria
+      return;
+    }
     disegnaAttesa(l, ctx);
     if (!inCorso.has(k)) inCorso.set(k, scarica(l).finally(() => inCorso.delete(k)));
     try {
       const v = await inCorso.get(k);
       if (!v.vecchio) pronte.set(k, v);
-      if (aperta && aperta.luogo === l) disegna(l, aperta.ctx, v);
-      if (aperta && aperta.luogo === l) aggiungiExtra(l, v);
+      if (aperta && aperta.luogo === l) { aperta.v = v; disegna(l, aperta.ctx, v); aggiungiExtra(l, v); }
     } catch (e) {
       if (aperta && aperta.luogo === l) {
         $('scheda-corpo').innerHTML = '<p class="avviso-errore">Non riesco a scaricare la scheda: ' + esc(e.message) + '</p>';
@@ -193,9 +198,10 @@ MR.scheda = (function () {
       '<button type="button" class="bottone-piccolo stella" id="stella" aria-pressed="' + (MR.preferiti && MR.preferiti.contiene(l)) + '">' +
       (MR.preferiti && MR.preferiti.contiene(l) ? '★ Preferito' : '☆ Preferiti') + '</button>' +
       '<button type="button" class="bottone-piccolo" id="al-confronto"' + (nelConfronto ? ' aria-pressed="true"' : '') + '>' +
-      (nelConfronto ? '✓ Nel confronto' : '+ Confronta') + '</button></div>' +
-      '<p class="nota">' + esc(l.r) + (l.p ? ' · ' + esc(l.p) : '') + ' · ' + TIPI[l.t] + (l.s && l.s !== TIPI[l.t] ? ' (' + esc(l.s) + ')' : '') +
-      (ok(quota) ? ' · ' + quota + ' m' : '') + (v && v.posto ? ' · ' + esc(v.posto.tipo) : '') + '</p></div>';
+      (nelConfronto ? '✓ Nel confronto' : '+ Confronta') + '</button></div></div>' +
+      // la riga con regione e quota scorre via: la parte fissa in alto resta piccola (conta sul telefono)
+      '<p class="nota info-posto">' + esc(l.r || '') + (l.p ? ' · ' + esc(l.p) : '') + ' · ' + esc(TIPI[l.t] || 'posto') + (l.s && l.s !== TIPI[l.t] ? ' (' + esc(l.s) + ')' : '') +
+      (typeof quota === 'number' ? ' · ' + Math.round(quota) + ' m' : '') + (v && v.posto ? ' · ' + esc(v.posto.tipo) : '') + '</p>';
   }
   function collegaTesta(l, ctx) {
     $('torna').addEventListener('click', () => { chiudi(); ctx.torna(); });
@@ -223,7 +229,7 @@ MR.scheda = (function () {
 
   // ------------------------------------------------ disegno
   function etichetta(g) {
-    if (g.rel === -1) return 'Ieri'; if (g.rel === 0) return 'Oggi'; if (g.rel === 1) return 'Domani';
+    if (g.rel === -1) return 'Ieri'; if (g.rel === 0) return 'Oggi'; if (g.rel === 1) return 'Domani'; if (g.rel === 2) return 'Dopodomani';
     const d = new Date(g.data + 'T12:00:00');
     return SETT[d.getDay()] + ' ' + d.getDate();
   }
@@ -241,13 +247,18 @@ MR.scheda = (function () {
     }
     h += avvisi(l, v, g);
 
-    // due valori
+    // due valori; se il valore corretto (con la stazione) è identico alla media ne basta uno
+    const dc = conStazione(v) && g.rel >= 0 ? v.corretta.giorni[g.data] : null;
+    const uguale = dc && gradi(dc.tmax) === gradi(g.tmax) && gradi(dc.tmin) === gradi(g.tmin);
+    const p = v.corretta && v.corretta.pagella;
     h += '<h3>' + esc(etichetta(g)) + (g.rel < 0 ? ' (giorno passato)' : '') + '</h3>' +
-      '<div class="due-valori">' +
-      riquadroCorretto(v, g) +
+      '<div class="due-valori' + (uguale ? ' uno' : '') + '">' +
+      (uguale ? '' : riquadroCorretto(v, g)) +
       '<div class="valore"><span class="etichetta">Media dei modelli · come sulla mappa</span>' +
       '<span class="sintesi">' + MR.simboli.svg(g.giornata.simbolo, false, 40) + '<span><span class="grande">' + gradi(g.tmax) + '</span>' +
-      '<span class="nota"> min ' + gradi(g.tmin) + '</span><br><span>' + MR.simboli.nomi[g.giornata.simbolo] + '</span></span></span></div></div>';
+      '<span class="nota"> min ' + gradi(g.tmin) + '</span><br><span>' + MR.simboli.nomi[g.giornata.simbolo] + '</span></span></span>' +
+      (uguale ? '<span class="nota">Controllata con la stazione ' + esc(p.riferimento.nome) + ': la correzione dà lo stesso valore (errore medio negli ultimi 30 giorni ' + num(p.voto.corretta, 1) + '°).</span>' : '') +
+      '</div></div>';
 
     // tabella dei giorni
     h += '<div class="tab-giorni" role="group" aria-label="Scegli il giorno">' + r.giorni.filter(x => x.rel >= -4 && x.rel <= 7).map(x =>
@@ -273,9 +284,12 @@ MR.scheda = (function () {
       '</tbody></table>';
 
     h += gita(l, v, g);
-    h += '<h3>Temperatura ora per ora</h3><div id="grafico-t" class="grafico"></div>' +
+    // grafici: di solito il giorno scelto (con un po' di prima e di dopo); a richiesta tutti i 12 giorni
+    h += '<div class="riga-grafico"><h3>Temperatura ora per ora</h3><button type="button" class="bottone-piccolo" id="zoom-grafici" aria-pressed="' + tuttiIGiorni + '">' +
+      (tuttiIGiorni ? 'Solo ' + esc(etichetta(g).toLowerCase()) : 'Tutti i 12 giorni') + '</button></div><div id="grafico-t" class="grafico"></div>' +
       '<p class="nota">Linee grigie: una per famiglia di modelli · linea blu: media' + (r.ensemble ? ' · fascia azzurra: dove cade l\'80% dei 51 scenari ECMWF' : '') +
-      (v.corretta && v.corretta.T && v.corretta.pagella.usa ? ' · linea verde: previsione corretta' : '') + ' · linea rossa: adesso.' + (l.e ? ' Posto esposto: temperatura nell\'aria libera alla quota del posto (la fascia azzurra è al suolo).' : '') + '</p>';
+      (conStazione(v) ? ' · linea verde: previsione corretta' : '') + ' · linea rossa: adesso' + (tuttiIGiorni ? ' · fondo giallo: ' + esc(etichetta(g).toLowerCase()) : '') + '.' +
+      (l.e ? ' Posto esposto: temperatura nell\'aria libera alla quota del posto (la fascia azzurra è al suolo).' : '') + '</p>';
     h += '<h3>Pioggia ora per ora</h3><div id="grafico-p" class="grafico"></div>' +
       '<p class="nota">Barre: mm previsti (media) · linea: probabilità che piova in quell\'ora (scenari ECMWF).</p>';
 
@@ -296,11 +310,29 @@ MR.scheda = (function () {
     $('pannello').innerHTML = h;
     collegaTesta(l, ctx);
     $('pannello').querySelectorAll('.tab-giorni [data-rel]').forEach(b => b.addEventListener('click', () => ctx.scegliGiorno(+b.dataset.rel)));
-    grafici(v);
+    $('zoom-grafici').addEventListener('click', () => {
+      tuttiIGiorni = !tuttiIGiorni;
+      const p = $('pannello'), su = p.scrollTop;
+      disegna(l, ctx, v); aggiungiExtra(l, v);
+      p.scrollTop = su;
+    });
+    // la fila dei giorni parte dal giorno scelto (sul telefono non si vede tutta)
+    const scelto = $('pannello').querySelector('.tab-giorni [aria-pressed="true"]');
+    if (scelto) {
+      const fila = scelto.parentNode, r = scelto.getBoundingClientRect(), c = fila.getBoundingClientRect();
+      if (r.left < c.left || r.right > c.right) fila.scrollLeft += r.left - c.left - 70;
+    }
+    grafici(v, g);
   }
 
+  // La correzione vale davvero solo se ha imparato da una stazione vera: senza stazione impara dai dati
+  // del servizio stesso (cioè da un altro modello), quindi si mostra in grigio e non si usa nei numeri verdi.
+  function conStazione(v) {
+    const p = v.corretta && v.corretta.pagella;
+    return !!(p && p.usa && p.riferimento && p.riferimento.tipo === 'stazione' && v.corretta.T);
+  }
   function fasciaCorretta(v, g, f) {
-    const d = v.corretta && v.corretta.pagella && v.corretta.pagella.usa && v.corretta.giorni[g.data];
+    const d = conStazione(v) && v.corretta.giorni[g.data];
     if (!d) return '';
     const val = d.fasce[MR.previsione.FASCE.findIndex(x => x.nome === f.nome)];
     return ok(val) ? '<span class="corr" title="valore corretto">' + gradi(val) + '</span>' : '';
@@ -313,11 +345,14 @@ MR.scheda = (function () {
     if (g.rel < 0) return spento('per i giorni passati vale la stazione (sotto)');
     const d = c.giorni[g.data];
     if (!d) return spento('non disponibile per questo giorno');
-    const rif = p.riferimento.tipo === 'stazione' ? 'imparato dalla stazione ' + esc(p.riferimento.nome)
-      : 'imparato dai giorni passati del servizio: <b>correzione meno affidabile</b>';
+    if (p.riferimento.tipo !== 'stazione') {
+      return '<div class="valore spento"><span class="etichetta">Stima corretta · poco affidabile</span>' +
+        '<span><span class="grande">' + gradi(d.tmax) + '</span><span class="nota"> min ' + gradi(d.tmin) + '</span></span>' +
+        '<span class="nota">Nessuna stazione vicina: ' + gradi(d.tmax) + ' / ' + gradi(d.tmin) + ', imparato dai giorni passati del servizio e non da misure vere. Meglio guardare la media.</span></div>';
+    }
     return '<div class="valore corretto"><span class="etichetta">Valore corretto</span>' +
       '<span><span class="grande">' + gradi(d.tmax) + '</span><span class="nota"> min ' + gradi(d.tmin) + '</span></span>' +
-      '<span class="nota">' + rif + '. Errore medio negli ultimi 30 giorni: ' + num(p.voto.corretta, 1) + '° (media semplice ' + num(p.voto.semplice, 1) + '°).</span></div>';
+      '<span class="nota">Imparato dalla stazione ' + esc(p.riferimento.nome) + '. Errore medio negli ultimi 30 giorni: ' + num(p.voto.corretta, 1) + '° (media semplice ' + num(p.voto.semplice, 1) + '°).</span></div>';
   }
 
   function avvisi(l, v, g) {
@@ -325,10 +360,12 @@ MR.scheda = (function () {
     if (l.e) h += '<p class="avviso-quota">Posto esposto: temperatura e vento sono calcolati nell\'aria libera alla quota del posto.</p>';
     if (eMontagna(l, v.quota)) h += '<p class="avviso-quota">In montagna il tempo cambia in fretta: prima di partire guarda anche i bollettini locali e il bollettino valanghe.</p>';
     if (v.posto && v.posto.tipo === 'fondovalle o conca') {
+      // fasce[0] è la notte (0–6) del giorno scelto: si dice di quale giorno si parla
       const notte = g.fasce[0];
-      const calma = notte && (notte.nuvole ?? 100) < 30 && (notte.vMax ?? 99) < 10;
+      const calma = g.rel >= 0 && notte && (notte.nuvole ?? 100) < 30 && (notte.vMax ?? 99) < 10;
+      const quale = g.rel === 0 ? 'la notte di oggi (0–6) è prevista' : g.rel === 1 ? 'la notte di domani (0–6) è prevista' : 'la notte di ' + etichetta(g) + ' (0–6) è prevista';
       h += '<p class="avviso-quota' + (calma ? ' forte' : '') + '">Fondovalle o conca (' + Math.abs(v.posto.dislivello) + ' m sotto i dintorni): ' +
-        (calma ? 'questa notte è serena e senza vento, la minima può essere 2–5° più bassa della previsione.'
+        (calma ? quale + ' serena e senza vento, la minima può essere 2–5° più bassa della previsione.'
           : 'con notti serene e senza vento le minime vere possono essere più basse della previsione.') + '</p>';
     }
     return h;
@@ -419,9 +456,10 @@ MR.scheda = (function () {
     const lista = Object.entries(p.pag1).sort((a, b) => a[1].e - b[1].e);
     if (lista.length) {
       const segno = x => (x > 0 ? '+' : '') + num(x, 1) + '°';
-      h += '<table class="dati storico pagella"><thead><tr><th>modello</th><th>errore dopo la correzione</th><th>sbaglia di solito, giorno / notte</th><th>peso</th></tr></thead><tbody>' +
+      // la tabella è larga: scorre da sola, senza far scorrere di lato tutta la scheda
+      h += '<div class="tabella-scorre"><table class="dati storico pagella"><thead><tr><th>modello</th><th>errore dopo la correzione</th><th>sbaglia di solito, giorno / notte</th><th>peso</th></tr></thead><tbody>' +
         lista.map(([id, m]) => '<tr><th>' + esc(NOMI_MODELLI[id] || id) + '</th><td>' + num(m.e, 1) + '°</td><td>' + segno(m.b.g) + ' / ' + segno(m.b.n) +
-          '</td><td>' + Math.round(m.w * 100) + '%</td></tr>').join('') + '</tbody></table>' +
+          '</td><td>' + Math.round(m.w * 100) + '%</td></tr>').join('') + '</tbody></table></div>' +
         '<p class="nota">"+1°" vuol dire che il modello qui di solito prevede 1° in più del vero. Sono esclusi i modelli con meno di 10 giorni di dati.</p>';
     }
     return h;
@@ -444,8 +482,8 @@ MR.scheda = (function () {
         '</td><td>' + num(somma(col('sunshine_duration')) / 3600, 0) + '</td><td>' + gradi(med(col('temperature_2m_min'))) + ' / ' + gradi(med(col('temperature_2m_max'))) +
         '</td><td>' + num(Math.max(...col('wind_gusts_10m_max'), -1), 0) + '</td></tr>';
     };
-    return '<h3>Com\'è andata</h3><table class="dati storico"><thead><tr><th></th><th>giorni di pioggia</th><th>mm</th><th>ore di sole</th><th>media min / max</th><th>raffica max km/h</th></tr></thead><tbody>' +
-      [3, 7, 14, 30].map(riga).join('') + '</tbody></table>' +
+    return '<h3>Com\'è andata</h3><div class="tabella-scorre"><table class="dati storico"><thead><tr><th></th><th>giorni di pioggia</th><th>mm</th><th>ore di sole</th><th>media min / max</th><th>raffica max km/h</th></tr></thead><tbody>' +
+      [3, 7, 14, 30].map(riga).join('') + '</tbody></table></div>' +
       '<div id="grafico-s" class="grafico"></div><p class="nota">Ultimi 30 giorni: ricostruzione del servizio previsioni (non sono misure). Giorni di pioggia: almeno 1 mm.</p>';
   }
 
@@ -459,16 +497,16 @@ MR.scheda = (function () {
       else {
         const s = m.stazione;
         $('stazione').innerHTML = '<p class="nota">' + esc(s.n) + ' (' + (s.f === 'M' ? 'aeroporto, METAR ' + esc(s.c) : 'Provincia di Bolzano') + ') · a ' + num(s.km, 0) + ' km · ' + s.q + ' m</p>' +
-          '<table class="dati storico"><thead><tr><th></th><th>misurata min / max</th><th>ricostruita min / max</th><th>mm misurati / ricostruiti</th></tr></thead><tbody>' +
+          '<div class="tabella-scorre"><table class="dati storico"><thead><tr><th></th><th>misurata min / max</th><th>ricostruita min / max</th><th>mm misurati / ricostruiti</th></tr></thead><tbody>' +
           giorniPassati.map(g => { const o = m.giorni[g.data] || {}; return '<tr><th>' + esc(etichetta(g)) + '</th><td>' + gradi(o.tmin) + ' / ' + gradi(o.tmax) +
             '</td><td>' + gradi(g.tmin) + ' / ' + gradi(g.tmax) + '</td><td>' + (ok(o.mm) ? num(o.mm, 1) : '–') + ' / ' + num(g.mm, 1) + '</td></tr>'; }).join('') +
-          '</tbody></table><p class="nota">Serve a vedere quanto sbagliano i modelli qui: il valore corretto impara proprio da queste differenze.</p>';
+          '</tbody></table></div><p class="nota">Serve a vedere quanto sbagliano i modelli qui: il valore corretto impara proprio da queste differenze.</p>';
       }
     } catch (e) {
-      if ($('stazione')) $('stazione').innerHTML = '<p class="nota">Stazione non raggiungibile ora (' + esc(e.message) + ').</p>';
+      if (aperta && aperta.luogo === l && $('stazione')) $('stazione').innerHTML = '<p class="nota">Stazione non raggiungibile ora (' + esc(e.message) + ').</p>';
     }
     const riga = $('riga-valanghe');
-    if (riga) {
+    if (riga && aperta && aperta.luogo === l) {
       const g = v.r.giorni.find(x => x.rel === aperta.ctx.rel);
       const zona = MR.zoneValanghe.IT[l.n + '|' + l.r];
       try {
@@ -490,10 +528,22 @@ MR.scheda = (function () {
 
   // ------------------------------------------------ grafici (uPlot)
   let grafici_ = [];
+  let tuttiIGiorni = false; // grafici su tutti i 12 giorni o sul giorno scelto (si ricorda finché la pagina è aperta)
   function destroyGrafici() { grafici_.forEach(u => u.destroy()); grafici_ = []; }
   const sec = t => Date.parse(t + (t.length === 10 ? 'T00:00' : '') + ':00Z') / 1000;
+  // colori presi dal foglio di stile, così i grafici seguono il tema chiaro o scuro
+  const colore = (nome, riserva) => (getComputedStyle(document.documentElement).getPropertyValue(nome) || '').trim() || riserva;
+  // se cambia la larghezza (telefono girato, finestra allargata) i grafici si adattano
+  let timerMisura = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(timerMisura);
+    timerMisura = setTimeout(() => grafici_.forEach(u => {
+      const box = u.root.parentNode;
+      if (box && box.clientWidth) u.setSize({ width: Math.max(260, box.clientWidth), height: u.height });
+    }), 200);
+  });
 
-  function grafici(v) {
+  function grafici(v, g) {
     if (!window.uPlot) return;
     const r = v.r, x = r.tempi.map(sec);
     // i tempi sono già in ora locale: li mostro così come sono
@@ -501,16 +551,30 @@ MR.scheda = (function () {
     const larghezza = Math.max(260, $('grafico-t').clientWidth || 300);
     const ora = new Date(Date.now() + (orarioPosto(v))).toISOString().slice(0, 16);
     const xOra = sec(ora);
+    const C = { asse: colore('--testo-2', '#475569'), griglia: colore('--linea-grafico', '#F1F5F9'), famiglie: colore('--grafico-famiglie', '#CBD5E1'),
+      giorno: colore('--grafico-giorno', 'rgba(250,204,21,.18)') };
+    // giorno scelto: da mezzanotte a mezzanotte del posto; di solito si mostra quello, con 6 ore prima e dopo
+    const g0 = g ? sec(g.data) : null, g1 = g0 !== null ? g0 + 86400 : null;
+    const finestra = !tuttiIGiorni && g0 !== null ? { min: g0 - 6 * 3600, max: g1 + 6 * 3600 } : null;
     const lineaOra = {
-      hooks: { draw: [u => {
-        const c = u.ctx, px = u.valToPos(xOra, 'x', true);
-        c.save(); c.strokeStyle = '#DC2626'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px, u.bbox.top); c.lineTo(px, u.bbox.top + u.bbox.height); c.stroke(); c.restore();
-      }] },
+      hooks: {
+        drawClear: [u => {
+          if (!tuttiIGiorni || g0 === null) return;
+          const c = u.ctx, a = u.valToPos(g0, 'x', true), b = u.valToPos(g1, 'x', true);
+          c.save(); c.fillStyle = C.giorno; c.fillRect(a, u.bbox.top, b - a, u.bbox.height); c.restore();
+        }],
+        draw: [u => {
+          const c = u.ctx, px = u.valToPos(xOra, 'x', true);
+          if (px < u.bbox.left || px > u.bbox.left + u.bbox.width) return;
+          c.save(); c.strokeStyle = '#DC2626'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px, u.bbox.top); c.lineTo(px, u.bbox.top + u.bbox.height); c.stroke(); c.restore();
+        }],
+      },
     };
     const assi = (unita) => [
-      { stroke: '#475569', grid: { stroke: '#F1F5F9' }, values: (u, vals) => vals.map(s => { const d = new Date(s * 1000); return d.getUTCHours() === 0 ? SETT[d.getUTCDay()] + ' ' + d.getUTCDate() : d.getUTCHours() + ':00'; }) },
-      { stroke: '#475569', grid: { stroke: '#F1F5F9' }, values: (u, vals) => vals.map(s => s + unita), size: 44 },
+      { stroke: C.asse, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(s => { const d = new Date(s * 1000); return d.getUTCHours() === 0 ? SETT[d.getUTCDay()] + ' ' + d.getUTCDate() : d.getUTCHours() + ':00'; }) },
+      { stroke: C.asse, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(s => s + unita), size: 44 },
     ];
+    const zoom = u => { if (finestra) u.setScale('x', finestra); return u; };
     // temperatura
     const serieT = [{}], datiT = [x];
     let bande;
@@ -519,21 +583,21 @@ MR.scheda = (function () {
       serieT.push({ label: '90%', stroke: 'rgba(59,130,246,.0)', points: { show: false } }, { label: '10%', stroke: 'rgba(59,130,246,.0)', points: { show: false } });
       bande = [{ series: [1, 2], fill: 'rgba(147,197,253,.35)' }];
     }
-    for (const f of r.famiglieOrarie) { datiT.push(f.T); serieT.push({ label: f.nome, stroke: '#CBD5E1', width: 1, points: { show: false } }); }
-    datiT.push(r.ore.map(o => o.T)); serieT.push({ label: 'Media', stroke: '#1D4ED8', width: 2.5, points: { show: false } });
-    if (v.corretta && v.corretta.T && v.corretta.pagella.usa) { datiT.push(v.corretta.T); serieT.push({ label: 'Corretta', stroke: '#16A34A', width: 2.5, points: { show: false } }); }
-    grafici_.push(new uPlot({ tzDate: TZ, width: larghezza, height: 200, series: serieT, bands: bande, axes: assi('°'), legend: { show: false },
-      scales: { x: { time: true } }, cursor: { drag: { x: false, y: false } }, plugins: [lineaOra] }, datiT, $('grafico-t')));
+    for (const f of r.famiglieOrarie) { datiT.push(f.T); serieT.push({ label: f.nome, stroke: C.famiglie, width: 1, points: { show: false } }); }
+    datiT.push(r.ore.map(o => o.T)); serieT.push({ label: 'Media', stroke: colore('--accento-grafico', '#1D4ED8'), width: 2.5, points: { show: false } });
+    if (conStazione(v)) { datiT.push(v.corretta.T); serieT.push({ label: 'Corretta', stroke: '#16A34A', width: 2.5, points: { show: false } }); }
+    grafici_.push(zoom(new uPlot({ tzDate: TZ, width: larghezza, height: 200, series: serieT, bands: bande, axes: assi('°'), legend: { show: false },
+      scales: { x: { time: true } }, cursor: { drag: { x: false, y: false } }, plugins: [lineaOra] }, datiT, $('grafico-t'))));
     // pioggia
     const barre = uPlot.paths && uPlot.paths.bars ? uPlot.paths.bars({ size: [0.9, 6] }) : null;
-    grafici_.push(new uPlot({ tzDate: TZ, width: larghezza, height: 150, legend: { show: false }, plugins: [lineaOra],
+    grafici_.push(zoom(new uPlot({ tzDate: TZ, width: larghezza, height: 150, legend: { show: false }, plugins: [lineaOra],
       scales: { x: { time: true }, mm: { range: (u, a, b) => [0, Math.max(2, b)] }, pc: { range: [0, 100] } },
       series: [{}, { label: 'mm', scale: 'mm', stroke: '#2563EB', fill: 'rgba(37,99,235,.55)', paths: barre, points: { show: false } },
         { label: 'prob', scale: 'pc', stroke: '#F59E0B', width: 1.5, points: { show: false } }],
-      axes: [assi('')[0], { scale: 'mm', stroke: '#475569', grid: { stroke: '#F1F5F9' }, values: (u, vals) => vals.map(s => s + ' mm'), size: 50 },
-        { scale: 'pc', side: 1, stroke: '#B45309', grid: { show: false }, values: (u, vals) => vals.map(s => s + '%'), size: 40 }],
+      axes: [assi('')[0], { scale: 'mm', stroke: C.asse, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(s => s + ' mm'), size: 50 },
+        { scale: 'pc', side: 1, stroke: '#D97706', grid: { show: false }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(s => s + '%'), size: 50 }],
       cursor: { drag: { x: false, y: false } } },
-      [x, r.ore.map(o => o.P), r.ore.map(o => o.eP ?? null)], $('grafico-p')));
+      [x, r.ore.map(o => o.P), r.ore.map(o => o.eP ?? null)], $('grafico-p'))));
     // storico
     const s = v.storico;
     if (s && $('grafico-s')) {
@@ -541,9 +605,9 @@ MR.scheda = (function () {
       const fine = oggi ? s.time.indexOf(oggi.data) : s.time.length;
       const i0 = Math.max(0, fine - 30);
       const xs = s.time.slice(i0, fine).map(d => sec(d));
-      const assiS = [{ stroke: '#475569', grid: { stroke: '#F1F5F9' }, values: (u, vals) => vals.map(t => { const d = new Date(t * 1000); return d.getUTCDate() + '/' + (d.getUTCMonth() + 1); }) },
-        { stroke: '#475569', grid: { stroke: '#F1F5F9' }, values: (u, vals) => vals.map(t => t + '°'), size: 44 },
-        { scale: 'mm', side: 1, stroke: '#2563EB', grid: { show: false }, values: (u, vals) => vals.map(t => t + ''), size: 34 }];
+      const assiS = [{ stroke: C.asse, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(t => { const d = new Date(t * 1000); return d.getUTCDate() + '/' + (d.getUTCMonth() + 1); }) },
+        { stroke: C.asse, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(t => t + '°'), size: 44 },
+        { scale: 'mm', side: 1, stroke: '#3B82F6', grid: { show: false }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(t => t + ''), size: 34 }];
       grafici_.push(new uPlot({ tzDate: TZ, width: larghezza, height: 170, legend: { show: false }, axes: assiS,
         scales: { x: { time: true }, mm: { range: (u, a, b) => [0, Math.max(5, b)] } },
         series: [{}, { label: 'mm', scale: 'mm', stroke: '#93C5FD', fill: 'rgba(147,197,253,.6)', paths: barre, points: { show: false } },
@@ -556,11 +620,17 @@ MR.scheda = (function () {
   function orarioPosto(v) { return ((v.r && v.r.utcOffset) || 0) * 1000; }
 
   // Ridisegna la scheda aperta (es. se cambia il giorno) senza riscaricare.
+  // (anche senza rete: si usa la scheda che si sta guardando, pure se è quella vecchia salvata)
   function aggiorna(ctx) {
     if (!aperta) return false;
     aperta.ctx = ctx;
-    const v = pronte.get(chiave(aperta.luogo));
-    if (v) { disegna(aperta.luogo, ctx, v); aggiungiExtra(aperta.luogo, v); }
+    const v = aperta.v || pronte.get(chiave(aperta.luogo));
+    if (v) {
+      const p = $('pannello'), su = p.scrollTop;
+      disegna(aperta.luogo, ctx, v);
+      p.scrollTop = su; // cambiando giorno si resta dove si era
+      aggiungiExtra(aperta.luogo, v);
+    }
     return true;
   }
 

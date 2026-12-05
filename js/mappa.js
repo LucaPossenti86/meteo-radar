@@ -4,14 +4,19 @@ window.MR = window.MR || {};
 (function () {
   const IMPORTANZA = { X: 0, R: 1, P: 2, G: 2.5, M: 3, C: 4, K: 5, S: 6 };
   const TIPI = { R: 'capoluogo di regione', P: 'capoluogo di provincia', M: 'meta', C: 'città', K: 'cima', S: 'passo', G: 'località', X: 'punto scelto' };
-  const COLORI_VOTO = { 5: '#F59E0B', 4: '#FCD34D', 3: '#E2E8F0', 2: '#93C5FD', 1: '#3B82F6' };
+  // 3 "variabile" in grigio deciso: prima era quasi uguale a "nessun dato"
+  const COLORI_VOTO = { 5: '#F59E0B', 4: '#FCD34D', 3: '#B8C2CE', 2: '#93C5FD', 1: '#3B82F6' };
   const SCALA_TEMP = [[-10, '#1E3A8A'], [-5, '#3B82F6'], [0, '#93C5FD'], [5, '#E0F2FE'], [10, '#FEF3C7'], [15, '#FCD34D'], [20, '#F59E0B'], [25, '#EA580C'], [30, '#B91C1C']];
   const SCALA_PIOGGIA = [[0, '#F8FAFC'], [30, '#BFDBFE'], [60, '#60A5FA'], [90, '#1D4ED8']];
   const SCALA_MM = [[0, '#F8FAFC'], [1, '#BFDBFE'], [5, '#60A5FA'], [15, '#1D4ED8']]; // giorni passati: mm caduti
   const GIORNI_SETT = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
   const ULTIMO_DETTAGLIATO = 2; // dopodomani: oltre, solo valori giornalieri
 
-  const stato = { livello: 'paese', paese: 'IT', regione: null, rel: 1, fascia: -1, colore: 'voto', luogo: null, confronto: false };
+  // si parte da "Oggi" fino alle 17, poi da "Domani"
+  const stato = { livello: 'paese', paese: 'IT', regione: null, rel: new Date().getHours() < 17 ? 0 : 1, fascia: -1, colore: 'voto', luogo: null, confronto: false };
+  // tema scuro del telefono o del PC: alcuni colori della mappa cambiano
+  const temaScuro = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
+  const scuro = () => temaScuro.matches;
   const meteo = new Map(); // luogo -> {ora, r, vecchio}
   let mappa, stratoMondo, stratoRegioni, stratoSegni, stratoEvidenza, stratoVicini;
   const stratiPaese = {}; // iso -> {strato, perNome}
@@ -37,21 +42,45 @@ window.MR = window.MR || {};
   function avvia() {
     mappa = L.map('mappa', { zoomControl: true, minZoom: 2, worldCopyJump: true, attributionControl: true, zoomSnap: 0.25 });
     // Sfondo OpenStreetMap, reso grigio e chiaro (CARTO dal 2026 chiede una chiave)
+    // crossOrigin: le tessere arrivano "in chiaro", così salvate nel telefono pesano quanto sono (20-40 KB)
+    // e non 8 MB l'una come succede alle tessere "a scatola chiusa".
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      maxZoom: 14, className: 'sfondo',
+      maxZoom: 14, className: 'sfondo', crossOrigin: true,
     }).addTo(mappa);
+    // la vecchia memoria dello sfondo (fino alla versione 19) occupava GB: si butta subito
+    if (window.caches) caches.delete('mr-sfondo').catch(() => null);
+    setTimeout(() => MR.meteo.pulisciMemoria(), 8000);
     stratoSegni = L.layerGroup().addTo(mappa);
     stratoEvidenza = L.layerGroup().addTo(mappa);
-    // tocco lungo (telefono) o tasto destro (PC): scegli un punto qualsiasi
-    mappa.on('contextmenu', e => { if (stato.livello !== 'mondo') MR.preferiti.puntoScelto(mappa, e.latlng, paeseDi(e.latlng.lat, e.latlng.lng)); });
-    // se il riquadro della mappa cambia misura (telefono, pannello), la mappa se ne accorge
-    if (window.ResizeObserver) new ResizeObserver(() => mappa.invalidateSize()).observe($('mappa'));
+    // tocco lungo (telefono) o tasto destro (PC): scegli un punto qualsiasi (anche dal livello Mondo)
+    mappa.on('contextmenu', e => MR.preferiti.puntoScelto(mappa, e.latlng, paeseDi(e.latlng.lat, e.latlng.lng)));
+    // se il riquadro della mappa cambia misura (telefono, pannello), la mappa se ne accorge;
+    // e se non l'hai ancora toccata dopo l'ultima inquadratura si re-inquadra, così non resta tagliata
+    if (window.ResizeObserver) new ResizeObserver(() => {
+      mappa.invalidateSize();
+      if (inquadratura) mappa.fitBounds(inquadratura.b, { padding: inquadratura.pad, animate: false });
+    }).observe($('mappa'));
+    const toccata = () => { inquadratura = null; };
+    ['pointerdown', 'wheel', 'keydown'].forEach(t => mappa.getContainer().addEventListener(t, toccata, { passive: true }));
     disegnaMondo();
     costruisciLineaDelTempo();
     $('colore').addEventListener('change', e => { stato.colore = e.target.value; ridisegna(); });
     $('indietro').addEventListener('click', indietro);
-    mappa.on('zoomend moveend', () => { if (stato.livello === 'regione') mostraSegniRegione(); });
+    mappa.on('zoomend moveend', () => {
+      if (stato.livello === 'regione') mostraSegniRegione();
+      else if (stato.livello === 'paese') disegnaSegni(segniPaese(), true);
+    });
+    $('info-apri').addEventListener('click', apriInfo);
+    $('info-fonti').addEventListener('click', apriInfo);
+    $('contatore').addEventListener('click', apriInfo);
+    // se cambia il tema (chiaro/scuro) mentre la pagina è aperta, si ridisegna
+    if (temaScuro.addEventListener) temaScuro.addEventListener('change', () => {
+      stratoMondo.setStyle(stileMondo);
+      if (stratoVicini) stratoVicini.setStyle(stileVicini);
+      if (stato.luogo) evidenzia(stato.luogo);
+      ridisegna();
+    });
     document.addEventListener('mr-contatore', aggiornaContatore);
     document.addEventListener('mr-stato', e => avviso(e.detail, true));
     // la scheda ha calcolato la media di tutti i modelli: la mappa mostra la stessa
@@ -59,7 +88,7 @@ window.MR = window.MR || {};
       meteo.set(e.detail.luogo, e.detail.v);
       coloraRegioni();
       if (stato.livello === 'regione') disegnaSegni(ultimiVisibili);
-      else if (stato.livello === 'paese') disegnaSegni(capoluoghi(), true);
+      else if (stato.livello === 'paese') disegnaSegni(segniPaese(), true);
     });
     $('confronto-apri').addEventListener('click', apriConfronto);
     document.addEventListener('mr-confronto', contaConfronto);
@@ -93,11 +122,16 @@ window.MR = window.MR || {};
   }
 
   // ------------------------------------------------ livello 1: mondo
+  function stileMondo(f) {
+    if (f.properties.pronto) return scuro() ? { color: '#60A5FA', weight: 1, fillColor: '#1E3A8A', fillOpacity: 0.5 } : { color: '#1D4ED8', weight: 1, fillColor: '#DBEAFE', fillOpacity: 0.5 };
+    return scuro() ? { color: '#475569', weight: 0.6, fillColor: '#1E293B', fillOpacity: 0.5 } : { color: '#94A3B8', weight: 0.6, fillColor: '#E2E8F0', fillOpacity: 0.6 };
+  }
+  function stileVicini() {
+    return scuro() ? { color: '#60A5FA', weight: 1.2, fillColor: '#1E3A8A', fillOpacity: 0.45 } : { color: '#3B82F6', weight: 1.2, fillColor: '#BFDBFE', fillOpacity: 0.5 };
+  }
   function disegnaMondo() {
     stratoMondo = L.geoJSON(MR.paesi, {
-      style: f => f.properties.pronto
-        ? { color: '#1D4ED8', weight: 1, fillColor: '#DBEAFE', fillOpacity: 0.5 }
-        : { color: '#94A3B8', weight: 0.6, fillColor: '#E2E8F0', fillOpacity: 0.6 },
+      style: stileMondo,
       onEachFeature: (f, l) => {
         l.bindTooltip(esc(f.properties.nome) + (f.properties.pronto ? '' : ' · in arrivo'), { sticky: true });
         if (f.properties.pronto) l.on('click', () => apriPaese(f.properties.iso));
@@ -105,7 +139,16 @@ window.MR = window.MR || {};
     });
   }
 
+  // inquadra un paese o una regione, e se lo ricorda finché non tocchi la mappa (vedi ResizeObserver in avvia)
+  let inquadratura = null;
+  function inquadra(b, pad) {
+    inquadratura = { b, pad };
+    mappa.invalidateSize();
+    mappa.fitBounds(b, { padding: pad });
+  }
+
   function apriMondo() {
+    inquadratura = null;
     stato.livello = 'mondo'; stato.regione = null; stato.luogo = null; stato.confronto = false;
     if (stratoRegioni) mappa.removeLayer(stratoRegioni);
     if (stratoVicini) mappa.removeLayer(stratoVicini);
@@ -123,8 +166,8 @@ window.MR = window.MR || {};
   // ------------------------------------------------ livello 2: paese
   // carica regioni e luoghi di un paese (una volta sola); ogni luogo sa di che paese è
   async function caricaDatiPaese(iso) {
-    await caricaScript('dati/regioni/' + iso + '.js?v=19');
-    await caricaScript('dati/luoghi/' + iso + '.js?v=19');
+    await caricaScript('dati/regioni/' + iso + '.js?v=20');
+    await caricaScript('dati/luoghi/' + iso + '.js?v=20');
     MR.luoghi[iso].forEach(l => { l.paese = iso; });
     MR.osservazioni.prepara(iso); // stazioni del paese, in sottofondo
   }
@@ -156,8 +199,7 @@ window.MR = window.MR || {};
     disegnaVicini();
     stratoRegioni.addTo(mappa);
     comandiAttivi(true);
-    mappa.invalidateSize();
-    mappa.fitBounds(limitiPaese(iso), { padding: [10, 10] });
+    inquadra(limitiPaese(iso), [10, 10]);
     briciole();
     ridisegna();
     carica();
@@ -172,7 +214,7 @@ window.MR = window.MR || {};
   function disegnaVicini() {
     if (stratoVicini) mappa.removeLayer(stratoVicini);
     stratoVicini = L.geoJSON({ type: 'FeatureCollection', features: MR.paesi.features.filter(f => f.properties.pronto && f.properties.iso !== stato.paese) }, {
-      style: () => ({ color: '#3B82F6', weight: 1.2, fillColor: '#BFDBFE', fillOpacity: 0.5 }),
+      style: stileVicini,
       onEachFeature: (f, l) => {
         l.bindTooltip(esc(f.properties.nome) + ' · clicca per aprire', { sticky: true });
         l.on('click', () => apriPaese(f.properties.iso));
@@ -184,14 +226,17 @@ window.MR = window.MR || {};
   function capoluoghi() {
     return MR.luoghi[stato.paese].filter(l => l.t === 'R');
   }
+  // vista del paese: come nelle regioni, i simboli che si sovrappongono si nascondono finché non ingrandisci
+  function segniPaese() {
+    return visibiliSenzaSovrapposizioni(capoluoghi(), true);
+  }
 
   // ------------------------------------------------ livello 3: regione
   function apriRegione(nome) {
     stato.livello = 'regione'; stato.regione = nome; stato.luogo = null; stato.confronto = false;
     const l = stratiRegione[nome];
     briciole();
-    mappa.invalidateSize();
-    mappa.fitBounds(l.getBounds(), { padding: [20, 20] });
+    inquadra(l.getBounds(), [20, 20]);
     ridisegna();
     // mostraSegniRegione parte da solo a fine zoom; se la vista non cambia lo chiamo io
     setTimeout(mostraSegniRegione, 350);
@@ -203,13 +248,13 @@ window.MR = window.MR || {};
   }
 
   // Scritte sovrapposte: si nascondono le meno importanti finché non ingrandisci.
-  function visibiliSenzaSovrapposizioni(luoghi) {
+  function visibiliSenzaSovrapposizioni(luoghi, compatto) {
     const scatole = [], visibili = [];
     const vista = mappa.getBounds().pad(0.05);
     for (const l of luoghi) {
       if (!vista.contains([l.la, l.lo])) continue;
       const p = mappa.latLngToContainerPoint([l.la, l.lo]);
-      const b = { x1: p.x - 4, y1: p.y - 14, x2: p.x + larghezzaSegno(l), y2: p.y + 14 };
+      const b = { x1: p.x - 4, y1: p.y - 14, x2: p.x + (compatto ? 62 : larghezzaSegno(l)), y2: p.y + 14 };
       if (scatole.some(s => b.x1 < s.x2 && b.x2 > s.x1 && b.y1 < s.y2 && b.y2 > s.y1)) continue;
       scatole.push(b); visibili.push(l);
     }
@@ -262,7 +307,7 @@ window.MR = window.MR || {};
   function ridisegna() {
     if (stato.livello === 'mondo') return;
     coloraRegioni();
-    if (stato.livello === 'paese') { disegnaSegni(capoluoghi(), true); if (stato.confronto) { /* resta */ } else if (stato.luogo) pannelloLuogo(stato.luogo); else pannelloPaese(); }
+    if (stato.livello === 'paese') { disegnaSegni(segniPaese(), true); if (stato.confronto) { /* resta */ } else if (stato.luogo) pannelloLuogo(stato.luogo); else pannelloPaese(); }
     else if (stato.livello === 'regione') { disegnaSegni(ultimiVisibili); if (stato.confronto) { /* resta il confronto */ } else if (stato.luogo) pannelloLuogo(stato.luogo); else pannelloRegione(); }
     legenda();
   }
@@ -271,16 +316,18 @@ window.MR = window.MR || {};
     if (!stratoRegioni) return;
     const cap = {};
     capoluoghi().forEach(c => { cap[c.r] = c; });
+    const sc = scuro();
     stratoRegioni.eachLayer(l => {
       const nome = l.feature.properties.nome;
       const s = cap[nome] && fasciaDi(cap[nome]);
       const scelta = stato.livello === 'regione' && nome === stato.regione;
-      let fill = '#F8FAFC';
-      if (s) fill = colorePer(s);
+      // senza dati: niente colore, solo il bordo tratteggiato (così non si confonde con "variabile")
+      const fill = s ? colorePer(s) : null;
       if (stato.livello === 'regione') {
-        l.setStyle({ color: scelta ? '#0F172A' : '#94A3B8', weight: scelta ? 2 : 0.8, fillColor: scelta ? '#FFFFFF' : fill, fillOpacity: scelta ? 0.25 : 0.35 });
+        l.setStyle({ color: scelta ? (sc ? '#F8FAFC' : '#0F172A') : '#94A3B8', weight: scelta ? 2 : 0.8, dashArray: !scelta && !fill ? '4 4' : null,
+          fillColor: scelta ? (sc ? '#0F172A' : '#FFFFFF') : (fill || '#FFFFFF'), fillOpacity: scelta ? 0.25 : (fill ? 0.35 : 0) });
       } else {
-        l.setStyle({ color: '#64748B', weight: 1, fillColor: fill, fillOpacity: 0.7 });
+        l.setStyle({ color: '#64748B', weight: 1, dashArray: fill ? null : '4 4', fillColor: fill || '#FFFFFF', fillOpacity: fill ? 0.7 : 0 });
       }
       const testo = '<strong>' + esc(nome) + '</strong>' + (s ? '<br>' + esc(cap[nome].n) + ': ' + MR.simboli.nomi[s.simbolo] + ', ' + gradi(tempMostrata(s)) : '');
       l.bindTooltip(testo, { sticky: true });
@@ -290,10 +337,10 @@ window.MR = window.MR || {};
   function colorePer(s) {
     if (stato.colore === 'temperatura') return scala(SCALA_TEMP, tempMostrata(s));
     if (stato.colore === 'pioggia') return stato.rel < 0 ? scala(SCALA_MM, s.mm) : scala(SCALA_PIOGGIA, s.prob);
-    return COLORI_VOTO[s.voto] || '#F8FAFC';
+    return COLORI_VOTO[s.voto] || null;
   }
   function scala(stops, v) {
-    if (v === null || v === undefined) return '#F8FAFC';
+    if (v === null || v === undefined) return null;
     let c = stops[0][1];
     for (const [s, col] of stops) if (v >= s) c = col;
     return c;
@@ -369,6 +416,12 @@ window.MR = window.MR || {};
       b.addEventListener('click', () => { stato.fascia = i; costruisciLineaDelTempo(); ridisegna(); });
       fasce.appendChild(b);
     });
+    // sul telefono la fila dei giorni scorre: il giorno scelto deve vedersi (prima si vedevano solo i giorni passati)
+    const sel = box.querySelector('[aria-pressed="true"]');
+    if (sel && box.scrollWidth > box.clientWidth) {
+      const r = sel.getBoundingClientRect(), c = box.getBoundingClientRect();
+      if (r.left < c.left || r.right > c.right) box.scrollLeft += r.left - c.left - 40;
+    }
   }
 
   // ------------------------------------------------ pannello laterale
@@ -379,20 +432,29 @@ window.MR = window.MR || {};
   }
   function fonteGiorno() {
     return stato.rel < 0 ? 'Giorni passati: ricostruzione del servizio previsioni (la pioggia è calcolata, non misurata).'
-      : 'Media per famiglie di modelli (' + MR.meteo.MODELLI_MAPPA.length + ' famiglie).';
+      : 'Media di ' + MR.meteo.MODELLI_MAPPA.length + ' famiglie di modelli; per i posti di cui hai aperto la scheda, media di tutti i modelli (come nella scheda).';
+  }
+  // il pannello torna in cima quando cambia ciò che mostra (non quando si aggiornano i dati della stessa vista)
+  let vistaPannello = '';
+  function inCima(vista) {
+    if (vista !== vistaPannello) { $('pannello').scrollTop = 0; vistaPannello = vista; }
   }
   function pannelloMondo() {
     pannelloNormale();
+    inCima('mondo');
     const pronti = MR.paesi.features.filter(f => f.properties.pronto).map(f => f.properties.nome).sort((a, b) => a.localeCompare(b, 'it'));
     $('pannello').innerHTML = '<h2>Mondo</h2><p>Clicca un paese colorato in blu per aprirlo. Pronti: ' + esc(pronti.join(', ')) + '.</p>' +
       '<p class="nota">Gli altri paesi si possono già cercare con la ricerca in alto, o scegliendo un punto sulla mappa con il tasto destro (tocco lungo sul telefono).</p>';
   }
   function pannelloPaese() {
     pannelloNormale();
+    inCima('paese:' + stato.paese);
     const righe = capoluoghi().map(c => ({ c, s: fasciaDi(c) })).filter(x => x.s)
       .sort((a, b) => (b.s.voto - a.s.voto) || (tempMostrata(b.s) - tempMostrata(a.s)));
+    const nascosti = capoluoghi().length - segniPaese().length;
     $('pannello').innerHTML = '<h2>' + esc(nomePaese(stato.paese)) + ' · ' + esc(etichettaMostrata()) + '</h2>' +
-      '<p class="nota">Simbolo e temperatura ' + (stato.fascia < 0 ? 'massima' : 'media') + ' del capoluogo. Clicca una regione per vedere città e mete.</p>' +
+      '<p class="nota">Simbolo e temperatura ' + (stato.fascia < 0 ? 'massima' : 'media') + ' del capoluogo. Clicca una regione per vedere città e mete.' +
+      (nascosti > 0 ? ' ' + nascosti + ' simboli nascosti per non sovrapporsi: ingrandisci la mappa o usa l\'elenco qui sotto.' : '') + '</p>' +
       '<div id="legenda"></div>' +
       '<h3>Dove farà più bello</h3><ol class="classifica">' +
       righe.map(x => '<li><button type="button" data-r="' + esc(x.c.r) + '">' + MR.simboli.svg(x.s.simbolo, x.s.notte, 18) +
@@ -403,16 +465,17 @@ window.MR = window.MR || {};
   }
   function pannelloRegione(nascosti) {
     pannelloNormale();
+    inCima('regione:' + stato.paese + ':' + stato.regione);
     const tutti = luoghiRegione();
     const righe = ultimiVisibili.map(l => ({ l, s: fasciaDi(l) })).filter(x => x.s)
       .sort((a, b) => tempMostrata(b.s) - tempMostrata(a.s));
     const n = nascosti !== undefined ? nascosti : tutti.length - ultimiVisibili.length;
     $('pannello').innerHTML = '<h2>' + esc(stato.regione) + ' · ' + esc(etichettaMostrata()) + '</h2>' +
-      '<p class="nota">' + ultimiVisibili.length + ' luoghi sulla mappa' + (n > 0 ? ', ' + n + ' nascosti: ingrandisci per vederli' : '') + '. Clicca un luogo per i dettagli.</p>' +
+      '<p class="nota">' + ultimiVisibili.length + ' luoghi sulla mappa' + (n > 0 ? ', ' + n + ' nascosti: ingrandisci per vederli' : '') + '. Clicca un luogo per i dettagli (elenco dal più caldo).</p>' +
       '<div id="legenda"></div>' +
       '<ul class="elenco">' + righe.map(x => '<li><button type="button" data-i="' + tutti.indexOf(x.l) + '">' +
         MR.simboli.svg(x.s.simbolo, x.s.notte, 18) + '<span>' + esc(x.l.n) + '</span><span class="dx">' +
-        (x.l.q !== undefined ? x.l.q + ' m · ' : '') + gradi(tempMostrata(x.s)) + '</span></button></li>').join('') + '</ul>' +
+        (typeof x.l.q === 'number' ? Math.round(x.l.q) + ' m · ' : '') + gradi(tempMostrata(x.s)) + '</span></button></li>').join('') + '</ul>' +
       '<p class="nota">' + esc(fonteGiorno()) + ' ' + infoAggiornamento(ultimiVisibili) + '</p>';
     $('pannello').querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => { stato.luogo = tutti[+b.dataset.i]; pannelloLuogo(stato.luogo); }));
     legenda();
@@ -431,6 +494,7 @@ window.MR = window.MR || {};
   }
   function pannelloLuogo(l) {
     const a = MR.scheda.aperta();
+    vistaPannello = ''; // tornando all'elenco, l'elenco riparte dall'alto
     if (a && a.luogo === l) MR.scheda.aggiorna(contestoScheda());
     else MR.scheda.apri(l, contestoScheda());
   }
@@ -448,21 +512,30 @@ window.MR = window.MR || {};
     // un posto cercato o scelto prende il nome della regione della mappa (così compare anche lì)
     if (reg && (l.t === 'G' || l.t === 'X') && l.r !== reg) { l.r = reg; if (MR.preferiti.contiene(l)) MR.preferiti.aggiornaCopia(l); }
     if (reg && (stato.livello !== 'regione' || stato.regione !== reg)) apriRegione(reg);
-    else if (!reg) { stato.livello = 'paese'; stato.regione = null; briciole(); mappa.setView([l.la, l.lo], 9); }
+    else if (!reg) { stato.livello = 'paese'; stato.regione = null; briciole(); inquadratura = null; mappa.setView([l.la, l.lo], 9); }
     stato.luogo = l;
     evidenzia(l);
     pannelloLuogo(l);
   }
   function evidenzia(l) {
     stratoEvidenza.clearLayers();
-    L.circleMarker([l.la, l.lo], { radius: 16, color: '#1D4ED8', weight: 3, fill: false, interactive: false }).addTo(stratoEvidenza);
+    L.circleMarker([l.la, l.lo], { radius: 16, color: scuro() ? '#60A5FA' : '#1D4ED8', weight: 3, fill: false, interactive: false }).addTo(stratoEvidenza);
   }
 
-  function apriGestione() {
-    if (stato.livello === 'mondo') return;
-    stato.confronto = true; stato.luogo = null;
+  // pannelli "sopra" la mappa (preferiti, confronto, info): funzionano a ogni livello, anche Mondo
+  function apriPannelloExtra() {
+    stato.confronto = true; stato.luogo = null; vistaPannello = '';
+    stratoEvidenza.clearLayers();
     if (MR.scheda.aperta()) MR.scheda.chiudi();
-    MR.preferiti.gestisci({ chiudi: () => { stato.confronto = false; ridisegna(); if (stato.livello === 'regione' && !stato.luogo) pannelloRegione(); } });
+    $('pannello').scrollTop = 0;
+  }
+  function chiudiPannelloExtra() {
+    stato.confronto = false;
+    if (stato.livello === 'mondo') pannelloMondo(); else ridisegna();
+  }
+  function apriGestione() {
+    apriPannelloExtra();
+    MR.preferiti.gestisci({ chiudi: chiudiPannelloExtra });
   }
 
   // ------------------------------------------------ confronto tra località
@@ -471,13 +544,49 @@ window.MR = window.MR || {};
     $('confronto-apri').textContent = 'Confronto' + (n ? ' (' + n + ')' : '');
   }
   function apriConfronto() {
-    if (stato.livello === 'mondo') return;
-    stato.confronto = true; stato.luogo = null;
-    if (MR.scheda.aperta()) MR.scheda.chiudi();
-    MR.confronto.mostra({
-      paese: stato.paese,
-      apriLuogo: l => apriLuogo(l),
-      chiudi: () => { stato.confronto = false; ridisegna(); if (stato.livello === 'regione' && !stato.luogo) pannelloRegione(); },
+    apriPannelloExtra();
+    MR.confronto.mostra({ paese: stato.paese, apriLuogo: l => apriLuogo(l), chiudi: chiudiPannelloExtra });
+  }
+
+  // ------------------------------------------------ informazioni: fonti, licenze, chiamate, memoria
+  async function apriInfo() {
+    apriPannelloExtra();
+    const p = $('pannello');
+    p.className = 'scheda aperta';
+    const c = MR.meteo.contatore(), Lm = MR.meteo.LIMITI;
+    const n = v => Math.round(v).toLocaleString('it-IT');
+    const versione = ((document.querySelector('script[src*="js/mappa.js"]') || {}).src || '').match(/v=(\d+)/);
+    p.innerHTML = '<div class="scheda-testa"><button type="button" class="maniglia" id="maniglia" aria-label="Apri o chiudi"></button>' +
+      '<button type="button" class="link" id="torna">‹ Torna alla mappa</button><h2>Informazioni</h2></div>' +
+      '<h3>Chiamate al servizio meteo</h3>' +
+      '<p class="nota">Open-Meteo è gratuito fino a 10.000 chiamate al giorno per connessione. Qui si contano quelle fatte da questo dispositivo; la pagina rallenta da sola prima del limite.</p>' +
+      '<table class="dati"><tbody><tr><th>Ultime 24 ore</th><td>' + n(c.giorno) + ' / 10.000</td></tr>' +
+      '<tr><th>Ultima ora</th><td>' + n(c.ora) + ' (freno a ' + n(Lm.ora) + ')</td></tr>' +
+      '<tr><th>Ultimo minuto</th><td>' + n(c.minuto) + ' (freno a ' + n(Lm.minuto) + ')</td></tr></tbody></table>' +
+      '<p class="nota">Più o meno: aprire l\'Italia costa 70 chiamate, una regione 40–60, la scheda di un posto 60 la prima volta (poi resta in memoria per un\'ora).</p>' +
+      '<h3>Memoria usata in questo dispositivo</h3><p class="nota" id="info-memoria">Calcolo…</p>' +
+      '<div class="riga-bottoni"><button type="button" class="bottone-piccolo" id="svuota">Svuota la memoria (i preferiti restano)</button></div>' +
+      '<h3>Fonti e licenze</h3><p class="nota">' + $('fonti-complete').innerHTML + '</p>' +
+      (versione ? '<p class="nota">Versione della pagina: ' + versione[1] + '.</p>' : '');
+    $('torna').addEventListener('click', chiudiPannelloExtra);
+    $('maniglia').addEventListener('click', () => p.classList.toggle('aperta'));
+    const mostraMemoria = async () => {
+      const box = $('info-memoria');
+      if (!box) return;
+      try {
+        const e = await navigator.storage.estimate();
+        box.textContent = 'Circa ' + Math.max(1, Math.round(e.usage / 1e6)).toLocaleString('it-IT') + ' MB: pagina per l\'uso senza rete, sfondo della mappa già visto (al massimo circa 15 MB) e ultimi dati meteo (si cancellano da soli dopo 10 giorni).';
+      } catch (er) { box.textContent = 'Il browser non dice quanta memoria usa.'; }
+    };
+    mostraMemoria();
+    $('svuota').addEventListener('click', async () => {
+      try {
+        if (window.caches) { await caches.delete('mr-sfondo-2'); await caches.delete('mr-sfondo'); }
+        await MR.meteo.svuotaMemoria();
+      } catch (er) { /* si va avanti */ }
+      $('svuota').disabled = true;
+      $('svuota').textContent = 'Fatto: memoria svuotata';
+      mostraMemoria();
     });
   }
 
@@ -497,7 +606,9 @@ window.MR = window.MR || {};
     else if (stato.colore === 'pioggia' && stato.rel < 0) voci = SCALA_MM.map(([v, c]) => [c, v === 0 ? 'meno di 1 mm' : 'da ' + v + ' mm']);
     else if (stato.colore === 'pioggia') voci = SCALA_PIOGGIA.map(([v, c]) => [c, 'probabilità da ' + v + '%']);
     else voci = [5, 4, 3, 2, 1].map(v => [COLORI_VOTO[v], v + (v === 5 ? ' · bello' : v === 3 ? ' · variabile' : v === 1 ? ' · brutto' : '')]);
-    box.innerHTML = '<div class="voci">' + voci.map(([c, t]) => '<span><i style="background:' + c + '"></i>' + esc(t) + '</span>').join('') + '</div>' +
+    box.innerHTML = (stato.livello === 'regione' ? '<p class="nota">I colori sono quelli delle regioni intorno (dal loro capoluogo).</p>' : '') +
+      '<div class="voci">' + voci.map(([c, t]) => '<span><i style="background:' + c + '"></i>' + esc(t) + '</span>').join('') +
+      '<span><i class="vuota"></i>dati in arrivo</span></div>' +
       (stato.colore === 'voto' ? '<p class="nota">Voto bel tempo: parte da 5 e scende con nuvole, pioggia e nebbia tra le 8 e le 20.</p>' : '');
   }
 
@@ -514,16 +625,20 @@ window.MR = window.MR || {};
         const a = document.createElement('button'); a.type = 'button'; a.className = 'link'; a.textContent = t; a.addEventListener('click', f); b.appendChild(a);
       } else { const s = document.createElement('strong'); s.textContent = t; b.appendChild(s); }
     });
+    b.scrollLeft = b.scrollWidth; // sul telefono il percorso è stretto: si vede sempre l'ultimo pezzo (dove sei)
     $('indietro').disabled = stato.livello === 'mondo';
   }
   function indietro() {
     if (stato.livello === 'regione') apriPaese(stato.paese);
     else if (stato.livello === 'paese') apriMondo();
   }
+  // il contatore delle chiamate sta nel pannello Info; in alto compare solo se si è oltre metà della quota del giorno
   function aggiornaContatore() {
-    const c = MR.meteo.contatore(), L_ = MR.meteo.LIMITI;
-    $('contatore').innerHTML = '<span>Chiamate ultime 24 ore</span><strong>' + Math.round(c.giorno) + ' <small>/ 10.000</small></strong>';
-    $('contatore').title = 'Ultimo minuto: ' + Math.round(c.minuto) + ' (freno a ' + L_.minuto + ')\nUltima ora: ' + Math.round(c.ora) + ' (freno a ' + L_.ora + ')\nUltime 24 ore: ' + Math.round(c.giorno) + ' (freno a ' + L_.giorno + ')';
+    const c = MR.meteo.contatore();
+    const box = $('contatore');
+    box.hidden = c.giorno < 5000;
+    box.innerHTML = '<span>Chiamate oggi</span><strong>' + Math.round(c.giorno).toLocaleString('it-IT') + ' <small>/ 10.000</small></strong>';
+    box.title = 'Quota del servizio meteo: apri Info per i dettagli';
   }
   let timerAvviso;
   function avviso(testo, informativo) {

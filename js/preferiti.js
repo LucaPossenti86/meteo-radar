@@ -29,6 +29,22 @@ MR.preferiti = (function () {
     document.dispatchEvent(new CustomEvent('mr-preferiti'));
   }
   function compatto(l) { const o = {}; CAMPI.forEach(k => { if (l[k] !== undefined && l[k] !== null && l[k] !== '') o[k] = l[k]; }); return o; }
+  // Un luogo arrivato da fuori (link o file): numeri dove servono numeri, testi corti, nient'altro.
+  // Così un link preparato apposta non può infilare pezzi di pagina (o codice) nei preferiti.
+  const TIPI_OK = ['R', 'P', 'G', 'M', 'C', 'K', 'S', 'X'];
+  function pulito(x) {
+    if (!x || typeof x !== 'object') return null;
+    const la = Number(x.la), lo = Number(x.lo);
+    if (typeof x.la !== 'number' || typeof x.lo !== 'number' || !Number.isFinite(la) || !Number.isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return null;
+    const testo = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+    const l = { n: testo(x.n, 80) || 'Posto', la, lo };
+    if (typeof x.q === 'number' && Number.isFinite(x.q)) l.q = Math.round(x.q);
+    if (x.e) l.e = 1;
+    for (const k of ['r', 'p', 's']) { const v = testo(x[k], 80); if (v) l[k] = v; }
+    l.t = TIPI_OK.includes(x.t) ? x.t : 'X';
+    if (typeof x.paese === 'string' && /^[A-Z]{2}$/.test(x.paese)) l.paese = x.paese;
+    return l;
+  }
   // il luogo vero: per quelli dell'elenco è l'oggetto dell'elenco
   function luogo(p) {
     if (oggetti.has(p.id)) return oggetti.get(p.id);
@@ -77,7 +93,8 @@ MR.preferiti = (function () {
       if (typeof quota !== 'number') quota = (await MR.quota.tipoPosto(l)).quota;
       const modelli = MR.scheda.modelliPer(l);
       const p = await MR.correzione.pagella(l, quota, modelli);
-      if (p && p.usa) {
+      // il valore corretto (verde) solo se ha imparato da una stazione vera, come nella scheda
+      if (p && p.usa && p.riferimento && p.riferimento.tipo === 'stazione') {
         const chiave = 'prefT1:' + l.la + ',' + l.lo + ',' + quota;
         let t = await MR.meteo.leggiMemoria(chiave);
         if (!t || Date.now() - t.ora > MR.meteo.VALIDITA_MS) {
@@ -155,7 +172,7 @@ MR.preferiti = (function () {
       '<button type="button" class="link" id="torna">‹ Torna alla mappa</button><h2>I tuoi preferiti</h2></div>';
     h += lista.length ? '<ul class="gestione">' + lista.map((x, i) => '<li>' +
       '<input type="text" value="' + esc(x.nome) + '" data-nome="' + i + '" aria-label="Nome di ' + esc(x.l.n) + '">' +
-      '<span class="nota">' + esc(x.l.n) + (x.l.r ? ' · ' + esc(x.l.r) : '') + (ok(x.l.q) ? ' · ' + x.l.q + ' m' : '') + '</span>' +
+      '<span class="nota">' + esc(x.l.n) + (x.l.r ? ' · ' + esc(x.l.r) : '') + (typeof x.l.q === 'number' ? ' · ' + Math.round(x.l.q) + ' m' : '') + '</span>' +
       '<span class="comandi"><button type="button" data-su="' + i + '" aria-label="Sposta su"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
       '<button type="button" data-giu="' + i + '" aria-label="Sposta giù"' + (i === lista.length - 1 ? ' disabled' : '') + '>↓</button>' +
       '<button type="button" data-via="' + i + '" aria-label="Togli">✕</button></span></li>').join('') + '</ul>'
@@ -167,7 +184,7 @@ MR.preferiti = (function () {
       '<button type="button" class="bottone-piccolo" id="pref-esporta">Esporta su file</button>' +
       '<label class="bottone-piccolo file">Importa da file<input type="file" id="pref-importa" accept=".json,application/json" hidden></label></div>' +
       '<p class="nota" id="pref-messaggio"></p>' +
-      '<p class="nota">Il link funziona sul telefono quando la pagina sarà pubblicata (fase 7); aprendo la pagina dal PC con un doppio clic, il link vale solo su questo PC.</p>';
+      '<p class="nota">Apri il link sul telefono (o su un altro computer): la pagina ti chiede se aggiungere i preferiti a quelli che hai già.</p>';
     p.innerHTML = h;
     $('torna').addEventListener('click', c.chiudi);
     $('maniglia').addEventListener('click', () => p.classList.toggle('aperta'));
@@ -213,9 +230,9 @@ MR.preferiti = (function () {
     const a = leggi();
     let n = 0;
     for (const x of nuovi) {
-      if (!x || !x.l || typeof x.l.la !== 'number' || typeof x.l.lo !== 'number' || typeof x.l.n !== 'string') continue;
-      const l = compatto(x.l);
-      const id = typeof x.id === 'string' && /^[LP]:/.test(x.id) ? x.id : 'P:' + l.la.toFixed(4) + ',' + l.lo.toFixed(4);
+      const l = x && pulito(x.l);
+      if (!l) continue;
+      const id = typeof x.id === 'string' && x.id.length < 200 && /^L:/.test(x.id) ? x.id : 'P:' + l.la.toFixed(4) + ',' + l.lo.toFixed(4);
       if (a.some(p => p.id === id)) continue;
       a.push({ id, nome: String(x.nome || l.n).slice(0, 60), l }); n++;
     }

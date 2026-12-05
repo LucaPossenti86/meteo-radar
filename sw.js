@@ -2,10 +2,14 @@
 // La pagina, i suoi file e lo sfondo della mappa già visto restano nel telefono.
 // I dati meteo NON passano di qui: stanno già nella memoria della pagina (IndexedDB) con l'ora.
 // Quando cambia ?v= in index.html, cambiare anche VERSIONE qui sotto.
-const VERSIONE = 19;
+const VERSIONE = 20;
 const CASSA = 'mr-pagina-' + VERSIONE;
-const CASSA_MAPPA = 'mr-sfondo';
-const MAX_TESSERE = 600; // pezzi di sfondo della mappa tenuti (circa 15 MB al massimo)
+// Sfondo della mappa. Fino alla versione 19 le tessere si salvavano "a scatola chiusa" e il browser
+// ne contava ognuna come circa 8 MB (anche GB sul telefono): quella vecchia cassa si butta via.
+// Ora le tessere arrivano "in chiaro" (crossOrigin) e contano per quello che pesano davvero (20-40 KB).
+const CASSA_MAPPA = 'mr-sfondo-2';
+const CASSE_VECCHIE = ['mr-sfondo'];
+const MAX_TESSERE = 500; // pezzi di sfondo della mappa tenuti (circa 15 MB al massimo)
 const PAESI = ['IT', 'FR', 'CH', 'AT', 'SI', 'DE', 'ES', 'HR', 'GR', 'GB'];
 const v = '?v=' + VERSIONE;
 const PAGINA = ['./', 'index.html', 'manifest.webmanifest', 'icone/icona-192.png', 'icone/favicon-32.png',
@@ -22,14 +26,20 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CASSA).then(c => c.addAll(PAGINA.map(u => new Request(u, { mode: u.startsWith('http') ? 'cors' : 'same-origin' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('mr-pagina-') && n !== CASSA).map(n => caches.delete(n))))
+  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => (n.startsWith('mr-pagina-') && n !== CASSA) || CASSE_VECCHIE.includes(n)).map(n => caches.delete(n))))
     .then(() => self.clients.claim()));
 });
 
+let tagliando = false;
 async function tagliaSfondo() {
-  const c = await caches.open(CASSA_MAPPA);
-  const k = await c.keys();
-  for (let i = 0; i < k.length - MAX_TESSERE; i++) await c.delete(k[i]); // i più vecchi escono
+  if (tagliando) return;
+  tagliando = true;
+  try {
+    const c = await caches.open(CASSA_MAPPA);
+    const k = await c.keys();
+    for (let i = 0; i < k.length - MAX_TESSERE; i++) await c.delete(k[i]); // i più vecchi escono
+  } catch (e) { /* si riprova alla prossima tessera */ }
+  tagliando = false;
 }
 
 self.addEventListener('fetch', e => {
@@ -42,7 +52,8 @@ self.addEventListener('fetch', e => {
       const m = await c.match(r);
       if (m) return m;
       const ris = await fetch(r);
-      if (ris.ok || ris.type === 'opaque') { c.put(r, ris.clone()); tagliaSfondo(); }
+      // solo tessere "in chiaro": quelle a scatola chiusa (opaque) pesano 8 MB l'una per il browser
+      if (ris.ok && ris.type !== 'opaque') { c.put(r, ris.clone()).then(tagliaSfondo).catch(() => null); }
       return ris;
     }));
     return;

@@ -76,7 +76,47 @@ MR.meteo = (function () {
   }
   async function scriviMemoria(chiave, valore) {
     const d = await db(); if (!d) return;
-    d.transaction('dati', 'readwrite').objectStore('dati').put(valore, chiave);
+    try {
+      const tx = d.transaction('dati', 'readwrite');
+      tx.onerror = e => { e.preventDefault(); }; // memoria piena: si va avanti senza salvare
+      tx.objectStore('dati').put(valore, chiave);
+    } catch (e) { /* memoria non disponibile */ }
+  }
+
+  // Svuota tutta la memoria dei dati meteo (dal pannello Info). I preferiti stanno altrove e restano.
+  async function svuotaMemoria() {
+    const d = await db(); if (!d) return;
+    return new Promise(ok => {
+      try {
+        const tx = d.transaction('dati', 'readwrite');
+        tx.objectStore('dati').clear();
+        tx.oncomplete = tx.onerror = tx.onabort = () => ok();
+      } catch (e) { ok(); }
+    });
+  }
+
+  // Pulizia: si buttano i dati vecchi. Prima restavano per sempre (pagelle e stazioni: uno nuovo al giorno per posto).
+  // Le previsioni si tengono 10 giorni, così senza rete si vede comunque l'ultimo dato.
+  async function pulisciMemoria() {
+    const d = await db(); if (!d) return;
+    const adesso = Date.now(), GIORNO = 86400000;
+    const tieni = (k, v) => {
+      if (typeof k !== 'string' || k.startsWith('quota1:')) return true; // quote del terreno: non cambiano
+      const ora = v && typeof v.ora === 'number' ? v.ora : null;
+      if (ora === null) return true;
+      const eta = adesso - ora;
+      if (k.startsWith('rete1:')) return eta < 31 * GIORNO;
+      if (/^(pagella1|staz1|valanghe1):/.test(k)) return eta < 2 * GIORNO;
+      return eta < 10 * GIORNO;
+    };
+    return new Promise(ok => {
+      try {
+        const tx = d.transaction('dati', 'readwrite');
+        const r = tx.objectStore('dati').openCursor();
+        r.onsuccess = () => { const c = r.result; if (!c) return; if (!tieni(c.key, c.value)) c.delete(); c.continue(); };
+        tx.oncomplete = tx.onerror = tx.onabort = () => ok();
+      } catch (e) { ok(); }
+    });
   }
 
   // ------------------------------------------------ richieste
@@ -179,6 +219,6 @@ MR.meteo = (function () {
     return risultati;
   }
 
-  return { perPunti, riallinea, contatore, richiesta, leggiMemoria, scriviMemoria, salvaPerMappa, ErroreQuota,
+  return { perPunti, riallinea, contatore, richiesta, leggiMemoria, scriviMemoria, pulisciMemoria, svuotaMemoria, salvaPerMappa, ErroreQuota,
     LIMITI, MODELLI_MAPPA, GIORNI_PASSATI, GIORNI_FUTURI, VALIDITA_MS, URL_PREVISIONI };
 })();

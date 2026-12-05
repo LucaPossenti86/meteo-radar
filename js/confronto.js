@@ -12,6 +12,7 @@ MR.confronto = (function () {
   const id = l => l.n + '|' + l.r + (l.t === 'G' || l.t === 'X' ? '|' + l.la + ',' + l.lo : '');
   const CAMPI = ['n', 'la', 'lo', 'q', 'e', 'r', 'p', 't', 's', 'paese'];
   const copie = new Map(); // id -> luogo ricostruito (sempre lo stesso oggetto)
+  let giri = 0;            // ogni apertura del confronto ha il suo numero: vale solo l'ultima
 
   // ogni voce: {id, l: copia del luogo}; le vecchie voci (solo il testo "nome|regione") erano in Italia
   function leggi() {
@@ -25,7 +26,11 @@ MR.confronto = (function () {
     let a = leggi();
     if (a.some(x => x.id === id(l))) a = a.filter(x => x.id !== id(l));
     else {
-      if (a.length >= MAX) a.shift(); // il più vecchio esce
+      if (a.length >= MAX) {
+        const uscito = a.shift(); // il più vecchio esce, e lo si dice
+        const nome = uscito && (uscito.l ? uscito.l.n : String(uscito.id).split('|')[0]);
+        document.dispatchEvent(new CustomEvent('mr-stato', { detail: 'Il confronto tiene al massimo ' + MAX + ' posti: ho tolto ' + nome + '.' }));
+      }
       const c = {}; CAMPI.forEach(k => { if (l[k] !== undefined && l[k] !== null && l[k] !== '') c[k] = l[k]; });
       a.push({ id: id(l), l: c });
     }
@@ -54,22 +59,27 @@ MR.confronto = (function () {
       collega(ctx);
       return;
     }
-    p.innerHTML = h + '<p class="nota"><span class="attesa piccola"></span> Prendo il meteo dei posti…</p>';
+    p.innerHTML = h + '<p class="nota" id="confronto-attesa"><span class="attesa piccola"></span> Prendo il meteo dei posti…</p>';
     collega(ctx);
-    const ris = await MR.meteo.perPunti(elenco, msg => { p.insertAdjacentHTML('beforeend', '<p class="avviso-errore">' + esc(msg) + '</p>'); });
+    const giro = ++giri;
+    const errori = [];
+    const ris = await MR.meteo.perPunti(elenco, msg => errori.push(msg));
+    // nel frattempo hai aperto altro: il confronto non si sovrappone
+    if (giro !== giri || !$('confronto-attesa')) return;
     const colonne = elenco.map(l => ({ l, m: ris.get(l) }));
+    h += errori.map(e => '<p class="avviso-errore">' + esc(e) + '</p>').join('');
     const giorni = (colonne.find(c => c.m) || {}).m ? colonne.find(c => c.m).m.r.giorni.filter(g => g.rel >= 0 && g.rel <= 7) : [];
     h += '<p class="nota">Massima / minima, probabilità di almeno 1 mm di pioggia nel giorno e voto bel tempo (8–20). In evidenza il posto col voto migliore di ogni giorno.</p>' +
       '<div class="tabella-scorre"><table class="confronto"><thead><tr><th></th>' +
       colonne.map((c, i) => '<th><button type="button" class="link" data-apri="' + i + '">' + esc(c.l.n) + '</button>' +
-        '<div class="nota">' + (ok(c.l.q) ? c.l.q + ' m' : esc(c.l.r)) + '</div>' +
+        '<div class="nota">' + (typeof c.l.q === 'number' ? Math.round(c.l.q) + ' m' : esc(c.l.r || '')) + '</div>' +
         '<button type="button" class="togli" data-togli="' + i + '" aria-label="Togli ' + esc(c.l.n) + '">×</button></th>').join('') + '</tr></thead><tbody>';
     for (const g of giorni) {
       const celle = colonne.map(c => (c.m ? c.m.r.giorni.find(x => x.data === g.data) : null));
       const voti = celle.map(x => (x && x.giornata.voto) || 0);
       const migliore = Math.max(...voti);
       const d = new Date(g.data + 'T12:00:00');
-      h += '<tr><th>' + (g.rel === 0 ? 'Oggi' : g.rel === 1 ? 'Domani' : SETT[d.getDay()] + ' ' + d.getDate()) + '</th>' +
+      h += '<tr><th>' + (g.rel === 0 ? 'Oggi' : g.rel === 1 ? 'Domani' : g.rel === 2 ? 'Dopodomani' : SETT[d.getDay()] + ' ' + d.getDate()) + '</th>' +
         celle.map((x, i) => !x ? '<td>–</td>' : '<td class="' + (voti[i] === migliore && migliore > 0 && voti.filter(v => v === migliore).length < voti.length ? 'meglio' : '') + '">' +
           MR.simboli.svg(x.giornata.simbolo, false, 26) + '<div><b>' + gradi(x.tmax) + '</b> / ' + gradi(x.tmin) + '</div>' +
           '<div class="nota">' + (ok(x.prob1mm ?? x.giornata.prob) ? Math.round(x.prob1mm ?? x.giornata.prob) + '% · ' : '') + x.giornata.voto + '/5</div></td>').join('') + '</tr>';
