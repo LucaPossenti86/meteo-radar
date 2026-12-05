@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meteo Radar</title>
+<meta name="robots" content="noindex, nofollow"><!-- pagina "nascosta": i motori di ricerca non la mostrano -->
+<meta name="theme-color" content="#1D4ED8">
+<meta name="description" content="Meteo dei tuoi posti: media dei modelli, previsione corretta, dati per la gita.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icone/favicon-32.png">
+<link rel="apple-touch-icon" href="icone/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Meteo Radar">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/uplot@1.6.31/dist/uPlot.min.css" crossorigin="">
+<link rel="stylesheet" href="css/stile.css?v=19">
+</head>
+<body>
+<header class="barra">
+  <button type="button" id="indietro" class="quadrato" aria-label="Indietro">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+  </button>
+  <div class="marchio">Meteo Radar</div>
+  <nav id="briciole" aria-label="Percorso"></nav>
+  <div class="spazio"></div>
+  <div class="ricerca-box">
+    <label class="ricerca">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="cerca" type="search" placeholder="Cerca" disabled aria-label="Cerca località" autocomplete="off" role="combobox" aria-controls="risultati">
+    </label>
+    <div id="risultati" role="listbox" hidden></div>
+  </div>
+  <button type="button" id="confronto-apri" class="bottone-piccolo" title="Confronta da 2 a 4 posti">Confronto</button>
+  <div id="contatore" class="contatore" tabindex="0"></div>
+</header>
+
+<div class="tempo">
+  <div id="giorni" role="group" aria-label="Giorno"></div>
+  <div id="fasce" class="segmenti" role="group" aria-label="Fascia della giornata"></div>
+  <div class="spazio"></div>
+  <label class="colore">Colora le regioni per
+    <select id="colore">
+      <option value="voto">Voto bel tempo</option>
+      <option value="temperatura">Temperatura</option>
+      <option value="pioggia">Pioggia</option>
+    </select>
+  </label>
+</div>
+
+<div id="preferiti" class="barra-preferiti" aria-label="Preferiti"></div>
+
+<main class="corpo">
+  <div id="mappa" aria-label="Mappa"></div>
+  <aside id="pannello" aria-live="polite"></aside>
+</main>
+<div id="avviso" role="status"></div>
+
+<footer class="fonti">
+  Dati meteo <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0) ·
+  Mappa © OpenStreetMap · Confini ISTAT via geoBoundaries (CC BY 3.0); altri paesi via geoBoundaries da IGN-F, swisstopo, BEV, BKG, IGN España, Eurostat, EuroGeographics, OpenStreetMap (ODbL) ·
+  Luoghi e ricerca <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0) · Paesi Natural Earth · Stazioni IEM e Provincia di Bolzano (Open Data Hub) · Valanghe EAWS · Uso personale, non commerciale
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/uplot@1.6.31/dist/uPlot.iife.min.js" crossorigin=""></script>
+<script src="dati/paesi.js?v=19"></script>
+<script src="dati/stazioni.js?v=19"></script>
+<script src="dati/valanghe_IT.js?v=19"></script>
+<script src="js/simboli.js?v=19"></script>
+<script src="js/previsione.js?v=19"></script>
+<script src="js/meteo.js?v=19"></script>
+<script src="js/quota.js?v=19"></script>
+<script src="js/stazioni.js?v=19"></script>
+<script src="js/correzione.js?v=19"></script>
+<script src="js/scheda.js?v=19"></script>
+<script src="js/confronto.js?v=19"></script>
+<script src="js/ricerca.js?v=19"></script>
+<script src="js/preferiti.js?v=19"></script>
+<script src="js/mappa.js?v=19"></script>
+</body>
+</html>

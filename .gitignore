@@ -1,0 +1,12 @@
+# Si pubblica SOLO la pagina. Tutto il resto (strumenti, file scaricati, piani, mockup) resta sul PC.
+/*
+!/.gitignore
+!/index.html
+!/manifest.webmanifest
+!/sw.js
+!/css/
+!/js/
+!/dati/
+!/icone/
+# le liste delle mete servono solo agli strumenti sul PC
+/dati/*.txt
