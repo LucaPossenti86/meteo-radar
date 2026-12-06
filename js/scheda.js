@@ -273,6 +273,7 @@ MR.scheda = (function () {
         '<b>' + gradi(f.tmedia) + '</b>' + fasciaCorretta(v, g, f) + '<span>' + (g.rel < 0 ? num(f.mm, 1) + ' mm' : pct(f.prob)) + '</span>' +
         (ok(f.vMax) ? '<span class="nota">' + kmh(f.vMax) + '</span>' : '') + '</div>').join('') + '</div>';
     }
+    h += oraPerOra(l, v, g);
     h += '<table class="dati"><tbody>' +
       (g.rel < 0 ? '<tr><th>Pioggia caduta (ricostruita)</th><td>' + num(g.mm, 1) + ' mm</td></tr>'
         : '<tr><th>Probabilità di almeno 1 mm nel giorno</th><td>' + pct(g.prob1mm) + '</td></tr>' +
@@ -310,6 +311,16 @@ MR.scheda = (function () {
     $('pannello').innerHTML = h;
     collegaTesta(l, ctx);
     $('pannello').querySelectorAll('.tab-giorni [data-rel]').forEach(b => b.addEventListener('click', () => ctx.scegliGiorno(+b.dataset.rel)));
+    // ora per ora: aperta o chiusa si ricorda anche le volte dopo; le ore già passate di oggi si mostrano a richiesta
+    const det = $('ora-per-ora');
+    if (det) det.addEventListener('toggle', () => { oreAperte = det.open; try { localStorage.setItem('mr_ore', det.open ? '1' : '0'); } catch (e) { /* niente */ } });
+    const bp = $('ore-passate');
+    if (bp) bp.addEventListener('click', () => {
+      orePassate = !orePassate;
+      $('tabella-ore').classList.toggle('con-passate', orePassate);
+      bp.textContent = testoOrePassate(+bp.dataset.ore);
+      bp.setAttribute('aria-expanded', String(orePassate));
+    });
     $('zoom-grafici').addEventListener('click', () => {
       tuttiIGiorni = !tuttiIGiorni;
       const p = $('pannello'), su = p.scrollTop;
@@ -430,6 +441,66 @@ MR.scheda = (function () {
     const i = v.storico.time.indexOf(g.data);
     if (i < 0) return '';
     return 'alba ' + v.storico.sunrise[i].slice(11) + ' · tramonto ' + v.storico.sunset[i].slice(11);
+  }
+
+  // ------------------------------------------------ ora per ora
+  // Le 24 ore del giorno scelto, con la media dei modelli (come i grafici). Di oggi si vedono dall'ora
+  // attuale in poi; le ore già passate si aprono col pulsante.
+  let oreAperte = (() => { try { return localStorage.getItem('mr_ore') !== '0'; } catch (e) { return true; } })();
+  let orePassate = false;
+  const due = n => String(n).padStart(2, '0');
+  const testoOrePassate = n => orePassate ? 'Nascondi le ore già passate' : 'Mostra anche le ore già passate (00–' + due(n - 1) + ')';
+  // buio prima dell'alba e dopo il tramonto del posto (se non si sa: dalle 18 alle 7)
+  function eBuio(v, g) {
+    let su = 7, giu = 18;
+    const s = v.storico, i = s && s.sunrise ? s.time.indexOf(g.data) : -1;
+    if (i >= 0 && s.sunrise[i] && s.sunset[i]) {
+      const ore = t => +t.slice(11, 13) + +t.slice(14, 16) / 60;
+      su = ore(s.sunrise[i]); giu = ore(s.sunset[i]);
+    }
+    return h => h + 0.5 < su || h + 0.5 > giu;
+  }
+  function oraPerOra(l, v, g) {
+    const r = v.r, ore = r.ore;
+    const idx = r.tempi.map((t, i) => t.startsWith(g.data) ? i : -1).filter(i => i >= 0);
+    if (!idx.length || !ore) return '';
+    const buio = eBuio(v, g);
+    const adesso = g.rel === 0 ? new Date(Date.now() + orarioPosto(v)).getUTCHours() : -1;
+    const corr = conStazione(v) && g.rel >= 0 ? v.corretta.T : null;
+    const conProb = g.rel >= 0;
+    const conNeve = idx.some(i => ore[i].NEVE >= 0.1);
+    const conZero = eMontagna(l, v.quota) && idx.some(i => ok(ore[i].ZT));
+    const zero = '<span class="nota">0</span>';
+    const testa = '<tr><th>Ora</th><th></th><th>Temp.</th>' + (corr ? '<th class="corr">Corretta</th>' : '') + '<th>Percepita</th>' +
+      '<th>Pioggia<br>mm</th>' + (conProb ? '<th>Prob.<br>pioggia</th>' : '') + '<th>Vento<br>km/h</th><th>Raffiche</th>' +
+      '<th>Nuvole</th><th>Umidità</th>' + (conNeve ? '<th>Neve<br>cm</th>' : '') + (conZero ? '<th>Zero<br>termico</th>' : '') + '</tr>';
+    const righe = idx.map(i => {
+      const o = ore[i], h = +r.tempi[i].slice(11, 13);
+      const prob = conProb ? (ok(o.eP) ? o.eP : o.PP) : null;
+      const classi = (h < adesso ? 'passata' : '') + (h === adesso ? ' adesso' : '');
+      return '<tr' + (classi.trim() ? ' class="' + classi.trim() + '"' : '') + '>' +
+        '<th>' + due(h) + (h === adesso ? '<span class="nota"> ora</span>' : '') + '</th>' +
+        '<td class="sim">' + MR.simboli.svg(MR.previsione.simboloOra(o, prob), buio(h), 22) + '</td>' +
+        '<td><b>' + gradi(o.T) + '</b></td>' +
+        (corr ? '<td class="corr">' + gradi(corr[i]) + '</td>' : '') +
+        '<td>' + gradi(o.TA) + '</td>' +
+        '<td>' + (ok(o.P) && o.P >= 0.05 ? num(o.P, 1) : zero) + '</td>' +
+        (conProb ? '<td>' + pct(prob) + '</td>' : '') +
+        '<td>' + (ok(o.V) ? Math.round(o.V) + ' <span class="nota">' + dirTesto(o.DIR) + '</span>' : '–') + '</td>' +
+        '<td>' + (ok(o.R) ? Math.round(o.R) : '–') + '</td>' +
+        '<td>' + pct(o.C) + '</td><td>' + pct(o.UR) + '</td>' +
+        (conNeve ? '<td>' + (o.NEVE >= 0.1 ? num(o.NEVE, 1) : zero) + '</td>' : '') +
+        (conZero ? '<td>' + metri(o.ZT) + '</td>' : '') + '</tr>';
+    }).join('');
+    const passate = adesso > 0 ? adesso : 0;
+    return '<details class="ora-per-ora" id="ora-per-ora"' + (oreAperte ? ' open' : '') + '><summary>Ora per ora · ' + esc(etichetta(g).toLowerCase()) + '</summary>' +
+      (passate ? '<button type="button" class="link" id="ore-passate" data-ore="' + passate + '" aria-expanded="' + orePassate + '">' + testoOrePassate(passate) + '</button>' : '') +
+      '<div class="tabella-scorre"><table class="dati ore' + (orePassate ? ' con-passate' : '') + '" id="tabella-ore"><thead>' + testa + '</thead><tbody>' + righe + '</tbody></table></div>' +
+      '<p class="nota">Media dei modelli, ora per ora' + (g.rel < 0 ? ' (giorno passato: valori ricostruiti)' : '') + '.' +
+      (conProb ? ' Prob. pioggia: quanto è probabile che piova in quell\'ora' + (r.ensemble ? ' (51 scenari ECMWF)' : '') + '.' : '') +
+      (corr ? ' In verde: la temperatura corretta con la stazione.' : '') +
+      (l.e ? ' Posto esposto: temperatura e vento nell\'aria libera alla quota del posto.' : '') +
+      (g.rel > ULTIMO_DETTAGLIATO ? ' Oltre dopodomani l\'ora esatta è poco sicura: guarda più l\'andamento.' : '') + '</p></details>';
   }
 
   // ------------------------------------------------ pagella dei modelli (fase 4)

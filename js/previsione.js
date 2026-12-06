@@ -293,6 +293,14 @@ MR.previsione = (function () {
     return c < 20 ? 'sereno' : c < 50 ? 'poco-nuvoloso' : c < 85 ? 'nuvoloso' : 'coperto';
   }
 
+  // Simbolo di una sola ora (per la tabella ora per ora): stesse regole delle fasce.
+  // prob: probabilità che piova in quell'ora (null per le ore passate).
+  function simboloOra(o, prob) {
+    const piove = ok(o.P) && o.P >= SOGLIA_PIOGGIA ? 1 : 0;
+    return simbolo({ tmedia: ok(o.T) ? o.T : null, orePioggia: piove, frazionePioggia: piove, prob: ok(prob) ? prob : null,
+      neve: o.neve, temporale: o.temporale, nebbia: o.nebbia, nuvole: o.C });
+  }
+
   // Voto bel tempo da 1 a 5: parte da 5, toglie per nuvole, pioggia e nebbia.
   function voto(s) {
     if (s.tmedia === null) return null;
@@ -307,5 +315,5 @@ MR.previsione = (function () {
     return Math.max(1, Math.min(5, v));
   }
 
-  return { riassumi, FASCE, GIORNATA, ariaLibera, aQuota, zeroDaLivelli, ventoFreddo, percentile };
+  return { riassumi, FASCE, GIORNATA, ariaLibera, aQuota, zeroDaLivelli, ventoFreddo, percentile, simboloOra };
 })();

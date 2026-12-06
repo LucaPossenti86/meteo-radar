@@ -207,6 +207,25 @@ a { color: var(--link); }
 .fasce .corr { font-size: 11px; font-weight: 600; color: var(--ok-testo); }
 .pagella td, .pagella th { white-space: nowrap; }
 
+/* ora per ora: riquadro che si apre e si chiude, tabella compatta */
+.ora-per-ora { margin-top: 12px; border: 1px solid var(--linea); border-radius: 10px; padding: 0 10px 6px; }
+.ora-per-ora summary { cursor: pointer; padding: 9px 0; font-weight: 600; }
+.ora-per-ora[open] summary { border-bottom: 1px solid var(--linea-2); margin-bottom: 4px; }
+.ora-per-ora #ore-passate { display: block; font-size: 12px; margin: 6px 0 2px; }
+.dati.ore { margin-top: 4px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dati.ore th, .dati.ore td { padding: 3px 5px; text-align: center; border-bottom: 1px solid var(--linea-2); }
+.dati.ore thead th { font-size: 11px; color: var(--testo-2); vertical-align: bottom; line-height: 1.2; }
+.dati.ore tbody th { color: var(--testo); }
+.dati.ore td.sim { padding: 1px 2px; }
+.dati.ore td.sim .ico { display: block; margin: 0 auto; }
+.dati.ore .corr { color: var(--ok-testo); font-weight: 600; }
+.dati.ore tr.passata { display: none; }
+.dati.ore.con-passate tr.passata { display: table-row; opacity: .55; }
+.dati.ore tr.adesso th, .dati.ore tr.adesso td { background: var(--accento-tenue); }
+/* la colonna dell'ora resta ferma quando la tabella scorre di lato (telefono) */
+.dati.ore th:first-child { position: sticky; left: 0; z-index: 1; text-align: left; background: var(--superficie); }
+.dati.ore tr.adesso th:first-child { background: var(--accento-tenue); }
+
 /* ------------------------------------------------ ricerca e preferiti */
 .ricerca-box { position: relative; }
 .ricerca input[type=search]::-webkit-search-cancel-button { cursor: pointer; }
