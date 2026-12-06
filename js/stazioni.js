@@ -4,9 +4,12 @@
 //  M  aeroporti e stazioni dell'Aeronautica Militare (METAR, archivio IEM). Italia: dati/stazioni.js;
 //     altri paesi: elenco preso da IEM la prima volta che serve e ricordato per 30 giorni
 //  S  Provincia di Bolzano (Open Data Hub), dati/stazioni.js
-//  T  Meteotrentino, C  MeteoSvizzera: dati/stazioni_vicine.js; le misure orarie le raccoglie ogni mattina
-//     .github/raccolta/raccogli.py in dati/ore/ (le fonti danno solo pochi giorni o file troppo grandi)
-//  A  GeoSphere Austria: dati/stazioni_vicine.js; misure lette direttamente
+//  T  Meteotrentino, P  Arpa Piemonte: dati/stazioni_vicine.js; le misure le raccoglie ogni mattina
+//     .github/raccolta/raccogli.py in dati/ore/ (le fonti danno solo pochi giorni o non danno il permesso CORS).
+//     Arpa Piemonte: ore e minima e massima vere del giorno
+//  C  MeteoSvizzera: dati/stazioni_vicine.js; ore raccolte come sopra (raccolta sospesa, rete spenta)
+//  A  GeoSphere Austria: dati/stazioni_vicine.js; misure lette direttamente (rete spenta)
+// L'errore dei modelli si impara nel punto e alla quota della stazione (js/correzione.js).
 window.MR = window.MR || {};
 
 MR.osservazioni = (function () {
