@@ -17,7 +17,7 @@ window.MR = window.MR || {};
   const stato = { livello: 'paese', paese: 'IT', regione: null, rel: new Date().getHours() < 17 ? 0 : 1, fascia: -1, colore: 'voto', luogo: null, confronto: false };
   // tema scuro del telefono o del PC: alcuni colori della mappa cambiano
   const temaScuro = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
-  const scuro = () => temaScuro.matches;
+  const scuro = () => true; // aspetto sempre scuro (Tactical Glass): la mappa usa i colori del tema scuro
   const meteo = new Map(); // luogo -> {ora, r, vecchio}
   let mappa, stratoMondo, stratoRegioni, stratoSegni, stratoEvidenza, stratoVicini;
   const stratiPaese = {}; // iso -> {strato, perNome}
@@ -45,16 +45,7 @@ window.MR = window.MR || {};
     // Sfondo OpenStreetMap, reso grigio e chiaro (CARTO dal 2026 chiede una chiave)
     // crossOrigin: le tessere arrivano "in chiaro", così salvate nel telefono pesano quanto sono (20-40 KB)
     // e non 8 MB l'una come succede alle tessere "a scatola chiusa".
-    // "Colora le regioni per" sta sulla mappa (in alto a destra): è una scelta di come si vede la mappa
-    const comandoColore = L.control({ position: 'topright' });
-    comandoColore.onAdd = () => {
-      const box = L.DomUtil.create('div', 'colore-mappa');
-      box.appendChild(document.querySelector('label.colore'));
-      L.DomEvent.disableClickPropagation(box);
-      L.DomEvent.disableScrollPropagation(box);
-      return box;
-    };
-    comandoColore.addTo(mappa);
+    // "Colora le regioni per" sta nel dock in basso, con giorni e fasce (stile «Tactical Glass», v30)
     divisore();
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -224,8 +215,8 @@ window.MR = window.MR || {};
   // ------------------------------------------------ livello 2: paese
   // carica regioni e luoghi di un paese (una volta sola); ogni luogo sa di che paese è
   async function caricaDatiPaese(iso) {
-    await caricaScript('dati/regioni/' + iso + '.js?v=29');
-    await caricaScript('dati/luoghi/' + iso + '.js?v=29');
+    await caricaScript('dati/regioni/' + iso + '.js?v=30');
+    await caricaScript('dati/luoghi/' + iso + '.js?v=30');
     MR.luoghi[iso].forEach(l => { l.paese = iso; });
     MR.osservazioni.prepara(iso); // stazioni del paese, in sottofondo
   }
@@ -516,7 +507,6 @@ window.MR = window.MR || {};
     $('pannello').innerHTML = '<h2>' + esc(nomePaese(stato.paese)) + ' · ' + esc(etichettaMostrata()) + '</h2>' +
       '<p class="nota">Simbolo e temperatura ' + (stato.fascia < 0 ? 'massima' : 'media') + ' del capoluogo. Clicca una regione per vedere città e mete.' +
       (nascosti > 0 ? ' ' + nascosti + ' simboli nascosti per non sovrapporsi: ingrandisci la mappa o usa l\'elenco qui sotto.' : '') + '</p>' +
-      '<div id="legenda"></div>' +
       '<h3>Dove farà più bello</h3><ol class="classifica">' +
       righe.map(x => '<li><button type="button" data-r="' + esc(x.c.r) + '">' + MR.simboli.svg(x.s.simbolo, x.s.notte, 18) +
         '<span>' + esc(x.c.r) + '</span><span class="dx">' + gradi(tempMostrata(x.s)) + ' · ' + x.s.voto + '/5</span></button></li>').join('') +
@@ -533,7 +523,6 @@ window.MR = window.MR || {};
     const n = nascosti !== undefined ? nascosti : tutti.length - ultimiVisibili.length;
     $('pannello').innerHTML = '<h2>' + esc(stato.regione) + ' · ' + esc(etichettaMostrata()) + '</h2>' +
       '<p class="nota">' + ultimiVisibili.length + ' luoghi sulla mappa' + (n > 0 ? ', ' + n + ' nascosti: ingrandisci per vederli' : '') + '. Clicca un luogo per i dettagli (elenco dal più caldo).</p>' +
-      '<div id="legenda"></div>' +
       '<ul class="elenco">' + righe.map(x => '<li><button type="button" data-i="' + tutti.indexOf(x.l) + '">' +
         MR.simboli.svg(x.s.simbolo, x.s.notte, 18) + '<span>' + esc(x.l.n) + '</span><span class="dx">' +
         (typeof x.l.q === 'number' ? Math.round(x.l.q) + ' m · ' : '') + gradi(tempMostrata(x.s)) + '</span></button></li>').join('') + '</ul>' +
