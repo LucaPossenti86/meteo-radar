@@ -1,4 +1,4 @@
-# Meteo Radar: ogni mattina raccoglie le temperature di Meteotrentino e Arpa Piemonte
+# Meteo Radar: ogni mattina raccoglie le temperature di Meteotrentino, Arpa Piemonte e Valle d'Aosta
 # (vedi .github/raccolta/raccogli.py) e le salva in dati/ore/, che GitHub Pages pubblica insieme alla pagina.
 # Si può lanciare anche a mano dalla scheda "Actions" del repository (pulsante "Run workflow").
 name: Raccolta stazioni
@@ -24,6 +24,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Programma per leggere il bollettino PDF della Valle d'Aosta
+        run: command -v pdftotext || (sudo apt-get update -q && sudo apt-get install -y -q poppler-utils)
       - name: Scarica e salva
         run: python -I .github/raccolta/raccogli.py
       - name: Salva nel repository

@@ -303,7 +303,7 @@ MR.scheda = (function () {
     const quante = r.modelli.filter(m => m.T).length;
     h += '<p class="nota fonti-scheda">Modelli in uso: <b>' + quante + '</b> in ' + r.famiglieInUso + ' famiglie (media prima dentro ogni famiglia, poi tra le famiglie)' +
       (r.ensemble ? ' · ensemble ECMWF ' + r.ensemble + ' scenari' : '') + '. Quota usata: ' + (ok(quota) ? quota + ' m' : 'scelta dal servizio') + '. ' +
-      'Dati Open-Meteo' + (v.mare ? ' (anche mare)' : '') + ' (anche previsioni passate), stazioni IEM, Provincia di Bolzano, Meteotrentino (CC-BY 4.0), Fonte: Arpa Piemonte - www.arpa.piemonte.it (CC BY 4.0, dati rielaborati), valanghe EAWS. ' +
+      'Dati Open-Meteo' + (v.mare ? ' (anche mare)' : '') + ' (anche previsioni passate), stazioni IEM, Provincia di Bolzano, Meteotrentino (CC-BY 4.0), Fonte: Arpa Piemonte - www.arpa.piemonte.it (CC BY 4.0, dati rielaborati), Centro Funzionale Valle d\'Aosta (CC BY 4.0), valanghe EAWS. ' +
       'Aggiornato alle ' + new Date(v.ora).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '.' +
       (v.errori && v.errori.length ? ' Non arrivati: ' + esc(v.errori.join('; ')) + '.' : '') + '</p>';
     h += '</div>';

@@ -8,6 +8,8 @@ Perché serve: la correzione della temperatura impara dagli ultimi 31 giorni di 
   - MeteoSvizzera (CC BY 4.0) dà tutto, ma in file grandi (circa 1 MB per stazione): troppo per il telefono.
   - Arpa Piemonte (CC BY 4.0) dà le ore solo degli ultimi 3 giorni, e non permette alla pagina di leggerle
     (manca il permesso CORS). Minima e massima di ogni giorno invece le tiene da anni.
+  - Centro Funzionale Valle d'Aosta (CC BY 4.0) pubblica minima e massima di ogni giorno solo in un bollettino PDF
+    che copre circa gli ultimi 70 giorni: qui si leggono e si tengono anche nell'archivio.
 Qui si tengono le temperature orarie in file piccoli, che la pagina legge da GitHub Pages.
 
 Scrive solo nella cartella dati/ore/:
@@ -15,10 +17,12 @@ Scrive solo nella cartella dati/ore/:
   TN/AAAA-MM-GG.json        Meteotrentino: tutte le stazioni attive
   CH/AAAA-MM-GG.json        MeteoSvizzera (SwissMetNet): le 46 stazioni entro 25 km dall'Italia (raccolta sospesa)
   PIE/AAAA-MM-GG.json       Arpa Piemonte: tutte le stazioni con il termometro
+  VDA/AAAA-MM-GG.json       Valle d'Aosta: solo minima e massima del giorno, 33 stazioni
   archivio/RETE-AAAA-MM.csv Meteotrentino e Arpa Piemonte, un file per mese finito (le fonti non tengono le ore)
+  archivio/VDA-estremi-AAAA-MM.csv  Valle d'Aosta, minima e massima di ogni giorno (anche il mese in corso)
 Un file di un giorno: {"giorno": "AAAA-MM-GG", "ore": {"codice": [24 valori in °C, null se manca]}}.
 Per Arpa Piemonte c'è anche "estremi": {"codice": [minima, massima del giorno]}, come li pubblica Arpa
-(arrivano con 2-3 giorni di ritardo).
+(arrivano con 2-3 giorni di ritardo). Per la Valle d'Aosta ci sono solo gli "estremi", come nel bollettino.
 Le ore sono quelle di Roma (00 = da mezzanotte all'una), come nella pagina. Si tengono gli ultimi 40 giorni.
 
 Valore dell'ora H = temperatura media intorno all'ora intera (come per le stazioni dell'Alto Adige):
@@ -36,8 +40,11 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 import time
+import unicodedata
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -61,6 +68,8 @@ STAZIONI_CH = ('AND ANT ATT BEH BIA BIN BIV BUF CEV CIM COM COV EGH EVO GEN GOR 
 URL_PIE_ANAG = 'https://utility.arpa.piemonte.it/api_realtime/pie_anag?page_size=1000'
 URL_PIE_ORE = 'https://utility.arpa.piemonte.it/api_realtime/data_pie?date_from={g}T00:00&date_to={g}T23:59&page_size=10000&page={p}'
 URL_PIE_GIORNO = 'https://utility.arpa.piemonte.it/meteoidro/dati_giornalieri_meteo/?format=json&data_min={g}&data_max={g}&page_size=1000'
+# Centro Funzionale Valle d'Aosta: bollettino giornaliero pubblico (PDF), linkato dalla pagina "Mappa dati stazioni"
+URL_VDA = 'https://cf.regione.vda.it/uploads/prodotti_cf/bollettini/dettaglio/bollettino_giornalieri.pdf'
 
 
 def scarica(url, prove=4):
@@ -175,6 +184,77 @@ def estremi_pie(giorno, anag):
 
 
 # ------------------------------------------------------------------ file
+# ------------------------------------------------------------------ Valle d'Aosta
+def codice_vda(nome):
+    """'Aosta - Mont-Fleury' -> 'aosta-mont-fleury' (il bollettino non ha codici delle stazioni)"""
+    s = unicodedata.normalize('NFKD', nome).encode('ascii', 'ignore').decode().lower()
+    return re.sub(r'[^a-z0-9]+', '-', s).strip('-')
+
+
+def leggi_bollettino_vda(testo):
+    """Testo del bollettino estratto con "pdftotext -raw" (nell'ordine in cui è scritto: con "-layout" le date
+    scivolano di due righe). Ogni stazione: nome, "Quota: N m s.l.m.", coordinate, poi una riga per giorno
+    "GG/MM/AAAA Tmed T14h Tmax Tmin Prec ..." ("NA" = dato mancante).
+    Restituisce ({codice: {n, la, lo, q}}, {giorno: {codice: [minima, massima]}})."""
+    stazioni, estremi, cur = {}, {}, None
+    righe = [r.strip() for r in testo.splitlines()]
+    num = lambda x: None if x == 'NA' else float(x)
+    for i, r in enumerate(righe):
+        m = re.match(r'Quota:\s*(\d+)\s*m', r)
+        if m and i > 0:
+            nome = righe[i - 1]
+            cur = codice_vda(nome)
+            stazioni[cur] = {'n': nome, 'q': int(m.group(1))}
+            continue
+        m = re.match(r'Coordinate WGS84: latitudine (\d+\.\d+); longitudine (\d+\.\d+)', r)
+        if m and cur:
+            stazioni[cur]['la'], stazioni[cur]['lo'] = float(m.group(1)), float(m.group(2))
+            continue
+        m = re.match(r'(\d\d)/(\d\d)/(\d{4})\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)', r)
+        if m and cur:
+            try:
+                tmax, tmin = num(m.group(6)), num(m.group(7))
+            except ValueError:
+                continue
+            if tmin is None or tmax is None or not -50 < tmin <= tmax < 50:
+                continue
+            estremi.setdefault('%s-%s-%s' % (m.group(3), m.group(2), m.group(1)), {})[cur] = [tmin, tmax]
+    return stazioni, estremi
+
+
+def estremi_vda():
+    pdf = scarica(URL_VDA)
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, 'bollettino.pdf')
+        with open(p, 'wb') as f:
+            f.write(pdf)
+        testo = subprocess.run(['pdftotext', '-raw', '-enc', 'UTF-8', p, '-'], capture_output=True, check=True, timeout=120).stdout
+    return leggi_bollettino_vda(testo.decode('utf-8', 'replace'))
+
+
+def archivia_estremi(rete, estremi):
+    """archivio/RETE-estremi-AAAA-MM.csv con minima e massima di ogni giorno: si aggiunge e si corregge, non si toglie."""
+    mesi = {}
+    for g, e in estremi.items():
+        mesi.setdefault(g[:7], {})[g] = e
+    for mese, giorni in mesi.items():
+        p = os.path.join(USCITA, 'archivio', '%s-estremi-%s.csv' % (rete, mese))
+        righe = {}
+        if os.path.exists(p):
+            with open(p, encoding='utf-8', newline='') as f:
+                for r in list(csv.reader(f))[1:]:
+                    righe[(r[0], r[1])] = r[2:4]
+        for g, e in giorni.items():
+            for c, (tmin, tmax) in e.items():
+                righe[(c, g)] = [str(tmin + 0.0), str(tmax + 0.0)]
+        out = io.StringIO()
+        w = csv.writer(out, lineterminator='\n')
+        w.writerow(['codice', 'giorno', 'minima', 'massima'])
+        for (c, g) in sorted(righe):
+            w.writerow([c, g] + righe[(c, g)])
+        scrivi_se_cambia(p, out.getvalue())
+
+
 def leggi_json(p, vuoto):
     try:
         with open(p, encoding='utf-8') as f:
@@ -347,6 +427,19 @@ def main():
         time.sleep(PAUSA)
     n_pie = salva_rete('PIE', dati, primo, ieri, estremi)
 
+    # Valle d'Aosta: un PDF con circa 70 giorni di minime e massime di 33 stazioni
+    n_vda = 0
+    print("Valle d'Aosta", flush=True)
+    try:
+        st_vda, est_vda = estremi_vda()
+        print('  %d stazioni, %d giorni' % (len(st_vda), len(est_vda)), flush=True)
+        if not est_vda:
+            raise ValueError('nessun dato letto dal bollettino')
+        n_vda = salva_rete('VDA', {}, primo, ieri, est_vda)
+        archivia_estremi('VDA', {g: e for g, e in est_vda.items() if g <= ieri})
+    except Exception as e:
+        errori.append("Valle d'Aosta: %s" % e)
+
     archivia_mesi('TN', oggi)
     archivia_mesi('PIE', oggi)
     if RACCOGLI_CH:
@@ -354,6 +447,7 @@ def main():
     fonti = {
         'TN': {'nome': 'Meteotrentino', 'licenza': 'CC-BY 4.0', 'giorni': pulisci_e_conta('TN', primo)},
         'PIE': {'nome': 'Arpa Piemonte', 'licenza': 'CC BY 4.0', 'giorni': pulisci_e_conta('PIE', primo)},
+        'VDA': {'nome': "Centro Funzionale Valle d'Aosta", 'licenza': 'CC BY 4.0', 'giorni': pulisci_e_conta('VDA', primo)},
     }
     if RACCOGLI_CH:
         fonti.update(fonti_ch)
@@ -361,11 +455,11 @@ def main():
     if errori:
         nuovo['errori'] = errori[:50]
     scrivi_se_cambia(os.path.join(USCITA, 'indice.json'), json.dumps(nuovo, ensure_ascii=False, indent=1) + '\n')
-    print('giorni scritti o aggiornati: Meteotrentino %d, MeteoSvizzera %d, Arpa Piemonte %d; errori %d' % (n_tn, n_ch, n_pie, len(errori)))
+    print("giorni scritti o aggiornati: Meteotrentino %d, MeteoSvizzera %d, Arpa Piemonte %d, Valle d'Aosta %d; errori %d" % (n_tn, n_ch, n_pie, n_vda, len(errori)))
     for e in errori:
         print('  ', e)
     # fallisce (e GitHub avvisa per e-mail) solo se non è arrivato quasi niente
-    if len(errori) > (len(codici) + (len(STAZIONI_CH) if RACCOGLI_CH else 0) + n_pie_rich) // 2:
+    if len(errori) > (len(codici) + (len(STAZIONI_CH) if RACCOGLI_CH else 0) + n_pie_rich + 1) // 2:
         sys.exit('troppi errori')
 
 

@@ -71,7 +71,7 @@ MR.correzione = (function () {
   // ore di Roma). Il valore dell'ora è già sistemato sull'ora intera (vedi .github/raccolta/raccogli.py).
   // Per Arpa Piemonte il file ha anche minima e massima del giorno pubblicate da Arpa ("estremi").
   // I giorni già scaricati restano in memoria: si riscaricano solo se la raccolta li ha completati (n cambia).
-  const RETE_ORE = { T: 'TN', C: 'CH', P: 'PIE' };
+  const RETE_ORE = { T: 'TN', C: 'CH', P: 'PIE', V: 'VDA' };
   let indiceOre = null;
   async function leggiIndiceOre() {
     if (indiceOre && Date.now() - indiceOre.ora < 3600000) return indiceOre.v;
@@ -106,10 +106,10 @@ MR.correzione = (function () {
     }
     return out;
   }
-  // minima e massima vere del giorno, dove la rete le pubblica (Arpa Piemonte): { 'AAAA-MM-GG': [min, max] }
+  // minima e massima vere del giorno, dove la rete le pubblica (Arpa Piemonte, Valle d'Aosta): { 'AAAA-MM-GG': [min, max] }
   async function estremiRaccolta(s, da, a) {
     const out = {};
-    if (s.f !== 'P') return out;
+    if (s.f !== 'P' && s.f !== 'V') return out;
     for (const [g, f] of await giorniRaccolta(s, da, a)) {
       const e = (f.estremi || {})[s.c];
       if (e && ok(e[0]) && ok(e[1])) out[g] = e;
@@ -328,7 +328,8 @@ MR.correzione = (function () {
     // La stazione: la migliore delle prime tre che ha abbastanza misure vere, ora per ora (almeno 120 ore) o
     // minima e massima del giorno pubblicate (almeno 10 giorni, Arpa Piemonte). Se la prima è spenta o la raccolta è
     // appena iniziata, si prova la seconda, poi la terza.
-    const candidate = MR.osservazioni.vicine(l, quota).slice(0, 3);
+    // le reti con correzione: false (Valle d'Aosta) si mostrano nel pannello delle stazioni ma non correggono
+    const candidate = MR.osservazioni.vicine(l, quota).filter(s => (MR.osservazioni.FONTI[s.f] || {}).correzione !== false).slice(0, 3);
     const dati = s => ({ nome: s.n, codice: s.c, fonte: s.f, km: s.km, quota: s.q });
     for (const s of candidate) {
       try {

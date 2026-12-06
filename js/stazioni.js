@@ -9,6 +9,8 @@
 //     Arpa Piemonte: ore e minima e massima vere del giorno
 //  C  MeteoSvizzera: dati/stazioni_vicine.js; ore raccolte come sopra (raccolta sospesa, rete spenta)
 //  A  GeoSphere Austria: dati/stazioni_vicine.js; misure lette direttamente (rete spenta)
+//  V  Centro Funzionale Valle d'Aosta: dati/stazioni_vicine.js; minima e massima del giorno dal bollettino PDF,
+//     raccolte come sopra. Solo da mostrare: non corregge (correzione: false)
 // L'errore dei modelli si impara nel punto e alla quota della stazione (js/correzione.js).
 window.MR = window.MR || {};
 
@@ -21,6 +23,8 @@ MR.osservazioni = (function () {
   // Meteotrentino: spenta finché la raccolta non ha almeno 31 giorni e la prova non è fatta.
   // MeteoSvizzera e GeoSphere Austria: spente, nella prova non battono il ripiego per i posti italiani.
   // Arpa Piemonte: accesa per minima e massima del giorno (l'ora per ora aspetta la prova, vedi correzione.js).
+  // Valle d'Aosta: le misure vere si mostrano, ma la correzione non le usa (correzione: false): nella prova del
+  // 6/12/2026 una stazione vicina non batte il ripiego (PIANO_v2.md, Fase 4 punto 128).
   const FONTI = {
     M: { nome: 'aeroporto', attiva: true },
     S: { nome: 'Provincia di Bolzano', attiva: true },
@@ -28,6 +32,7 @@ MR.osservazioni = (function () {
     C: { nome: 'MeteoSvizzera', attiva: false },
     A: { nome: 'GeoSphere Austria', attiva: false },
     P: { nome: 'Arpa Piemonte', attiva: true },
+    V: { nome: 'Centro Funzionale Valle d\'Aosta', attiva: true, correzione: false },
   };
   // METAR che non sono aeroporti: stazioni dell'Aeronautica Militare su una cima o un rilievo
   const NON_AEROPORTI = new Set(['LIBQ', 'LIMK', 'LIQO', 'LIRT', 'LIRX', 'LIVC', 'LIVP']);
@@ -182,10 +187,11 @@ MR.osservazioni = (function () {
 
   // Meteotrentino, MeteoSvizzera, GeoSphere: minima e massima dalle temperature ora per ora (pioggia non letta).
   // Arpa Piemonte: minima e massima pubblicate da Arpa, se ci sono già (arrivano con 2-3 giorni di ritardo).
+  // Valle d'Aosta: solo minima e massima del bollettino giornaliero.
   async function daOre(s, giorni) {
     const a = new Date(Date.parse(giorni[giorni.length - 1]) + 86400000).toISOString().slice(0, 10);
     const ore = await MR.correzione.orarie(s, giorni[0], a);
-    const est = s.f === 'P' ? await MR.correzione.estremiRaccolta(s, giorni[0], a) : {};
+    const est = s.f === 'P' || s.f === 'V' ? await MR.correzione.estremiRaccolta(s, giorni[0], a) : {};
     const per = {};
     for (const [t, v] of Object.entries(ore)) (per[t.slice(0, 10)] = per[t.slice(0, 10)] || []).push(v);
     const out = {};
