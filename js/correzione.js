@@ -330,7 +330,8 @@ MR.correzione = (function () {
     // La stazione: la migliore delle prime tre che ha abbastanza misure vere, ora per ora (almeno 120 ore) o
     // minima e massima del giorno pubblicate (almeno 10 giorni, Arpa Piemonte). Se la prima è spenta o la raccolta è
     // appena iniziata, si prova la seconda, poi la terza.
-    // Solo stazioni nel posto o appena accanto, alla stessa quota (entro 3 km e 150 m: MR.osservazioni.perCorrezione).
+    // Solo stazioni nel posto o appena accanto, alla stessa quota (entro 3 km e 150 m, Valle d'Aosta entro 1 km:
+    // MR.osservazioni.perCorrezione).
     // Le reti con correzione: false si mostrano nel pannello delle stazioni ma non correggono.
     const candidate = MR.osservazioni.perCorrezione(l, quota).slice(0, 3);
     const dati = s => ({ nome: s.n, codice: s.c, fonte: s.f, km: s.km, quota: s.q });
@@ -361,7 +362,7 @@ MR.correzione = (function () {
       riferimento = { tipo: 'giorni passati', motivo: sta ? 'la stazione ' + sta.n + ' ha per ora solo minima e massima del giorno'
         : candidate.length ? (candidate.length > 1 ? 'le stazioni ' + candidate.map(s => s.n).join(', ') + ' non hanno'
         : 'la stazione ' + candidate[0].n + ' non ha') + ' abbastanza misure'
-        : 'non c\'è una stazione nel posto (entro ' + MR.osservazioni.CORREZIONE_MAX_KM + ' km e ' + MR.osservazioni.CORREZIONE_DISLIVELLO_MAX + ' m di dislivello)' };
+        : 'non c\'è una stazione nel posto (' + MR.osservazioni.regola() + ')' };
     }
     if (est) riferimento.estremi = dati(sta);
     const rp = await passate;

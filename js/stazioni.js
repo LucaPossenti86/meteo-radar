@@ -10,7 +10,7 @@
 //  C  MeteoSvizzera: dati/stazioni_vicine.js; ore raccolte come sopra (raccolta sospesa, rete spenta)
 //  A  GeoSphere Austria: dati/stazioni_vicine.js; misure lette direttamente (rete spenta)
 //  V  Centro Funzionale Valle d'Aosta: dati/stazioni_vicine.js; minima e massima del giorno dal bollettino PDF,
-//     raccolte come sopra. Corregge solo i posti con la stazione nel posto (come tutte le reti: entro 3 km e 150 m)
+//     raccolte come sopra. Corregge solo i posti con la stazione proprio nel posto (entro 1 km e 150 m)
 // L'errore dei modelli si impara nel punto e alla quota della stazione (js/correzione.js).
 window.MR = window.MR || {};
 
@@ -30,10 +30,13 @@ MR.osservazioni = (function () {
   // Meteotrentino: spenta finché la raccolta non ha almeno 31 giorni e la prova non è fatta.
   // MeteoSvizzera e GeoSphere Austria: spente, nella prova non battono il ripiego per i posti italiani.
   // Arpa Piemonte: accesa per minima e massima del giorno (l'ora per ora aspetta la prova, vedi correzione.js).
-  // Valle d'Aosta: accesa per minima e massima del giorno, solo per i posti con la stazione nel posto (entro 3 km e
-  // 150 m, vedi sopra). Una stazione vicina non batte il ripiego (Fase 4 punto 128), quella nel posto sì: minima 1,40°
-  // contro 1,66°, massima 1,45° contro 1,53° (Appendice B punto 17).
+  // Valle d'Aosta: accesa per minima e massima del giorno, solo per i posti con la stazione proprio nel posto (entro
+  // 1 km: correzioneKm). Nella prova (Appendice B punto 17) la stazione nel posto aiuta: minima 1,40° contro 1,66°,
+  // massima 1,45° contro 1,53°. Una stazione valdostana a 1-3 km invece peggiora la minima (+0,28°, 4 casi; Quart con
+  // Saint-Christophe a 1,3 km: 1,98° contro 1,40°), e in montagna la minima non passa da una stazione all'altra
+  // nemmeno a 1-3 km (Fase 4 punti 128 e 129).
   // Una rete con correzione: false si mostra nel pannello "Stazione vicina" ma non corregge.
+  // correzioneKm: distanza massima più stretta dei 3 km per le stazioni di quella rete.
   const FONTI = {
     M: { nome: 'aeroporto', attiva: true },
     S: { nome: 'Provincia di Bolzano', attiva: true },
@@ -41,7 +44,7 @@ MR.osservazioni = (function () {
     C: { nome: 'MeteoSvizzera', attiva: false },
     A: { nome: 'GeoSphere Austria', attiva: false },
     P: { nome: 'Arpa Piemonte', attiva: true },
-    V: { nome: 'Centro Funzionale Valle d\'Aosta', attiva: true },
+    V: { nome: 'Centro Funzionale Valle d\'Aosta', attiva: true, correzioneKm: 1 },
   };
   // METAR che non sono aeroporti: stazioni dell'Aeronautica Militare su una cima o un rilievo
   const NON_AEROPORTI = new Set(['LIBQ', 'LIMK', 'LIQO', 'LIRT', 'LIRX', 'LIVC', 'LIVP']);
@@ -139,10 +142,18 @@ MR.osservazioni = (function () {
   function vicina(luogo, quota) { return vicine(luogo, quota)[0] || null; }
   // La stazione s (con s.km) può correggere la previsione di un posto a questa quota? Solo entro 3 km e 150 m di
   // dislivello, e solo se la quota del posto e della stazione si conoscono (nel dubbio, il ripiego dei giorni passati).
-  // Le reti con correzione: false si mostrano soltanto.
+  // Le reti con correzione: false si mostrano soltanto; quelle con correzioneKm hanno un limite più stretto.
   function correggeCon(s, quota) {
-    return !!s && (FONTI[s.f] || {}).correzione !== false && s.km <= CORREZIONE_MAX_KM &&
+    return !!s && (FONTI[s.f] || {}).correzione !== false && s.km <= limiteKm(s) &&
       typeof quota === 'number' && typeof s.q === 'number' && Math.abs(s.q - quota) <= CORREZIONE_DISLIVELLO_MAX;
+  }
+  // Distanza massima perché la stazione s corregga: 3 km, o meno per le reti con correzioneKm.
+  function limiteKm(s) { return Math.min(CORREZIONE_MAX_KM, (FONTI[s.f] || {}).correzioneKm ?? Infinity); }
+  // La regola in parole: "entro 3 km e 150 m di dislivello; Centro Funzionale Valle d'Aosta: entro 1 km".
+  function regola() {
+    const strette = Object.values(FONTI).filter(f => f.attiva && f.correzione !== false && f.correzioneKm < CORREZIONE_MAX_KM)
+      .map(f => '; ' + f.nome + ': entro ' + f.correzioneKm + ' km');
+    return 'entro ' + CORREZIONE_MAX_KM + ' km e ' + CORREZIONE_DISLIVELLO_MAX + ' m di dislivello' + strette.join('');
   }
   // Le stazioni che possono correggere la previsione del posto, dalla migliore.
   function perCorrezione(luogo, quota) { return vicine(luogo, quota).filter(s => correggeCon(s, quota)); }
@@ -240,6 +251,6 @@ MR.osservazioni = (function () {
     return Object.entries(FONTI).filter(([, f]) => f.attiva).map(([k, f]) => k === 'M' ? 'aeroporti e stazioni dell\'Aeronautica Militare' : f.nome).join(', ');
   }
 
-  return { vicina, vicine, perCorrezione, correggeCon, misure, distanzaKm, richiestaIem, prepara, descrivi, retiAccese, FONTI,
-    CORREZIONE_MAX_KM, CORREZIONE_DISLIVELLO_MAX };
+  return { vicina, vicine, perCorrezione, correggeCon, limiteKm, regola, misure, distanzaKm, richiestaIem, prepara, descrivi,
+    retiAccese, FONTI, CORREZIONE_MAX_KM, CORREZIONE_DISLIVELLO_MAX };
 })();
