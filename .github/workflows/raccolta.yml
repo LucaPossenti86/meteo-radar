@@ -1,0 +1,38 @@
+# Meteo Radar: ogni mattina raccoglie le temperature di Meteotrentino e Arpa Piemonte
+# (vedi .github/raccolta/raccogli.py) e le salva in dati/ore/, che GitHub Pages pubblica insieme alla pagina.
+# Si può lanciare anche a mano dalla scheda "Actions" del repository (pulsante "Run workflow").
+name: Raccolta stazioni
+
+on:
+  schedule:
+    - cron: '41 3 * * *'   # 3:41 UTC = 4:41 in inverno, 5:41 in estate (dopo l'aggiornamento di MeteoSvizzera delle 3)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: raccolta
+  cancel-in-progress: false
+
+jobs:
+  raccolta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Scarica e salva
+        run: python -I .github/raccolta/raccogli.py
+      - name: Salva nel repository
+        if: success() || failure()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dati/ore
+          if git diff --cached --quiet; then echo "niente di nuovo"; exit 0; fi
+          git commit -m "Raccolta stazioni $(date -u +%Y-%m-%d)"
+          for k in 1 2 3; do git pull --rebase && git push && exit 0; sleep 20; done
+          exit 1

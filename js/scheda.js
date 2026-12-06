@@ -247,7 +247,7 @@ MR.scheda = (function () {
     h += avvisi(l, v, g);
 
     // due valori; se il valore corretto (con la stazione) è identico alla media ne basta uno
-    const dc = conStazione(v) && g.rel >= 0 ? v.corretta.giorni[g.data] : null;
+    const dc = estremiVeri(v) && g.rel >= 0 ? v.corretta.giorni[g.data] : null;
     const uguale = dc && gradi(dc.tmax ?? g.tmax) === gradi(g.tmax) && gradi(dc.tmin ?? g.tmin) === gradi(g.tmin);
     const p = v.corretta && v.corretta.pagella;
     h += '<h3>' + esc(etichetta(g)) + (g.rel < 0 ? ' (giorno passato)' : '') + '</h3>' +
@@ -256,7 +256,7 @@ MR.scheda = (function () {
       '<div class="valore"><span class="etichetta">Media dei modelli · come sulla mappa</span>' +
       '<span class="sintesi">' + MR.simboli.svg(g.giornata.simbolo, false, 40) + '<span><span class="grande">' + gradi(g.tmax) + '</span>' +
       '<span class="nota"> min ' + gradi(g.tmin) + '</span><br><span>' + MR.simboli.nomi[g.giornata.simbolo] + '</span></span></span>' +
-      (uguale ? '<span class="nota">Controllata con la stazione ' + esc(p.riferimento.nome) + ': la correzione dà lo stesso valore. ' + testoErrori(p, g) + '</span>' : '') +
+      (uguale ? '<span class="nota">Controllata con la stazione ' + esc(stazioneEstremi(p)) + ': la correzione dà lo stesso valore. ' + testoErrori(p, g) + '</span>' : '') +
       '</div></div>';
 
     // tabella dei giorni
@@ -303,7 +303,7 @@ MR.scheda = (function () {
     const quante = r.modelli.filter(m => m.T).length;
     h += '<p class="nota fonti-scheda">Modelli in uso: <b>' + quante + '</b> in ' + r.famiglieInUso + ' famiglie (media prima dentro ogni famiglia, poi tra le famiglie)' +
       (r.ensemble ? ' · ensemble ECMWF ' + r.ensemble + ' scenari' : '') + '. Quota usata: ' + (ok(quota) ? quota + ' m' : 'scelta dal servizio') + '. ' +
-      'Dati Open-Meteo' + (v.mare ? ' (anche mare)' : '') + ' (anche previsioni passate), stazioni IEM/Provincia di Bolzano, valanghe EAWS. ' +
+      'Dati Open-Meteo' + (v.mare ? ' (anche mare)' : '') + ' (anche previsioni passate), stazioni IEM, Provincia di Bolzano, Meteotrentino (CC-BY 4.0), Fonte: Arpa Piemonte - www.arpa.piemonte.it (CC BY 4.0, dati rielaborati), valanghe EAWS. ' +
       'Aggiornato alle ' + new Date(v.ora).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '.' +
       (v.errori && v.errori.length ? ' Non arrivati: ' + esc(v.errori.join('; ')) + '.' : '') + '</p>';
     h += '</div>';
@@ -341,6 +341,14 @@ MR.scheda = (function () {
     const p = v.corretta && v.corretta.pagella;
     return !!(p && (p.usa || p.usaMin || p.usaMax) && p.riferimento && p.riferimento.tipo === 'stazione' && v.corretta.giorni);
   }
+  // Minima e massima imparate da misure vere: dalla stazione dell'ora per ora, o dalla minima e massima
+  // pubblicate da una stazione vicina (Arpa Piemonte) anche quando l'ora per ora usa il ripiego.
+  function estremiVeri(v) {
+    const p = v.corretta && v.corretta.pagella;
+    return !!(p && p.riferimento && v.corretta.giorni && ((p.riferimento.tipo === 'stazione' && (p.usa || p.usaMin || p.usaMax)) ||
+      (p.riferimento.estremi && (p.usaMin || p.usaMax))));
+  }
+  const stazioneEstremi = p => (p.riferimento.estremi || p.riferimento).nome;
   // Quanto ha sbagliato davvero, nei giorni scorsi, quello che la scheda mostra (minima e massima),
   // con l'anticipo giusto: oggi e domani previsioni fatte il giorno prima, dopo quelle fatte 2 giorni prima.
   function testoErrori(p, g) {
@@ -370,14 +378,15 @@ MR.scheda = (function () {
     if (!d) return spento('non disponibile per questo giorno');
     // dove minima o massima non si correggono (non battono la media) vale la media
     const tmax = d.tmax ?? g.tmax, tmin = d.tmin ?? g.tmin;
-    if (p.riferimento.tipo !== 'stazione') {
+    if (!estremiVeri(v)) {
       return '<div class="valore spento"><span class="etichetta">Stima corretta · poco affidabile</span>' +
         '<span><span class="grande">' + gradi(tmax) + '</span><span class="nota"> min ' + gradi(tmin) + '</span></span>' +
         '<span class="nota">Nessuna stazione vicina: ' + gradi(tmax) + ' / ' + gradi(tmin) + ', imparato dai giorni passati del servizio e non da misure vere. Meglio guardare la media.</span></div>';
     }
     return '<div class="valore corretto"><span class="etichetta">Valore corretto</span>' +
       '<span><span class="grande">' + gradi(tmax) + '</span><span class="nota"> min ' + gradi(tmin) + '</span></span>' +
-      '<span class="nota">Imparato dalla stazione ' + esc(p.riferimento.nome) + '. ' + testoErrori(p, g) + '</span></div>';
+      '<span class="nota">' + (p.riferimento.tipo === 'stazione' ? 'Imparato dalla stazione ' + esc(stazioneEstremi(p))
+        : 'Minima e massima imparate dalle misure della stazione ' + esc(stazioneEstremi(p))) + '. ' + testoErrori(p, g) + '</span></div>';
   }
 
   function avvisi(l, v, g) {
@@ -528,9 +537,12 @@ MR.scheda = (function () {
     if (!p) return '';
     const r = p.riferimento;
     let h = '<h3>Pagella dei modelli qui</h3><p class="nota">' +
-      (r.tipo === 'stazione' ? 'Giudice: la stazione ' + esc(r.nome) + ' (' + (r.fonte === 'M' ? 'aeroporto' : 'Provincia di Bolzano') + ', a ' + num(r.km, 0) + ' km, ' + r.quota + ' m).'
-        : 'Giudice: i giorni passati del servizio, perché ' + esc(r.motivo) + '. Correzione meno affidabile.') +
-      ' Previsioni fatte 1 e 2 giorni prima, ultimi ' + p.giorni + ' giorni.</p>';
+      (r.tipo === 'stazione' ? 'Giudice: la stazione ' + esc(r.nome) + ' (' + esc(MR.osservazioni.descrivi(r)) + ', a ' + num(r.km, 0) + ' km, ' + r.quota + ' m).'
+        : 'Giudice ora per ora: i giorni passati del servizio, perché ' + esc(r.motivo) + '. Correzione meno affidabile.') +
+      (r.estremi && (r.tipo !== 'stazione' || r.estremi.codice !== r.codice) ? ' Giudice di minima e massima: la stazione ' + esc(r.estremi.nome) + ' (' +
+        esc(MR.osservazioni.descrivi(r.estremi)) + ', a ' + num(r.estremi.km, 0) + ' km, ' + r.estremi.quota + ' m), con le minime e massime vere pubblicate.' : '') +
+      ' Previsioni fatte 1 e 2 giorni prima, ultimi ' + p.giorni + ' giorni.' +
+      (r.tipo === 'stazione' || r.estremi ? ' L\'errore dei modelli si misura nel punto della stazione, alla sua quota, e si toglie alle previsioni di questo posto.' : '') + '</p>';
     if (p.voto && p.voto.ora) {
       const riga = (nome, x, usa) => x ? '<tr><th>' + nome + '</th><td>' + num(x.semplice, 2) + '°</td><td>' + (usa ? '<b>' + num(x.corretta, 2) + '°</b>' : num(x.corretta, 2) + '° <span class="nota">(non usata)</span>') + '</td></tr>' : '';
       const blocco = (titolo, vt) => vt ? '<tr><th colspan="3" class="sotto-titolo">' + titolo + '</th></tr>' + riga('ora per ora', vt.ora, p.usa) + riga('minima', vt.min, p.usaMin) + riga('massima', vt.max, p.usaMax) : '';
@@ -581,10 +593,10 @@ MR.scheda = (function () {
     try {
       const m = await MR.osservazioni.misure(l, v.quota, giorniPassati.map(g => g.data));
       if (!aperta || aperta.luogo !== l || !$('stazione')) return;
-      if (!m) { $('stazione').innerHTML = '<p class="nota">Nessuna stazione entro 25 km e 300 m di dislivello (si usano gli aeroporti e, in Alto Adige, le stazioni della Provincia).</p>'; }
+      if (!m) { $('stazione').innerHTML = '<p class="nota">Nessuna stazione entro 25 km e 300 m di dislivello (reti usate: ' + esc(MR.osservazioni.retiAccese()) + ').</p>'; }
       else {
         const s = m.stazione;
-        $('stazione').innerHTML = '<p class="nota">' + esc(s.n) + ' (' + (s.f === 'M' ? 'aeroporto, METAR ' + esc(s.c) : 'Provincia di Bolzano') + ') · a ' + num(s.km, 0) + ' km · ' + s.q + ' m</p>' +
+        $('stazione').innerHTML = '<p class="nota">' + esc(s.n) + ' (' + esc(MR.osservazioni.descrivi(s)) + ') · a ' + num(s.km, 0) + ' km · ' + s.q + ' m</p>' +
           '<div class="tabella-scorre"><table class="dati storico"><thead><tr><th></th><th>misurata min / max</th><th>ricostruita min / max</th><th>mm misurati / ricostruiti</th></tr></thead><tbody>' +
           giorniPassati.map(g => { const o = m.giorni[g.data] || {}; return '<tr><th>' + esc(etichetta(g)) + '</th><td>' + gradi(o.tmin) + ' / ' + gradi(o.tmax) +
             '</td><td>' + gradi(g.tmin) + ' / ' + gradi(g.tmax) + '</td><td>' + (ok(o.mm) ? num(o.mm, 1) : '–') + ' / ' + num(g.mm, 1) + '</td></tr>'; }).join('') +

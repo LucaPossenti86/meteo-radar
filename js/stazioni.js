@@ -1,12 +1,39 @@
-// Stazioni vere vicine al posto: aeroporti (METAR, da IEM) e stazioni dell'Alto Adige (Open Data Hub).
-// Italia: elenco preparato (dati/stazioni.js). Altri paesi: elenco degli aeroporti preso da IEM
-// la prima volta che serve e ricordato per 30 giorni.
-// Servono a confrontare i giorni passati "ricostruiti" con quello che è stato misurato davvero.
+// Stazioni vere vicine al posto. Servono a confrontare i giorni passati "ricostruiti" con quello che è stato
+// misurato davvero e a correggere la temperatura (js/correzione.js).
+// Reti:
+//  M  aeroporti e stazioni dell'Aeronautica Militare (METAR, archivio IEM). Italia: dati/stazioni.js;
+//     altri paesi: elenco preso da IEM la prima volta che serve e ricordato per 30 giorni
+//  S  Provincia di Bolzano (Open Data Hub), dati/stazioni.js
+//  T  Meteotrentino, C  MeteoSvizzera: dati/stazioni_vicine.js; le misure orarie le raccoglie ogni mattina
+//     .github/raccolta/raccogli.py in dati/ore/ (le fonti danno solo pochi giorni o file troppo grandi)
+//  A  GeoSphere Austria: dati/stazioni_vicine.js; misure lette direttamente
 window.MR = window.MR || {};
 
 MR.osservazioni = (function () {
   const DISTANZA_MAX_KM = 25, DISLIVELLO_MAX = 300;
   const VALIDITA_MS = 3 * 3600 * 1000;
+
+  // Reti usate. Ognuna si accende solo dopo una prova come quella del 6/12/2026 (PIANO_v2.md, Appendice B punto 16):
+  // simulare l'app giorno per giorno e vedere se battono il ripiego dei "giorni passati".
+  // Meteotrentino: spenta finché la raccolta non ha almeno 31 giorni e la prova non è fatta.
+  // MeteoSvizzera e GeoSphere Austria: spente, nella prova non battono il ripiego per i posti italiani.
+  // Arpa Piemonte: accesa per minima e massima del giorno (l'ora per ora aspetta la prova, vedi correzione.js).
+  const FONTI = {
+    M: { nome: 'aeroporto', attiva: true },
+    S: { nome: 'Provincia di Bolzano', attiva: true },
+    T: { nome: 'Meteotrentino', attiva: false },
+    C: { nome: 'MeteoSvizzera', attiva: false },
+    A: { nome: 'GeoSphere Austria', attiva: false },
+    P: { nome: 'Arpa Piemonte', attiva: true },
+  };
+  // METAR che non sono aeroporti: stazioni dell'Aeronautica Militare su una cima o un rilievo
+  const NON_AEROPORTI = new Set(['LIBQ', 'LIMK', 'LIQO', 'LIRT', 'LIRX', 'LIVC', 'LIVP']);
+  // s: stazione {f, c} o riferimento {fonte, codice}. Es. "aeroporto, METAR LIPB", "MeteoSvizzera".
+  function descrivi(s) {
+    const f = s.f || s.fonte, c = s.c || s.codice;
+    if (f === 'M') return (NON_AEROPORTI.has(c) ? 'stazione dell\'Aeronautica Militare' : 'aeroporto') + ', METAR ' + c;
+    return (FONTI[f] || { nome: 'stazione' }).nome;
+  }
 
   function distanzaKm(a, b) {
     const r = Math.PI / 180;
@@ -14,11 +41,11 @@ MR.osservazioni = (function () {
     return Math.sqrt(x * x + y * y) * 6371;
   }
 
-  const estere = {}; // iso -> elenco stazioni
+  const estere = {}; // iso -> elenco aeroporti
   const inCarico = {};
   const VALIDITA_RETE_MS = 30 * 86400000;
   // carica (una volta) gli aeroporti attivi di un paese; non fallisce mai: senza rete, elenco vuoto
-  function prepara(iso) {
+  function preparaPaese(iso) {
     if (!iso || iso === 'IT') return Promise.resolve();
     if (!inCarico[iso]) {
       inCarico[iso] = (async () => {
@@ -42,20 +69,57 @@ MR.osservazioni = (function () {
     return inCarico[iso];
   }
 
-  // La stazione più vicina con quota simile (se la quota del posto si conosce).
-  function vicina(luogo, quota) {
-    const tutte = (MR.stazioni || []).concat(...Object.values(estere));
-    let migliore = null;
+  // Paesi confinanti (solo quelli pronti nella pagina). Un posto vicino al confine deve vedere anche gli aeroporti
+  // dell'altro paese, anche se quel paese non è mai stato aperto sulla mappa (prima dipendeva da questo).
+  const CONFINANTI = { IT: ['FR', 'CH', 'AT', 'SI'], FR: ['IT', 'CH', 'DE', 'ES'], CH: ['IT', 'FR', 'DE', 'AT'], AT: ['IT', 'CH', 'DE', 'SI'],
+    SI: ['IT', 'AT', 'HR'], DE: ['FR', 'CH', 'AT'], ES: ['FR'], HR: ['SI'] };
+  // I contorni dei paesi della pagina sono molto semplificati (Natural Earth 1:110 milioni, sbagliano anche di 20 km):
+  // si caricano gli aeroporti dei paesi a meno di 60 km dal contorno; poi conta la distanza vera dalla stazione (25 km).
+  const MARGINE_CONFINE_KM = 60;
+  function kmDaPaese(p, iso) {
+    const f = ((MR.paesi || {}).features || []).find(x => x.properties.iso === iso);
+    if (!f) return Infinity;
+    const poligoni = f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates];
+    const k = Math.cos(p.la * Math.PI / 180) * 111.195;
+    let dentro = false, min = Infinity;
+    for (const pol of poligoni) for (const anello of pol) {
+      for (let i = 0, j = anello.length - 1; i < anello.length; j = i++) {
+        const [x1, y1] = anello[j], [x2, y2] = anello[i];
+        if ((y1 > p.la) !== (y2 > p.la) && p.lo < (x2 - x1) * (p.la - y1) / (y2 - y1) + x1) dentro = !dentro;
+        const ax = (x1 - p.lo) * k, ay = (y1 - p.la) * 111.195, dx = (x2 - x1) * k, dy = (y2 - y1) * 111.195;
+        const L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+        min = Math.min(min, Math.hypot(ax + t * dx, ay + t * dy));
+      }
+    }
+    return dentro ? 0 : min;
+  }
+  // il paese del posto e, se il posto è vicino al confine, i paesi confinanti
+  function prepara(iso, luogo) {
+    const lista = [iso];
+    if (luogo && typeof luogo.la === 'number') {
+      for (const v of CONFINANTI[iso] || []) if (kmDaPaese(luogo, v) <= MARGINE_CONFINE_KM) lista.push(v);
+    }
+    return Promise.all(lista.map(preparaPaese));
+  }
+
+  // Le stazioni adatte, dalla migliore: entro 25 km e, se la quota del posto si conosce, entro 300 m di dislivello.
+  // Una stazione con x (es. dall'altra parte della cresta delle Alpi) non si usa per i posti italiani.
+  function vicine(luogo, quota) {
+    const tutte = (MR.stazioni || []).concat(MR.stazioniVicine || [], ...Object.values(estere));
+    const out = [];
     for (const s of tutte) {
+      if (!(FONTI[s.f] || {}).attiva || (s.x && (luogo.paese || 'IT') === 'IT')) continue;
       const d = distanzaKm(luogo, s);
       if (d > DISTANZA_MAX_KM) continue;
       if (typeof quota === 'number' && typeof s.q === 'number' && Math.abs(s.q - quota) > DISLIVELLO_MAX) continue;
       // conta la distanza, ma anche la differenza di quota (100 m pesano come 2 km)
       const punteggio = d + (typeof quota === 'number' && typeof s.q === 'number' ? Math.abs(s.q - quota) / 50 : 0);
-      if (!migliore || punteggio < migliore.punteggio) migliore = Object.assign({ km: d, punteggio }, s);
+      out.push(Object.assign({ km: d, punteggio }, s));
     }
-    return migliore;
+    return out.sort((a, b) => a.punteggio - b.punteggio);
   }
+  // La stazione più vicina con quota simile (se la quota del posto si conosce).
+  function vicina(luogo, quota) { return vicine(luogo, quota)[0] || null; }
 
   const dataRoma = ms => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
   const fToC = f => (f === null || f === undefined) ? null : (f - 32) * 5 / 9;
@@ -113,19 +177,41 @@ MR.osservazioni = (function () {
     return out;
   }
 
+  // Meteotrentino, MeteoSvizzera, GeoSphere: minima e massima dalle temperature ora per ora (pioggia non letta).
+  // Arpa Piemonte: minima e massima pubblicate da Arpa, se ci sono già (arrivano con 2-3 giorni di ritardo).
+  async function daOre(s, giorni) {
+    const a = new Date(Date.parse(giorni[giorni.length - 1]) + 86400000).toISOString().slice(0, 10);
+    const ore = await MR.correzione.orarie(s, giorni[0], a);
+    const est = s.f === 'P' ? await MR.correzione.estremiRaccolta(s, giorni[0], a) : {};
+    const per = {};
+    for (const [t, v] of Object.entries(ore)) (per[t.slice(0, 10)] = per[t.slice(0, 10)] || []).push(v);
+    const out = {};
+    for (const d of giorni) {
+      const v = per[d] || [];
+      out[d] = est[d] ? { tmin: est[d][0], tmax: est[d][1], mm: null }
+        : { tmin: v.length >= 20 ? Math.min(...v) : null, tmax: v.length >= 20 ? Math.max(...v) : null, mm: null };
+    }
+    return out;
+  }
+
   // giorni: date 'AAAA-MM-GG' già passate. Restituisce {stazione, giorni: {data: {tmin, tmax, mm}}} o null.
   async function misure(luogo, quota, giorni) {
-    await prepara(luogo.paese);
+    await prepara(luogo.paese, luogo);
     const s = vicina(luogo, quota);
     if (!s || !giorni.length) return null;
     const chiave = 'staz1:' + s.c + ':' + giorni.join(',');
     const m = await MR.meteo.leggiMemoria(chiave);
     if (m && Date.now() - m.ora < VALIDITA_MS) return m.v;
-    const dati = s.f === 'M' ? await metar(s, giorni) : await siag(s, giorni);
+    const dati = s.f === 'M' ? await metar(s, giorni) : s.f === 'S' ? await siag(s, giorni) : await daOre(s, giorni);
     const v = { stazione: s, giorni: dati };
     MR.meteo.scriviMemoria(chiave, { ora: Date.now(), v });
     return v;
   }
 
-  return { vicina, misure, distanzaKm, richiestaIem, prepara };
+  // reti accese, per i testi della scheda: "aeroporti, Provincia di Bolzano, MeteoSvizzera…"
+  function retiAccese() {
+    return Object.entries(FONTI).filter(([, f]) => f.attiva).map(([k, f]) => k === 'M' ? 'aeroporti e stazioni dell\'Aeronautica Militare' : f.nome).join(', ');
+  }
+
+  return { vicina, vicine, misure, distanzaKm, richiestaIem, prepara, descrivi, retiAccese, FONTI };
 })();

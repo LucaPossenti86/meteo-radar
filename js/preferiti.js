@@ -94,7 +94,7 @@ MR.preferiti = (function () {
       const modelli = MR.scheda.modelliPer(l);
       const p = await MR.correzione.pagella(l, quota, modelli);
       // il valore corretto (verde) solo se ha imparato da una stazione vera, come nella scheda
-      if (p && (p.usa || p.usaMin || p.usaMax) && p.riferimento && p.riferimento.tipo === 'stazione') {
+      if (p && p.riferimento && ((p.riferimento.tipo === 'stazione' && (p.usa || p.usaMin || p.usaMax)) || (p.riferimento.estremi && (p.usaMin || p.usaMax)))) {
         const chiave = 'prefT1:' + l.la + ',' + l.lo + ',' + quota;
         let t = await MR.meteo.leggiMemoria(chiave);
         if (!t || Date.now() - t.ora > MR.meteo.VALIDITA_MS) {

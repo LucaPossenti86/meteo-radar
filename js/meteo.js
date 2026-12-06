@@ -106,7 +106,8 @@ MR.meteo = (function () {
       if (ora === null) return true;
       const eta = adesso - ora;
       if (k.startsWith('rete1:')) return eta < 31 * GIORNO;
-      if (/^(pagella1|pagella2|staz1|valanghe1):/.test(k)) return eta < 2 * GIORNO;
+      if (/^(pagella1|pagella2|pagella3|pagella4|pagella5|staz1|valanghe1|ore1):/.test(k)) return eta < 2 * GIORNO;
+      if (k.startsWith('ore2:')) return eta < 45 * GIORNO; // giorni della raccolta stazioni (servono gli ultimi 31)
       return eta < 10 * GIORNO;
     };
     return new Promise(ok => {

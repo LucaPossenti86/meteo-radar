@@ -67,6 +67,82 @@ MR.correzione = (function () {
     for (const [k, v] of Object.entries(ore)) if (v.length >= minimo) out[k] = somma(v) / v.length;
     return out;
   }
+  // Meteotrentino, MeteoSvizzera, Arpa Piemonte: raccolti ogni mattina in dati/ore/ (un file per giorno e per rete,
+  // ore di Roma). Il valore dell'ora è già sistemato sull'ora intera (vedi .github/raccolta/raccogli.py).
+  // Per Arpa Piemonte il file ha anche minima e massima del giorno pubblicate da Arpa ("estremi").
+  // I giorni già scaricati restano in memoria: si riscaricano solo se la raccolta li ha completati (n cambia).
+  const RETE_ORE = { T: 'TN', C: 'CH', P: 'PIE' };
+  let indiceOre = null;
+  async function leggiIndiceOre() {
+    if (indiceOre && Date.now() - indiceOre.ora < 3600000) return indiceOre.v;
+    const r = await fetch('dati/ore/indice.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('raccolta stazioni ' + r.status);
+    indiceOre = { ora: Date.now(), v: await r.json() };
+    return indiceOre.v;
+  }
+  async function giornoOre(rete, g, n) {
+    const chiave = 'ore2:' + rete + ':' + g;
+    const m = await MR.meteo.leggiMemoria(chiave);
+    if (m && m.n === n) return m.v;
+    const r = await fetch('dati/ore/' + rete + '/' + g + '.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('raccolta stazioni ' + r.status);
+    const j = await r.json();
+    const v = { ore: j.ore || {}, estremi: j.estremi || {} };
+    MR.meteo.scriviMemoria(chiave, { ora: Date.now(), n, v });
+    return v;
+  }
+  async function giorniRaccolta(s, da, a) {
+    const rete = RETE_ORE[s.f];
+    const giorni = (((await leggiIndiceOre()).fonti || {})[rete] || {}).giorni || {};
+    const elenco = Object.keys(giorni).filter(g => g >= da && g < a).sort();
+    const file = await Promise.all(elenco.map(g => giornoOre(rete, g, giorni[g]).catch(() => null)));
+    return elenco.map((g, k) => [g, file[k]]).filter(x => x[1]);
+  }
+  async function misureRaccolta(s, da, a) {
+    const out = {};
+    for (const [g, f] of await giorniRaccolta(s, da, a)) {
+      const v = (f.ore || {})[s.c];
+      if (v) v.forEach((x, h) => { if (ok(x)) out[g + 'T' + String(h).padStart(2, '0') + ':00'] = x; });
+    }
+    return out;
+  }
+  // minima e massima vere del giorno, dove la rete le pubblica (Arpa Piemonte): { 'AAAA-MM-GG': [min, max] }
+  async function estremiRaccolta(s, da, a) {
+    const out = {};
+    if (s.f !== 'P') return out;
+    for (const [g, f] of await giorniRaccolta(s, da, a)) {
+      const e = (f.estremi || {})[s.c];
+      if (e && ok(e[0]) && ok(e[1])) out[g] = e;
+    }
+    return out;
+  }
+  // GeoSphere Austria: valore orario misurato all'ora intera (verificato il 6/12/2026: è il dato dei 10 minuti
+  // che finiscono a quell'ora), ore in UTC.
+  async function misureGeosphere(s, da, a) {
+    const inizio = new Date(Date.parse(da) - 86400000).toISOString().slice(0, 10); // un giorno prima: le ore di Roma iniziano alle 23 UTC
+    const url = 'https://dataset.api.hub.geosphere.at/v1/station/historical/klima-v2-1h?parameters=tl&station_ids=' + encodeURIComponent(s.c) +
+      '&start=' + inizio + 'T00:00&end=' + a + 'T00:00&output_format=csv';
+    let r = await fetch(url);
+    if (r.status >= 500) { await new Promise(x => setTimeout(x, 3000)); r = await fetch(url); } // a volte risponde con un errore passeggero
+    if (!r.ok) throw new Error('GeoSphere ' + r.status);
+    const righe = (await r.text()).trim().split('\n');
+    const intest = righe[0].split(','), it = intest.indexOf('time'), iv = intest.indexOf('tl');
+    const out = {};
+    for (const riga of righe.slice(1)) {
+      const c = riga.split(',');
+      if (!c[iv]) continue;
+      const k = oraIntera(dataRoma(Date.parse(c[it])));
+      if (k.slice(0, 10) >= da) out[k] = parseFloat(c[iv]);
+    }
+    return out;
+  }
+  // Temperatura ora per ora di una stazione qualsiasi: { 'AAAA-MM-GGTHH:00' (ora locale): °C }
+  function orarie(s, da, a) {
+    if (s.f === 'M') return misureMetar(s, da, a);
+    if (s.f === 'S') return misureSiag(s, da, a);
+    if (s.f === 'A') return misureGeosphere(s, da, a);
+    return misureRaccolta(s, da, a);
+  }
 
   // ------------------------------------------------ pagella
   const serie = (h, lead, id) => h['temperature_2m_previous_day' + lead + '_' + id] || null;
@@ -112,14 +188,24 @@ MR.correzione = (function () {
 
   // Minima e massima: errore abituale della minima e della massima del giorno di ogni modello.
   // Contano solo i giorni con almeno 18 ore misurate (minima e massima vere).
-  function imparaEstremi(h, rif, modelli, lead, giorniOk) {
+  // est (se c'è): minima e massima del giorno pubblicate dalla stazione { giorno: [min, max] }; dove ci sono
+  // valgono loro, confrontate con minima e massima del modello su tutte le ore del giorno.
+  function imparaEstremi(h, rif, modelli, lead, giorniOk, est) {
     const perGiorno = orePerGiorno(h.time, giorniOk);
     const pag = {};
     for (const [id, famiglia] of modelli) {
       const f = serie(h, lead, id);
       if (!f) continue;
       const en = [], ex = [];
-      for (const idx of perGiorno.values()) {
+      for (const [d, idx] of perGiorno) {
+        const e = est && est[d];
+        if (e) {
+          if (idx.length < 23 || idx.some(i => !ok(f[i]))) continue;
+          const fv = idx.map(i => f[i]);
+          en.push(Math.min(...fv) - e[0]);
+          ex.push(Math.max(...fv) - e[1]);
+          continue;
+        }
         const k = idx.filter(i => ok(rif[h.time[i]]));
         if (k.length < MIN_ORE_GIORNO || k.some(i => !ok(f[i]))) continue;
         const fv = k.map(i => f[i]), ov = k.map(i => rif[h.time[i]]);
@@ -171,34 +257,37 @@ MR.correzione = (function () {
   // Voto onesto "in avanti": ogni giorno si giudica imparando solo dai giorni prima (almeno 10),
   // lasciando in mezzo i giorni che al momento della previsione non erano ancora misurati.
   // Restituisce l'errore medio di media semplice e correzione, ora per ora, sulla minima e sulla massima.
-  function votoAvanti(h, rif, modelli, lead, giorni) {
+  // est: come in imparaEstremi; dove c'è, minima e massima si giudicano su quelle vere, su tutte le ore del giorno.
+  function votoAvanti(h, rif, modelli, lead, giorni, est) {
     const perGiorno = orePerGiorno(h.time, null);
     const r = { ora: [[], []], min: [[], []], max: [[], []] };
     for (let k = MIN_GIORNI + lead; k < giorni.length; k++) {
       const imp = new Set(giorni.slice(0, k - lead));
       const pag = impara(h, rif, modelli, lead, imp);
       if (!Object.keys(pag).length) continue;
-      const pagE = imparaEstremi(h, rif, modelli, lead, imp);
+      const pagE = imparaEstremi(h, rif, modelli, lead, imp, est);
       const valori = (id, i) => { const f = serie(h, lead, id); return f ? f[i] : null; };
+      const e = est && est[giorni[k]];
       const ore = [];
       for (const i of perGiorno.get(giorni[k]) || []) {
         const t = h.time[i];
-        if (!ok(rif[t])) continue;
+        if (!ok(rif[t]) && !e) continue;
         const s = semplice(id => valori(id, i), modelli), c = corretto(id => valori(id, i), pag, t);
         if (!ok(s) || !ok(c)) continue;
-        r.ora[0].push(Math.abs(s - rif[t])); r.ora[1].push(Math.abs(c - rif[t]));
+        if (ok(rif[t])) { r.ora[0].push(Math.abs(s - rif[t])); r.ora[1].push(Math.abs(c - rif[t])); }
         ore.push({ i, s, c, o: rif[t] });
       }
-      if (ore.length < MIN_ORE_GIORNO) continue;
-      const O = ore.map(x => x.o), S = ore.map(x => x.s), C = ore.map(x => x.c);
+      if (e ? ore.length < 23 : ore.length < MIN_ORE_GIORNO) continue;
+      const S = ore.map(x => x.s), C = ore.map(x => x.c);
+      const On = e ? e[0] : Math.min(...ore.map(x => x.o)), Ox = e ? e[1] : Math.max(...ore.map(x => x.o));
       let tn = Math.min(...C), tx = Math.max(...C);
       if (Object.keys(pagE).length) {
-        const e = estremiCorretti(valori, pagE, ore.map(x => x.i));
-        if (ok(e.tmin)) tn = e.tmin;
-        if (ok(e.tmax)) tx = e.tmax;
+        const c = estremiCorretti(valori, pagE, ore.map(x => x.i));
+        if (ok(c.tmin)) tn = c.tmin;
+        if (ok(c.tmax)) tx = c.tmax;
       }
-      r.min[0].push(Math.abs(Math.min(...S) - Math.min(...O))); r.min[1].push(Math.abs(tn - Math.min(...O)));
-      r.max[0].push(Math.abs(Math.max(...S) - Math.max(...O))); r.max[1].push(Math.abs(tx - Math.max(...O)));
+      r.min[0].push(Math.abs(Math.min(...S) - On)); r.min[1].push(Math.abs(tn - On));
+      r.max[0].push(Math.abs(Math.max(...S) - Ox)); r.max[1].push(Math.abs(tx - Ox));
     }
     const riassunto = x => x[0].length ? { semplice: media(x[0]), corretta: media(x[1]), n: x[0].length } : null;
     return { ora: riassunto(r.ora), min: riassunto(r.min), max: riassunto(r.max) };
@@ -206,11 +295,12 @@ MR.correzione = (function () {
 
   // Tutti i conti della pagella, a partire dalle previsioni passate (h) e dal riferimento ora per ora (rif).
   // giorni: i giorni già passati e misurati, in ordine.
-  function calcola(h, rif, modelli, giorni) {
+  // est (facoltativo): minima e massima vere del giorno pubblicate dalla stazione.
+  function calcola(h, rif, modelli, giorni, est) {
     const tutti = new Set(giorni);
     const pag1 = impara(h, rif, modelli, 1, tutti), pag2 = impara(h, rif, modelli, 2, tutti);
-    const est1 = imparaEstremi(h, rif, modelli, 1, tutti), est2 = imparaEstremi(h, rif, modelli, 2, tutti);
-    const voto = votoAvanti(h, rif, modelli, 1, giorni), voto2 = votoAvanti(h, rif, modelli, 2, giorni);
+    const est1 = imparaEstremi(h, rif, modelli, 1, tutti, est), est2 = imparaEstremi(h, rif, modelli, 2, tutti, est);
+    const voto = votoAvanti(h, rif, modelli, 1, giorni, est), voto2 = votoAvanti(h, rif, modelli, 2, giorni, est);
     const haPagella = Object.keys(pag1).length > 0;
     const batte = (x, minimo) => !!(x && x.n >= minimo && x.corretta < x.semplice);
     const usa = haPagella && batte(voto.ora, MIN_ORE);
@@ -222,40 +312,58 @@ MR.correzione = (function () {
     return { giorni: giorni.length, pag1, pag2, est1, est2, voto, voto2, usa, usaMin, usaMax, motivo };
   }
 
+  // Arpa Piemonte: per ora si usano solo minima e massima del giorno (provate il 6/12/2026). L'ora per ora si accende
+  // dopo una prova come le altre, quando la raccolta avrà almeno 31 giorni.
+  const ORE_PROVATE = s => s.f !== 'P';
+
   // Calcola (o legge dalla memoria) la pagella del luogo. Si rifà al massimo una volta al giorno.
   async function pagella(l, quota, modelli) {
     const oggi = oggiRoma();
-    const chiave = 'pagella2:' + l.la + ',' + l.lo + ',' + (quota ?? '') + ':' + oggi;
+    const chiave = 'pagella5:' + l.la + ',' + l.lo + ',' + (quota ?? '') + ':' + oggi;
     const m = await MR.meteo.leggiMemoria(chiave);
     if (m) return m;
-    // ore locali del posto (stesso fuso delle misure della stazione)
-    const base = { latitude: l.la, longitude: l.lo, timezone: 'auto', past_days: GIORNI, forecast_days: 1 };
-    if (ok(quota)) base.elevation = quota;
+    const da = new Date(Date.parse(oggi) - GIORNI * 86400000).toISOString().slice(0, 10);
+    let rif = null, riferimento = null, est = null, sta = null;
+    await MR.osservazioni.prepara(l.paese, l);
+    // La stazione: la migliore delle prime tre che ha abbastanza misure vere, ora per ora (almeno 120 ore) o
+    // minima e massima del giorno pubblicate (almeno 10 giorni, Arpa Piemonte). Se la prima è spenta o la raccolta è
+    // appena iniziata, si prova la seconda, poi la terza.
+    const candidate = MR.osservazioni.vicine(l, quota).slice(0, 3);
+    const dati = s => ({ nome: s.n, codice: s.c, fonte: s.f, km: s.km, quota: s.q });
+    for (const s of candidate) {
+      try {
+        const [r, e] = await Promise.all([ORE_PROVATE(s) ? orarie(s, da, oggi) : {}, estremiRaccolta(s, da, oggi)]);
+        const okR = Object.keys(r).length >= MIN_GIORNI * 12 && new Set(Object.keys(r).map(giornoDi)).size >= MIN_GIORNI;
+        const okE = Object.keys(e).length >= MIN_GIORNI;
+        if (okR || okE) { sta = s; rif = okR ? r : null; est = okE ? e : null; break; }
+      } catch (e) { /* si prova la prossima */ }
+    }
+    // L'errore abituale dei modelli si impara dove sta la stazione (previsioni passate nel suo punto e alla sua quota),
+    // poi si toglie alle previsioni del posto, come nelle previsioni statistiche dei servizi meteo (MOS).
+    // Prova del 6/12/2026 (PIANO_v2.md, Appendice B punto 16): meglio che confrontare le previsioni del posto con le
+    // misure di una stazione a qualche km e a un'altra quota. Senza stazione si impara nel posto, dai giorni passati.
+    // Ore locali del punto (stesso fuso delle misure della stazione).
+    const base = sta ? { latitude: sta.la, longitude: sta.lo, elevation: sta.q } : { latitude: l.la, longitude: l.lo };
+    if (!sta && ok(quota)) base.elevation = quota;
+    Object.assign(base, { timezone: 'auto', past_days: GIORNI, forecast_days: 1 });
     const passate = MR.meteo.richiesta(URL_PASSATE, Object.assign({}, base, {
       hourly: 'temperature_2m_previous_day1,temperature_2m_previous_day2', models: modelli.map(x => x[0]).join(','),
     }), 9);
-    // riferimento
-    const da = new Date(Date.parse(oggi) - GIORNI * 86400000).toISOString().slice(0, 10);
-    let rif = null, riferimento = null;
-    await MR.osservazioni.prepara(l.paese);
-    const s = MR.osservazioni.vicina(l, quota);
-    if (s) {
-      try {
-        rif = s.f === 'M' ? await misureMetar(s, da, oggi) : await misureSiag(s, da, oggi);
-        riferimento = { tipo: 'stazione', nome: s.n, codice: s.c, fonte: s.f, km: s.km, quota: s.q };
-      } catch (e) { rif = null; }
-    }
-    if (!rif || Object.keys(rif).length < MIN_GIORNI * 12) {
+    if (rif) riferimento = Object.assign({ tipo: 'stazione' }, dati(sta));
+    else {
       const gp = await MR.meteo.richiesta(MR.meteo.URL_PREVISIONI, Object.assign({}, base, { hourly: 'temperature_2m' }), 1);
       rif = {};
       gp.hourly.time.forEach((t, i) => { if (ok(gp.hourly.temperature_2m[i])) rif[t] = gp.hourly.temperature_2m[i]; });
-      riferimento = { tipo: 'giorni passati', motivo: s ? 'la stazione ' + s.n + ' non ha abbastanza misure' : 'nessuna stazione vicina e alla stessa quota' };
+      riferimento = { tipo: 'giorni passati', motivo: sta ? 'la stazione ' + sta.n + ' ha per ora solo minima e massima del giorno'
+        : candidate.length ? (candidate.length > 1 ? 'le stazioni ' + candidate.map(s => s.n).join(', ') + ' non hanno'
+        : 'la stazione ' + candidate[0].n + ' non ha') + ' abbastanza misure' : 'nessuna stazione vicina e alla stessa quota' };
     }
+    if (est) riferimento.estremi = dati(sta);
     const rp = await passate;
     const h = rp.hourly;
     const oggiQui = new Date().toLocaleDateString('sv-SE', { timeZone: rp.timezone || 'Europe/Rome' });
     const giorni = [...new Set(h.time.map(giornoDi))].filter(d => d < oggiQui);
-    const v = Object.assign({ data: oggi, riferimento, ora: Date.now() }, calcola(h, rif, modelli, giorni));
+    const v = Object.assign({ data: oggi, riferimento, ora: Date.now() }, calcola(h, rif, modelli, giorni, est));
     MR.meteo.scriviMemoria(chiave, v);
     return v;
   }
@@ -295,5 +403,5 @@ MR.correzione = (function () {
     return out;
   }
 
-  return { pagella, applica, estremi, calcola };
+  return { pagella, applica, estremi, calcola, orarie, estremiRaccolta };
 })();
