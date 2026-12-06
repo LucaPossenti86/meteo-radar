@@ -369,6 +369,17 @@ body.trascino #mappa { pointer-events: none; }
 .tab-giorni button[aria-pressed="true"] { background: var(--accento-tenue); }
 .tab-giorni .mm { position: relative; width: 74%; height: 5px; border-radius: 3px; background: var(--linea); margin: 1px 0; }
 .tab-giorni .mm i { position: absolute; top: 0; bottom: 0; border-radius: 3px; min-width: 4px; }
+/* v29: la striscia dei giorni si adatta da sola alla larghezza della scheda:
+   le caselle si dividono lo spazio, i caratteri si stringono un poco e, se manca posto,
+   «Dopodomani» diventa la data corta; solo sotto i 46 px a casella si scorre (telefono). */
+.tab-giorni { container-type: inline-size; gap: 3px; }
+.tab-giorni button { flex: 1 1 0; min-width: 46px; padding-inline: 2px; font-size: clamp(10.5px, 1.75cqi, 12px); }
+.tab-giorni button .nota { font-size: inherit; white-space: nowrap; }
+.tab-giorni .nome-g { white-space: nowrap; }
+.tab-giorni .corto-g { display: none; }
+@container (max-width: 860px) { .tab-giorni .lungo-g { display: none; } .tab-giorni .corto-g { display: inline; } }
+/* sul telefono la striscia si scorre comunque: caselle e caratteri restano grandi da toccare e leggere */
+@media (max-width: 900px) { .tab-giorni button { flex: none; min-width: 58px; font-size: 12px; } }
 
 /* ora per ora: celle colorate come una mappa di calore */
 .ora-per-ora { border-radius: var(--r-m); }

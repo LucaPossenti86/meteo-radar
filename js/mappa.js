@@ -224,8 +224,8 @@ window.MR = window.MR || {};
   // ------------------------------------------------ livello 2: paese
   // carica regioni e luoghi di un paese (una volta sola); ogni luogo sa di che paese è
   async function caricaDatiPaese(iso) {
-    await caricaScript('dati/regioni/' + iso + '.js?v=28');
-    await caricaScript('dati/luoghi/' + iso + '.js?v=28');
+    await caricaScript('dati/regioni/' + iso + '.js?v=29');
+    await caricaScript('dati/luoghi/' + iso + '.js?v=29');
     MR.luoghi[iso].forEach(l => { l.paese = iso; });
     MR.osservazioni.prepara(iso); // stazioni del paese, in sottofondo
   }

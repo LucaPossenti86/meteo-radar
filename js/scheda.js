@@ -297,7 +297,9 @@ MR.scheda = (function () {
       ((x.tmax - x.tmin) / largo * 100).toFixed(1) + '%;background:linear-gradient(90deg,' + MR.temperatura.colore(x.tmin) + ',' + MR.temperatura.colore(x.tmax) + ')"></i></span>' : '';
     h += '<div class="tab-giorni" role="group" aria-label="Scegli il giorno">' + fila.map(x =>
       '<button type="button" data-rel="' + x.rel + '" aria-pressed="' + (x.rel === g.rel) + '" class="' + (x.rel < 0 ? 'passato' : '') + '">' +
-      '<span>' + esc(etichetta(x)) + '</span>' + MR.simboli.svg(x.giornata.simbolo, false, 24) +
+      '<span class="nome-g">' + (x.rel === 2
+        ? '<span class="lungo-g">Dopodomani</span><span class="corto-g">' + esc(SETT[new Date(x.data + 'T12:00:00').getDay()] + ' ' + new Date(x.data + 'T12:00:00').getDate()) + '</span>'
+        : esc(etichetta(x))) + '</span>' + MR.simboli.svg(x.giornata.simbolo, false, 24) +
       '<b>' + gradi(x.tmax) + '</b>' + barretta(x) + '<span class="nota">' + gradi(x.tmin) + '</span>' +
       '<span class="nota">' + (x.rel < 0 ? num(x.mm, 1) + ' mm' : pct(x.prob1mm ?? x.giornata.prob)) + '</span></button>').join('') + '</div>';
 

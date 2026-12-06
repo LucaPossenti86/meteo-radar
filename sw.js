@@ -2,7 +2,7 @@
 // La pagina, i suoi file e lo sfondo della mappa già visto restano nel telefono.
 // I dati meteo NON passano di qui: stanno già nella memoria della pagina (IndexedDB) con l'ora.
 // Quando cambia ?v= in index.html, cambiare anche VERSIONE qui sotto.
-const VERSIONE = 28;
+const VERSIONE = 29;
 const CASSA = 'mr-pagina-' + VERSIONE;
 // Sfondo della mappa. Fino alla versione 19 le tessere si salvavano "a scatola chiusa" e il browser
 // ne contava ognuna come circa 8 MB (anche GB sul telefono): quella vecchia cassa si butta via.
