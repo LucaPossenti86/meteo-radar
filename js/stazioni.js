@@ -10,7 +10,7 @@
 //  C  MeteoSvizzera: dati/stazioni_vicine.js; ore raccolte come sopra (raccolta sospesa, rete spenta)
 //  A  GeoSphere Austria: dati/stazioni_vicine.js; misure lette direttamente (rete spenta)
 //  V  Centro Funzionale Valle d'Aosta: dati/stazioni_vicine.js; minima e massima del giorno dal bollettino PDF,
-//     raccolte come sopra. Solo da mostrare: non corregge (correzione: false)
+//     raccolte come sopra. Corregge solo i posti con la stazione nel posto (come tutte le reti: entro 3 km e 150 m)
 // L'errore dei modelli si impara nel punto e alla quota della stazione (js/correzione.js).
 window.MR = window.MR || {};
 
@@ -30,8 +30,10 @@ MR.osservazioni = (function () {
   // Meteotrentino: spenta finché la raccolta non ha almeno 31 giorni e la prova non è fatta.
   // MeteoSvizzera e GeoSphere Austria: spente, nella prova non battono il ripiego per i posti italiani.
   // Arpa Piemonte: accesa per minima e massima del giorno (l'ora per ora aspetta la prova, vedi correzione.js).
-  // Valle d'Aosta: le misure vere si mostrano, ma la correzione non le usa (correzione: false): nella prova del
-  // 6/12/2026 una stazione vicina non batte il ripiego (PIANO_v2.md, Fase 4 punto 128).
+  // Valle d'Aosta: accesa per minima e massima del giorno, solo per i posti con la stazione nel posto (entro 3 km e
+  // 150 m, vedi sopra). Una stazione vicina non batte il ripiego (Fase 4 punto 128), quella nel posto sì: minima 1,40°
+  // contro 1,66°, massima 1,45° contro 1,53° (Appendice B punto 17).
+  // Una rete con correzione: false si mostra nel pannello "Stazione vicina" ma non corregge.
   const FONTI = {
     M: { nome: 'aeroporto', attiva: true },
     S: { nome: 'Provincia di Bolzano', attiva: true },
@@ -39,7 +41,7 @@ MR.osservazioni = (function () {
     C: { nome: 'MeteoSvizzera', attiva: false },
     A: { nome: 'GeoSphere Austria', attiva: false },
     P: { nome: 'Arpa Piemonte', attiva: true },
-    V: { nome: 'Centro Funzionale Valle d\'Aosta', attiva: true, correzione: false },
+    V: { nome: 'Centro Funzionale Valle d\'Aosta', attiva: true },
   };
   // METAR che non sono aeroporti: stazioni dell'Aeronautica Militare su una cima o un rilievo
   const NON_AEROPORTI = new Set(['LIBQ', 'LIMK', 'LIQO', 'LIRT', 'LIRX', 'LIVC', 'LIVP']);

@@ -315,13 +315,13 @@ MR.correzione = (function () {
   }
 
   // Arpa Piemonte: per ora si usano solo minima e massima del giorno (provate il 6/12/2026). L'ora per ora si accende
-  // dopo una prova come le altre, quando la raccolta avrà almeno 31 giorni.
-  const ORE_PROVATE = s => s.f !== 'P';
+  // dopo una prova come le altre, quando la raccolta avrà almeno 31 giorni. Valle d'Aosta: solo minima e massima.
+  const ORE_PROVATE = s => s.f !== 'P' && s.f !== 'V';
 
   // Calcola (o legge dalla memoria) la pagella del luogo. Si rifà al massimo una volta al giorno.
   async function pagella(l, quota, modelli) {
     const oggi = oggiRoma();
-    const chiave = 'pagella6:' + l.la + ',' + l.lo + ',' + (quota ?? '') + ':' + oggi;
+    const chiave = 'pagella7:' + l.la + ',' + l.lo + ',' + (quota ?? '') + ':' + oggi;
     const m = await MR.meteo.leggiMemoria(chiave);
     if (m) return m;
     const da = new Date(Date.parse(oggi) - GIORNI * 86400000).toISOString().slice(0, 10);
