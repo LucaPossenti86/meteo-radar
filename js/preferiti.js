@@ -143,7 +143,10 @@ MR.preferiti = (function () {
     if (!box) return;
     const lista = tutti();
     const promemoria = daRicordare();
-    box.classList.toggle('vuota', !lista.length); // senza preferiti la striscia è più bassa
+    // senza preferiti la striscia sparisce: resta il bottone ☆ nella barra in alto (spiega come aggiungerli)
+    box.classList.toggle('vuota', !lista.length);
+    const apri = $('pref-apri');
+    if (apri) { apri.hidden = !!lista.length; apri.onclick = () => ctx.gestisci(); }
     box.innerHTML = '<span class="titolo-pref">★ Preferiti</span>' +
       (lista.length ? lista.map(({ p, l }, i) => {
         const d = dati.get(p.id);

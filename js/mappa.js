@@ -45,6 +45,17 @@ window.MR = window.MR || {};
     // Sfondo OpenStreetMap, reso grigio e chiaro (CARTO dal 2026 chiede una chiave)
     // crossOrigin: le tessere arrivano "in chiaro", così salvate nel telefono pesano quanto sono (20-40 KB)
     // e non 8 MB l'una come succede alle tessere "a scatola chiusa".
+    // "Colora le regioni per" sta sulla mappa (in alto a destra): è una scelta di come si vede la mappa
+    const comandoColore = L.control({ position: 'topright' });
+    comandoColore.onAdd = () => {
+      const box = L.DomUtil.create('div', 'colore-mappa');
+      box.appendChild(document.querySelector('label.colore'));
+      L.DomEvent.disableClickPropagation(box);
+      L.DomEvent.disableScrollPropagation(box);
+      return box;
+    };
+    comandoColore.addTo(mappa);
+    divisore();
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       maxZoom: 14, className: 'sfondo', crossOrigin: true,
@@ -113,6 +124,52 @@ window.MR = window.MR || {};
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => null);
   }
 
+  // Divisore tra mappa e pannello (solo PC): la larghezza scelta si ricorda, una per la scheda di un posto
+  // e una per gli elenchi. La mappa si adatta da sola (ResizeObserver qui sopra), i grafici con l'evento resize.
+  function divisore() {
+    const d = $('divisore'), p = $('pannello'), corpo = document.querySelector('.corpo');
+    if (!d || !corpo) return;
+    const quale = () => p.classList.contains('scheda') ? ['mr_largo_scheda', '--largo-scheda'] : ['mr_largo_pannello', '--largo-pannello'];
+    for (const [k, v] of [['mr_largo_scheda', '--largo-scheda'], ['mr_largo_pannello', '--largo-pannello']]) {
+      let n = 0;
+      try { n = +localStorage.getItem(k) || 0; } catch (e) { /* niente */ }
+      if (n) corpo.style.setProperty(v, n + 'px');
+    }
+    // il pannello resta tra 300 px e la larghezza che lascia almeno 320 px di mappa
+    const metti = (w, salva) => {
+      const [k, v] = quale();
+      w = Math.round(Math.max(300, Math.min(w, corpo.clientWidth - 320)));
+      corpo.style.setProperty(v, w + 'px');
+      if (salva) try { localStorage.setItem(k, String(w)); } catch (e) { /* niente */ }
+    };
+    const avvisaGrafici = () => window.dispatchEvent(new Event('resize'));
+    d.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      d.setPointerCapture(e.pointerId);
+      document.body.classList.add('trascino');
+      const muovi = ev => metti(corpo.getBoundingClientRect().right - ev.clientX, false);
+      const lascia = () => {
+        d.removeEventListener('pointermove', muovi); d.removeEventListener('pointerup', lascia); d.removeEventListener('pointercancel', lascia);
+        document.body.classList.remove('trascino');
+        metti(p.getBoundingClientRect().width, true);
+        avvisaGrafici();
+      };
+      d.addEventListener('pointermove', muovi); d.addEventListener('pointerup', lascia); d.addEventListener('pointercancel', lascia);
+    });
+    d.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      metti(p.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? 40 : -40), true);
+      avvisaGrafici();
+    });
+    d.addEventListener('dblclick', () => {
+      const [k, v] = quale();
+      corpo.style.removeProperty(v);
+      try { localStorage.removeItem(k); } catch (e) { /* niente */ }
+      avvisaGrafici();
+    });
+  }
+
   function caricaScript(src) {
     return new Promise((ok, ko) => {
       if (document.querySelector('script[src="' + src + '"]')) return ok();
@@ -167,8 +224,8 @@ window.MR = window.MR || {};
   // ------------------------------------------------ livello 2: paese
   // carica regioni e luoghi di un paese (una volta sola); ogni luogo sa di che paese è
   async function caricaDatiPaese(iso) {
-    await caricaScript('dati/regioni/' + iso + '.js?v=27');
-    await caricaScript('dati/luoghi/' + iso + '.js?v=27');
+    await caricaScript('dati/regioni/' + iso + '.js?v=28');
+    await caricaScript('dati/luoghi/' + iso + '.js?v=28');
     MR.luoghi[iso].forEach(l => { l.paese = iso; });
     MR.osservazioni.prepara(iso); // stazioni del paese, in sottofondo
   }

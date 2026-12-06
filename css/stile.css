@@ -314,10 +314,30 @@ h2, h3 { letter-spacing: -.01em; }
 .leaflet-bar { border-radius: var(--r-s) !important; overflow: hidden; }
 .voci i { border-radius: 4px; }
 
-/* preferiti: striscia più leggera; vuota diventa una riga sottile */
+/* preferiti: striscia leggera; senza preferiti sparisce (resta il bottone ☆ nella barra in alto) */
 .barra-preferiti { background: var(--superficie); border-bottom: 1px solid var(--linea); }
-.barra-preferiti.vuota { padding-top: 3px; padding-bottom: 3px; }
-.barra-preferiti.vuota .nota { font-size: 12px; }
+.barra-preferiti.vuota { display: none; }
+#pref-apri { color: var(--pref-testo); border-color: var(--pref-bordo); background: var(--pref-fondo); }
+
+/* spazi del PC: barre in alto basse (una riga ciascuna), più posto per mappa e dati */
+.barra { padding: 6px 14px; gap: 12px; }
+.tempo { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding: 5px 14px; gap: 10px; }
+#giorni { flex: none; flex-wrap: nowrap; }
+.tempo-riga2 { flex: none; }
+#giorni button, .segmenti button { min-height: 32px; padding: 0 10px; }
+.fonti { padding: 3px 14px; }
+/* colori della mappa: riquadro sulla mappa, in alto a destra */
+.colore-mappa { display: flex; align-items: center; padding: 4px 4px 4px 10px; border-radius: var(--r-s); background: var(--superficie); border: 1px solid var(--linea); box-shadow: 0 2px 8px var(--ombra); font-size: 13px; }
+.colore-mappa .colore select { height: 30px; }
+/* pannello dei dati più largo, e la larghezza si sceglie trascinando il divisore */
+#pannello { width: var(--largo-pannello, clamp(360px, 30vw, 480px)); border-left: none; }
+#pannello.scheda { width: var(--largo-scheda, clamp(560px, 50vw, 900px)); }
+#divisore { flex: none; width: 9px; cursor: col-resize; background: var(--superficie-2); border-left: 1px solid var(--linea); border-right: 1px solid var(--linea); position: relative; touch-action: none; }
+#divisore::after { content: ""; position: absolute; left: 3px; top: 50%; width: 1px; height: 36px; margin-top: -18px; border-left: 1px solid var(--testo-4); border-right: 1px solid var(--testo-4); padding-left: 1px; }
+#divisore:hover, #divisore:focus-visible, body.trascino #divisore { background: var(--accento-tenue); }
+#divisore:hover::after, body.trascino #divisore::after { border-color: var(--accento); }
+body.trascino { cursor: col-resize; user-select: none; }
+body.trascino #mappa { pointer-events: none; }
 .pref { border-radius: var(--r-s); border-color: var(--linea); background: var(--superficie-2); }
 .titolo-pref { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: var(--pref-fondo); border: 1px solid var(--pref-bordo); }
 
@@ -361,7 +381,7 @@ h2, h3 { letter-spacing: -.01em; }
 .confronto td.meglio { font-weight: 600; }
 
 /* ------------------------------------------------ schermi medi: scheda più stretta */
-@media (max-width: 1100px) { #pannello.scheda { width: 460px; } .due-valori { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { #pannello.scheda { width: var(--largo-scheda, clamp(440px, 50vw, 560px)); } .due-valori { grid-template-columns: 1fr; } }
 
 /* ------------------------------------------------ telefono e tablet in verticale (fino a 900 px)
    mappa sopra, pannello sotto; la scheda è un foglio che sale dal basso */
@@ -392,6 +412,11 @@ h2, h3 { letter-spacing: -.01em; }
   .pref { height: 34px; }
 
   .corpo { flex-direction: column; }
+  #divisore { display: none; }
+  .barra .lungo { display: none; }
+  #pref-apri { height: 34px; padding: 0 9px; }
+  .colore-mappa { padding: 2px 2px 2px 8px; font-size: 12px; }
+  .colore-mappa .colore select { height: 28px; font-size: 12px; }
   #mappa { flex: 1 1 auto; min-height: 180px; }
   #pannello { width: auto; flex: none; max-height: 30vh; max-height: 30dvh; border-left: none; border-top: 1px solid var(--linea); border-radius: 16px 16px 0 0; }
 

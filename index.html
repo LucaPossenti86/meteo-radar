@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Meteo Radar">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/uplot@1.6.31/dist/uPlot.min.css" crossorigin="">
-<link rel="stylesheet" href="css/stile.css?v=27">
+<link rel="stylesheet" href="css/stile.css?v=28">
 </head>
 <body>
 <header class="barra">
@@ -34,6 +34,7 @@
     </label>
     <div id="risultati" role="listbox" hidden></div>
   </div>
+  <button type="button" id="pref-apri" class="bottone-piccolo" title="Preferiti: come aggiungerli e gestirli" hidden>☆<span class="lungo"> Preferiti</span></button>
   <button type="button" id="confronto-apri" class="bottone-piccolo" title="Confronta da 2 a 4 posti">Confronto</button>
   <button type="button" id="contatore" class="contatore" hidden></button>
   <button type="button" id="info-apri" class="quadrato piccolo" aria-label="Informazioni: fonti, chiamate e memoria" title="Informazioni">
@@ -60,6 +61,8 @@
 
 <main class="corpo">
   <div id="mappa" aria-label="Mappa"></div>
+  <!-- divisore: si trascina (o frecce della tastiera) per dare più spazio alla mappa o ai dati; doppio clic = misura normale -->
+  <div id="divisore" role="separator" aria-orientation="vertical" tabindex="0" title="Trascina per allargare o stringere il pannello dei dati (doppio clic: misura normale)" aria-label="Larghezza del pannello dei dati"></div>
   <aside id="pannello"></aside>
 </main>
 <div id="avviso" role="status"></div>
@@ -78,20 +81,20 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="https://unpkg.com/uplot@1.6.31/dist/uPlot.iife.min.js" crossorigin=""></script>
-<script src="dati/paesi.js?v=27"></script>
-<script src="dati/stazioni.js?v=27"></script>
-<script src="dati/stazioni_vicine.js?v=27"></script>
-<script src="dati/valanghe_IT.js?v=27"></script>
-<script src="js/simboli.js?v=27"></script>
-<script src="js/previsione.js?v=27"></script>
-<script src="js/meteo.js?v=27"></script>
-<script src="js/quota.js?v=27"></script>
-<script src="js/stazioni.js?v=27"></script>
-<script src="js/correzione.js?v=27"></script>
-<script src="js/scheda.js?v=27"></script>
-<script src="js/confronto.js?v=27"></script>
-<script src="js/ricerca.js?v=27"></script>
-<script src="js/preferiti.js?v=27"></script>
-<script src="js/mappa.js?v=27"></script>
+<script src="dati/paesi.js?v=28"></script>
+<script src="dati/stazioni.js?v=28"></script>
+<script src="dati/stazioni_vicine.js?v=28"></script>
+<script src="dati/valanghe_IT.js?v=28"></script>
+<script src="js/simboli.js?v=28"></script>
+<script src="js/previsione.js?v=28"></script>
+<script src="js/meteo.js?v=28"></script>
+<script src="js/quota.js?v=28"></script>
+<script src="js/stazioni.js?v=28"></script>
+<script src="js/correzione.js?v=28"></script>
+<script src="js/scheda.js?v=28"></script>
+<script src="js/confronto.js?v=28"></script>
+<script src="js/ricerca.js?v=28"></script>
+<script src="js/preferiti.js?v=28"></script>
+<script src="js/mappa.js?v=28"></script>
 </body>
 </html>
