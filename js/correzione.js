@@ -1,22 +1,30 @@
-// Fase 4: previsione "corretta" della temperatura.
+// Fase 4: previsione "corretta" della temperatura. Rifatta il 6/12/2026 dopo la prova su 22 stazioni
+// (92 giorni, previsioni a 1, 2, 3 e 5 giorni): vedi PIANO_v2.md, note 109–116.
 // 1. riferimento: la stazione vera adatta; se non c'è, i "giorni passati" del servizio (meno affidabile)
-// 2. pagella: cosa avevano previsto i modelli 1 e 2 giorni prima, negli ultimi 30 giorni
-// 3. si toglie l'errore abituale di ogni modello, separato per giorno (8-20) e notte
-// 4. pesi a metà strada tra "tutti uguali" e "chi sbaglia meno conta di più"; servono 10 giorni
-// 5. voto onesto: si impara sui giorni pari e si giudica sui dispari, e viceversa
-// 6. se la correzione non batte la media semplice nel voto onesto, si torna alla media semplice
-// Stesso calcolo del collaudo (strumenti di prova del 5/12/2026).
+// 2. pagella: cosa avevano previsto i modelli 1 e 2 giorni prima, negli ultimi 31 giorni
+// 3. ora per ora: si toglie l'errore abituale di ogni modello in 8 fasce di 3 ore (l'errore cambia nel corso del giorno)
+// 4. minima e massima del giorno: si toglie a parte l'errore abituale della minima e della massima di ogni modello,
+//    come nelle previsioni statistiche (MOS) dei servizi meteo. Nella prova la minima è passata da 1,27° a 1,06° di errore
+// 5. pesi: ogni modello pesa in proporzione a 1/errore² (chi qui sbaglia meno conta di più); servono 10 giorni
+// 6. voto onesto: ogni giorno si giudica imparando solo dai giorni che lo precedono, come succede davvero
+//    (il vecchio voto "pari e dispari" prometteva errori più bassi di quelli veri)
+// 7. ora per ora, minima e massima si usano ognuna solo se nel voto battono la media semplice; se no resta la media
 window.MR = window.MR || {};
 
 MR.correzione = (function () {
   const URL_PASSATE = 'https://previous-runs-api.open-meteo.com/v1/forecast';
   const GIORNI = 31, MIN_GIORNI = 10, MIN_ORE = 100;
+  const MIN_FASCIA = 30;      // misure minime in una fascia di 3 ore per stimarne l'errore (circa 10 giorni)
+  const MIN_ORE_GIORNO = 18;  // ore misurate perché minima e massima di un giorno contino
+  const MIN_GIORNI_VOTO = 5;  // giorni giudicati perché il voto di minima e massima valga
   const ok = x => x !== null && x !== undefined && !Number.isNaN(x);
-  const giornoNotte = t => { const h = +t.slice(11, 13); return h >= 8 && h < 20 ? 'g' : 'n'; };
+  const fascia = t => Math.floor(+t.slice(11, 13) / 3);
   const dataRoma = ms => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }).replace(' ', 'T');
   const oraIntera = s => s.slice(0, 13) + ':00';
   const giornoDi = s => s.slice(0, 10);
   const oggiRoma = () => dataRoma(Date.now()).slice(0, 10);
+  const somma = a => a.reduce((x, y) => x + y, 0);
+  const media = a => a.length ? somma(a) / a.length : null;
 
   // ------------------------------------------------ misure ora per ora
   async function misureMetar(s, da, a) {
@@ -32,7 +40,7 @@ MR.correzione = (function () {
       const k = new Date(ms).toISOString().slice(0, 13) + ':00';
       (ore[k] = ore[k] || []).push((parseFloat(f) - 32) * 5 / 9);
     }
-    return media(ore, 1);
+    return mediaOraria(ore, 1);
   }
   async function misureSiag(s, da, a) {
     const ore = {};
@@ -52,47 +60,102 @@ MR.correzione = (function () {
       inizio = fineBlocco;
       await new Promise(ok => setTimeout(ok, 500));
     }
-    return media(ore, 4);
+    return mediaOraria(ore, 4);
   }
-  function media(ore, minimo) {
+  function mediaOraria(ore, minimo) {
     const out = {};
-    for (const [k, v] of Object.entries(ore)) if (v.length >= minimo) out[k] = v.reduce((x, y) => x + y, 0) / v.length;
+    for (const [k, v] of Object.entries(ore)) if (v.length >= minimo) out[k] = somma(v) / v.length;
     return out;
   }
 
   // ------------------------------------------------ pagella
-  function impara(h, rif, modelli, lead, giorniOk) {
-    const pag = {};
-    for (const [id, famiglia] of modelli) {
-      const f = h['temperature_2m_previous_day' + lead + '_' + id];
-      if (!f) continue;
-      const coppie = [];
-      h.time.forEach((t, i) => { if (giorniOk.has(giornoDi(t)) && ok(f[i]) && ok(rif[t])) coppie.push([t, f[i], rif[t]]); });
-      if (new Set(coppie.map(c => giornoDi(c[0]))).size < MIN_GIORNI || coppie.length < MIN_ORE) continue;
-      const b = {};
-      for (const dn of ['g', 'n']) {
-        const e = coppie.filter(c => giornoNotte(c[0]) === dn).map(c => c[1] - c[2]);
-        b[dn] = e.length ? e.reduce((x, y) => x + y, 0) / e.length : 0;
-      }
-      const e = coppie.reduce((s, c) => s + Math.abs(c[1] - b[giornoNotte(c[0])] - c[2]), 0) / coppie.length;
-      pag[id] = { famiglia, b, e, ore: coppie.length };
-    }
-    const ids = Object.keys(pag), n = ids.length;
-    const inv = ids.map(id => 1 / (pag[id].e * pag[id].e)), s = inv.reduce((x, y) => x + y, 0);
-    ids.forEach((id, k) => { pag[id].w = 0.5 / n + 0.5 * inv[k] / s; });
+  const serie = (h, lead, id) => h['temperature_2m_previous_day' + lead + '_' + id] || null;
+
+  // pesi proporzionali a 1/errore², che sommano a 1
+  function pesa(pag, kErr, kPeso) {
+    const ids = Object.keys(pag);
+    const inv = ids.map(id => 1 / Math.pow(Math.max(pag[id][kErr], 0.05), 2)), s = somma(inv);
+    ids.forEach((id, k) => { pag[id][kPeso] = inv[k] / s; });
     return pag;
   }
 
-  // valore corretto: media pesata dei modelli presenti, ognuno senza il suo errore abituale
+  // ore (indici) di ogni giorno
+  function orePerGiorno(time, giorniOk) {
+    const m = new Map();
+    time.forEach((t, i) => {
+      const d = giornoDi(t);
+      if (giorniOk && !giorniOk.has(d)) return;
+      if (!m.has(d)) m.set(d, []);
+      m.get(d).push(i);
+    });
+    return m;
+  }
+
+  // Ora per ora: errore abituale di ogni modello in ognuna delle 8 fasce di 3 ore.
+  // Una fascia con meno di 30 misure (es. aeroporto chiuso di notte) non si corregge.
+  function impara(h, rif, modelli, lead, giorniOk) {
+    const pag = {};
+    for (const [id, famiglia] of modelli) {
+      const f = serie(h, lead, id);
+      if (!f) continue;
+      const coppie = [];
+      h.time.forEach((t, i) => { if (giorniOk.has(giornoDi(t)) && ok(f[i]) && ok(rif[t])) coppie.push([fascia(t), f[i] - rif[t], giornoDi(t)]); });
+      if (new Set(coppie.map(c => c[2])).size < MIN_GIORNI || coppie.length < MIN_ORE) continue;
+      const s = new Array(8).fill(0), n = new Array(8).fill(0);
+      for (const [k, err] of coppie) { s[k] += err; n[k]++; }
+      const b = s.map((x, k) => n[k] >= MIN_FASCIA ? x / n[k] : 0);
+      const e = somma(coppie.map(([k, err]) => Math.abs(err - b[k]))) / coppie.length;
+      pag[id] = { famiglia, b, e, ore: coppie.length };
+    }
+    return pesa(pag, 'e', 'w');
+  }
+
+  // Minima e massima: errore abituale della minima e della massima del giorno di ogni modello.
+  // Contano solo i giorni con almeno 18 ore misurate (minima e massima vere).
+  function imparaEstremi(h, rif, modelli, lead, giorniOk) {
+    const perGiorno = orePerGiorno(h.time, giorniOk);
+    const pag = {};
+    for (const [id, famiglia] of modelli) {
+      const f = serie(h, lead, id);
+      if (!f) continue;
+      const en = [], ex = [];
+      for (const idx of perGiorno.values()) {
+        const k = idx.filter(i => ok(rif[h.time[i]]));
+        if (k.length < MIN_ORE_GIORNO || k.some(i => !ok(f[i]))) continue;
+        const fv = k.map(i => f[i]), ov = k.map(i => rif[h.time[i]]);
+        en.push(Math.min(...fv) - Math.min(...ov));
+        ex.push(Math.max(...fv) - Math.max(...ov));
+      }
+      if (en.length < MIN_GIORNI) continue;
+      const bn = media(en), bx = media(ex);
+      pag[id] = { famiglia, bn, bx, en: media(en.map(x => Math.abs(x - bn))), ex: media(ex.map(x => Math.abs(x - bx))), giorni: en.length };
+    }
+    pesa(pag, 'en', 'wn');
+    return pesa(pag, 'ex', 'wx');
+  }
+
+  // valore corretto di un'ora: media pesata dei modelli presenti, ognuno senza il suo errore abituale
   function corretto(valori, pag, t) {
     let num = 0, den = 0;
     for (const [id, p] of Object.entries(pag)) {
       const v = valori(id);
       if (!ok(v)) continue;
-      num += p.w * (v - p.b[giornoNotte(t)]); den += p.w;
+      num += p.w * (v - p.b[fascia(t)]); den += p.w;
     }
     return den ? num / den : null;
   }
+  // minima e massima corrette sulle ore idx: conta solo chi ha tutte quelle ore (es. ICON-D2 a fine corsa no)
+  function estremiCorretti(valori, pagE, idx) {
+    let vn = 0, wn = 0, vx = 0, wx = 0;
+    for (const [id, p] of Object.entries(pagE)) {
+      const v = idx.map(i => valori(id, i));
+      if (!v.length || v.some(x => !ok(x))) continue;
+      vn += p.wn * (Math.min(...v) - p.bn); wn += p.wn;
+      vx += p.wx * (Math.max(...v) - p.bx); wx += p.wx;
+    }
+    return { tmin: wn ? vn / wn : null, tmax: wx ? vx / wx : null };
+  }
+  // media semplice per famiglie (quella della mappa)
   function semplice(valori, modelli) {
     const per = new Map();
     for (const [id, fam] of modelli) {
@@ -101,33 +164,68 @@ MR.correzione = (function () {
       if (!per.has(fam)) per.set(fam, []);
       per.get(fam).push(v);
     }
-    const m = [...per.values()].map(a => a.reduce((x, y) => x + y, 0) / a.length);
-    return m.length ? m.reduce((x, y) => x + y, 0) / m.length : null;
+    const m = [...per.values()].map(a => somma(a) / a.length);
+    return m.length ? somma(m) / m.length : null;
   }
 
-  // Voto onesto: impara sui giorni pari e giudica sui dispari, poi il contrario.
-  function votoOnesto(h, rif, modelli, lead, giorni) {
-    const es = [], ec = [];
-    for (const parte of [0, 1]) {
-      const impara_ = new Set(giorni.filter((_, k) => k % 2 === parte));
-      const pag = impara(h, rif, modelli, lead, impara_);
+  // Voto onesto "in avanti": ogni giorno si giudica imparando solo dai giorni prima (almeno 10),
+  // lasciando in mezzo i giorni che al momento della previsione non erano ancora misurati.
+  // Restituisce l'errore medio di media semplice e correzione, ora per ora, sulla minima e sulla massima.
+  function votoAvanti(h, rif, modelli, lead, giorni) {
+    const perGiorno = orePerGiorno(h.time, null);
+    const r = { ora: [[], []], min: [[], []], max: [[], []] };
+    for (let k = MIN_GIORNI + lead; k < giorni.length; k++) {
+      const imp = new Set(giorni.slice(0, k - lead));
+      const pag = impara(h, rif, modelli, lead, imp);
       if (!Object.keys(pag).length) continue;
-      h.time.forEach((t, i) => {
-        if (impara_.has(giornoDi(t)) || !giorni.includes(giornoDi(t)) || !ok(rif[t])) return;
-        const val = id => { const f = h['temperature_2m_previous_day' + lead + '_' + id]; return f ? f[i] : null; };
-        const a = semplice(val, modelli), c = corretto(val, pag, t);
-        if (!ok(a) || !ok(c)) return;
-        es.push(Math.abs(a - rif[t])); ec.push(Math.abs(c - rif[t]));
-      });
+      const pagE = imparaEstremi(h, rif, modelli, lead, imp);
+      const valori = (id, i) => { const f = serie(h, lead, id); return f ? f[i] : null; };
+      const ore = [];
+      for (const i of perGiorno.get(giorni[k]) || []) {
+        const t = h.time[i];
+        if (!ok(rif[t])) continue;
+        const s = semplice(id => valori(id, i), modelli), c = corretto(id => valori(id, i), pag, t);
+        if (!ok(s) || !ok(c)) continue;
+        r.ora[0].push(Math.abs(s - rif[t])); r.ora[1].push(Math.abs(c - rif[t]));
+        ore.push({ i, s, c, o: rif[t] });
+      }
+      if (ore.length < MIN_ORE_GIORNO) continue;
+      const O = ore.map(x => x.o), S = ore.map(x => x.s), C = ore.map(x => x.c);
+      let tn = Math.min(...C), tx = Math.max(...C);
+      if (Object.keys(pagE).length) {
+        const e = estremiCorretti(valori, pagE, ore.map(x => x.i));
+        if (ok(e.tmin)) tn = e.tmin;
+        if (ok(e.tmax)) tx = e.tmax;
+      }
+      r.min[0].push(Math.abs(Math.min(...S) - Math.min(...O))); r.min[1].push(Math.abs(tn - Math.min(...O)));
+      r.max[0].push(Math.abs(Math.max(...S) - Math.max(...O))); r.max[1].push(Math.abs(tx - Math.max(...O)));
     }
-    if (!es.length) return null;
-    return { semplice: es.reduce((x, y) => x + y, 0) / es.length, corretta: ec.reduce((x, y) => x + y, 0) / ec.length, ore: es.length };
+    const riassunto = x => x[0].length ? { semplice: media(x[0]), corretta: media(x[1]), n: x[0].length } : null;
+    return { ora: riassunto(r.ora), min: riassunto(r.min), max: riassunto(r.max) };
+  }
+
+  // Tutti i conti della pagella, a partire dalle previsioni passate (h) e dal riferimento ora per ora (rif).
+  // giorni: i giorni già passati e misurati, in ordine.
+  function calcola(h, rif, modelli, giorni) {
+    const tutti = new Set(giorni);
+    const pag1 = impara(h, rif, modelli, 1, tutti), pag2 = impara(h, rif, modelli, 2, tutti);
+    const est1 = imparaEstremi(h, rif, modelli, 1, tutti), est2 = imparaEstremi(h, rif, modelli, 2, tutti);
+    const voto = votoAvanti(h, rif, modelli, 1, giorni), voto2 = votoAvanti(h, rif, modelli, 2, giorni);
+    const haPagella = Object.keys(pag1).length > 0;
+    const batte = (x, minimo) => !!(x && x.n >= minimo && x.corretta < x.semplice);
+    const usa = haPagella && batte(voto.ora, MIN_ORE);
+    const usaMin = haPagella && batte(voto.min, MIN_GIORNI_VOTO);
+    const usaMax = haPagella && batte(voto.max, MIN_GIORNI_VOTO);
+    let motivo = '';
+    if (!haPagella) motivo = 'meno di ' + MIN_GIORNI + ' giorni di dati da confrontare';
+    else if (!usa && !usaMin && !usaMax) motivo = 'qui la correzione non batte la media semplice';
+    return { giorni: giorni.length, pag1, pag2, est1, est2, voto, voto2, usa, usaMin, usaMax, motivo };
   }
 
   // Calcola (o legge dalla memoria) la pagella del luogo. Si rifà al massimo una volta al giorno.
   async function pagella(l, quota, modelli) {
     const oggi = oggiRoma();
-    const chiave = 'pagella1:' + l.la + ',' + l.lo + ',' + (quota ?? '') + ':' + oggi;
+    const chiave = 'pagella2:' + l.la + ',' + l.lo + ',' + (quota ?? '') + ':' + oggi;
     const m = await MR.meteo.leggiMemoria(chiave);
     if (m) return m;
     // ore locali del posto (stesso fuso delle misure della stazione)
@@ -157,30 +255,45 @@ MR.correzione = (function () {
     const h = rp.hourly;
     const oggiQui = new Date().toLocaleDateString('sv-SE', { timeZone: rp.timezone || 'Europe/Rome' });
     const giorni = [...new Set(h.time.map(giornoDi))].filter(d => d < oggiQui);
-    const pag1 = impara(h, rif, modelli, 1, new Set(giorni));
-    const pag2 = impara(h, rif, modelli, 2, new Set(giorni));
-    const voto = votoOnesto(h, rif, modelli, 1, giorni);
-    const voto2 = votoOnesto(h, rif, modelli, 2, giorni);
-    let usa = !!(voto && Object.keys(pag1).length), motivo = '';
-    if (!Object.keys(pag1).length) { usa = false; motivo = 'meno di ' + MIN_GIORNI + ' giorni di dati da confrontare'; }
-    else if (voto && voto.corretta >= voto.semplice) { usa = false; motivo = 'qui la correzione non batte la media semplice'; }
-    const v = { data: oggi, riferimento, giorni: giorni.length, pag1, pag2, voto, voto2, usa, motivo, ora: Date.now() };
+    const v = Object.assign({ data: oggi, riferimento, ora: Date.now() }, calcola(h, rif, modelli, giorni));
     MR.meteo.scriviMemoria(chiave, v);
     return v;
   }
 
-  // Applica la pagella alle previsioni di adesso (risposta oraria con temperature_2m di ogni modello).
+  // Temperatura corretta ora per ora sulle previsioni di adesso (risposta oraria con temperature_2m di ogni modello).
   // Oggi e domani: errori a 1 giorno; dal dopodomani: errori a 2 giorni (o a 1 se mancano).
+  // La prova ha mostrato che per i giorni più lontani la pagella a 2 giorni va meglio di quella dello stesso anticipo.
   function applica(p, hourly, oggi) {
     if (!p || !p.usa) return null;
     const domani = new Date(Date.parse(oggi) + 86400000).toISOString().slice(0, 10);
-    const T = hourly.time.map((t, i) => {
+    return hourly.time.map((t, i) => {
       if (giornoDi(t) < oggi) return null;
       const pag = giornoDi(t) <= domani || !Object.keys(p.pag2).length ? p.pag1 : p.pag2;
       return corretto(id => { const f = hourly['temperature_2m_' + id]; return f ? f[i] : null; }, pag, t);
     });
-    return T;
   }
 
-  return { pagella, applica };
+  // Minima e massima corrette per ogni giorno da oggi in poi: { data: { tmin, tmax } }.
+  // Un valore è null quando lì la correzione non batte la media semplice: allora vale la media.
+  function estremi(p, hourly, oggi) {
+    if (!p || !(p.usa || p.usaMin || p.usaMax)) return null;
+    const domani = new Date(Date.parse(oggi) + 86400000).toISOString().slice(0, 10);
+    const T = applica(p, hourly, oggi);
+    const valori = (id, i) => { const f = hourly['temperature_2m_' + id]; return f ? f[i] : null; };
+    const out = {};
+    for (const [d, idx] of orePerGiorno(hourly.time, null)) {
+      if (d < oggi || idx.length < 20) continue;
+      const pagE = d > domani && Object.keys(p.est2 || {}).length ? p.est2 : p.est1;
+      const e = pagE && Object.keys(pagE).length ? estremiCorretti(valori, pagE, idx) : { tmin: null, tmax: null };
+      const tc = T ? idx.map(i => T[i]).filter(ok) : [];
+      const daOre = tc.length === idx.length;
+      out[d] = {
+        tmin: p.usaMin ? (ok(e.tmin) ? e.tmin : daOre ? Math.min(...tc) : null) : null,
+        tmax: p.usaMax ? (ok(e.tmax) ? e.tmax : daOre ? Math.max(...tc) : null) : null,
+      };
+    }
+    return out;
+  }
+
+  return { pagella, applica, estremi, calcola };
 })();

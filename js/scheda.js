@@ -52,7 +52,7 @@ MR.scheda = (function () {
   const pronte = new Map();    // chiave -> dati della scheda
   let aperta = null;           // { luogo, ctx }
 
-  function chiave(l) { return 'scheda3:' + l.la + ',' + l.lo + ',' + (l.q ?? '') + (l.e ? ':e' : ''); }
+  function chiave(l) { return 'scheda4:' + l.la + ',' + l.lo + ',' + (l.q ?? '') + (l.e ? ':e' : ''); }
 
   function eMontagna(l, quota) {
     return (typeof quota === 'number' && quota >= 1500) || l.t === 'K' || l.t === 'S' || ['montagna', 'rifugio', 'cima', 'passo'].includes(l.s);
@@ -126,23 +126,22 @@ MR.scheda = (function () {
     return v;
   }
 
-  // Fase 4: temperatura corretta ora per ora e riassunto per giorno e per fascia.
+  // Fase 4: temperatura corretta ora per ora, minima e massima corrette a parte, medie delle fasce.
+  // Un valore null vuol dire che lì la correzione non batte la media: si mostra la media.
   function correzione(p, hourly, r) {
     if (!p) return null;
     const oggi = (r.giorni.find(g => g.rel === 0) || {}).data;
     const T = oggi ? MR.correzione.applica(p, hourly, oggi) : null;
+    const est = oggi ? MR.correzione.estremi(p, hourly, oggi) : null;
     const giorni = {};
-    if (T) {
-      r.giorni.filter(g => g.rel >= 0).forEach(g => {
-        const idx = r.tempi.map((t, i) => t.startsWith(g.data) ? i : -1).filter(i => i >= 0);
-        const v = idx.map(i => T[i]).filter(ok);
-        if (v.length < 20) return;
-        giorni[g.data] = {
-          tmin: Math.min(...v), tmax: Math.max(...v),
-          fasce: MR.previsione.FASCE.map(f => { const a = idx.slice(f.da, f.a).map(i => T[i]).filter(ok); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; }),
-        };
-      });
-    }
+    r.giorni.filter(g => g.rel >= 0).forEach(g => {
+      const idx = r.tempi.map((t, i) => t.startsWith(g.data) ? i : -1).filter(i => i >= 0);
+      const v = T ? idx.map(i => T[i]).filter(ok) : [];
+      const fasce = v.length >= 20 ? MR.previsione.FASCE.map(f => { const a = idx.slice(f.da, f.a).map(i => T[i]).filter(ok); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; }) : null;
+      const e = est && est[g.data];
+      if (!fasce && !(e && (ok(e.tmin) || ok(e.tmax)))) return;
+      giorni[g.data] = { tmin: e && ok(e.tmin) ? e.tmin : null, tmax: e && ok(e.tmax) ? e.tmax : null, fasce };
+    });
     return { pagella: p, T, giorni };
   }
 
@@ -249,7 +248,7 @@ MR.scheda = (function () {
 
     // due valori; se il valore corretto (con la stazione) è identico alla media ne basta uno
     const dc = conStazione(v) && g.rel >= 0 ? v.corretta.giorni[g.data] : null;
-    const uguale = dc && gradi(dc.tmax) === gradi(g.tmax) && gradi(dc.tmin) === gradi(g.tmin);
+    const uguale = dc && gradi(dc.tmax ?? g.tmax) === gradi(g.tmax) && gradi(dc.tmin ?? g.tmin) === gradi(g.tmin);
     const p = v.corretta && v.corretta.pagella;
     h += '<h3>' + esc(etichetta(g)) + (g.rel < 0 ? ' (giorno passato)' : '') + '</h3>' +
       '<div class="due-valori' + (uguale ? ' uno' : '') + '">' +
@@ -257,7 +256,7 @@ MR.scheda = (function () {
       '<div class="valore"><span class="etichetta">Media dei modelli · come sulla mappa</span>' +
       '<span class="sintesi">' + MR.simboli.svg(g.giornata.simbolo, false, 40) + '<span><span class="grande">' + gradi(g.tmax) + '</span>' +
       '<span class="nota"> min ' + gradi(g.tmin) + '</span><br><span>' + MR.simboli.nomi[g.giornata.simbolo] + '</span></span></span>' +
-      (uguale ? '<span class="nota">Controllata con la stazione ' + esc(p.riferimento.nome) + ': la correzione dà lo stesso valore (errore medio negli ultimi 30 giorni ' + num(p.voto.corretta, 1) + '°).</span>' : '') +
+      (uguale ? '<span class="nota">Controllata con la stazione ' + esc(p.riferimento.nome) + ': la correzione dà lo stesso valore. ' + testoErrori(p, g) + '</span>' : '') +
       '</div></div>';
 
     // tabella dei giorni
@@ -289,7 +288,7 @@ MR.scheda = (function () {
     h += '<div class="riga-grafico"><h3>Temperatura ora per ora</h3><button type="button" class="bottone-piccolo" id="zoom-grafici" aria-pressed="' + tuttiIGiorni + '">' +
       (tuttiIGiorni ? 'Solo ' + esc(etichetta(g).toLowerCase()) : 'Tutti i 12 giorni') + '</button></div><div id="grafico-t" class="grafico"></div>' +
       '<p class="nota">Linee grigie: una per famiglia di modelli · linea blu: media' + (r.ensemble ? ' · fascia azzurra: dove cade l\'80% dei 51 scenari ECMWF' : '') +
-      (conStazione(v) ? ' · linea verde: previsione corretta' : '') + ' · linea rossa: adesso' + (tuttiIGiorni ? ' · fondo giallo: ' + esc(etichetta(g).toLowerCase()) : '') + '.' +
+      (conStazione(v) && v.corretta.T ? ' · linea verde: previsione corretta' : '') + ' · linea rossa: adesso' + (tuttiIGiorni ? ' · fondo giallo: ' + esc(etichetta(g).toLowerCase()) : '') + '.' +
       (l.e ? ' Posto esposto: temperatura nell\'aria libera alla quota del posto (la fascia azzurra è al suolo).' : '') + '</p>';
     h += '<h3>Pioggia ora per ora</h3><div id="grafico-p" class="grafico"></div>' +
       '<p class="nota">Barre: mm previsti (media) · linea: probabilità che piova in quell\'ora (scenari ECMWF).</p>';
@@ -340,11 +339,24 @@ MR.scheda = (function () {
   // del servizio stesso (cioè da un altro modello), quindi si mostra in grigio e non si usa nei numeri verdi.
   function conStazione(v) {
     const p = v.corretta && v.corretta.pagella;
-    return !!(p && p.usa && p.riferimento && p.riferimento.tipo === 'stazione' && v.corretta.T);
+    return !!(p && (p.usa || p.usaMin || p.usaMax) && p.riferimento && p.riferimento.tipo === 'stazione' && v.corretta.giorni);
+  }
+  // Quanto ha sbagliato davvero, nei giorni scorsi, quello che la scheda mostra (minima e massima),
+  // con l'anticipo giusto: oggi e domani previsioni fatte il giorno prima, dopo quelle fatte 2 giorni prima.
+  function testoErrori(p, g) {
+    const vt = (g.rel >= 2 && p.voto2 && p.voto2.min) ? p.voto2 : p.voto;
+    if (!vt) return '';
+    if (!vt.min || !vt.max) {
+      return vt.ora ? 'Errore medio ora per ora nei giorni di prova: ' + num(p.usa ? vt.ora.corretta : vt.ora.semplice, 1) + '° (media dei modelli ' + num(vt.ora.semplice, 1) + '°).' : '';
+    }
+    const q = (x, usa) => num(usa ? x.corretta : x.semplice, 1) + '°' + (usa ? '' : ' (qui resta la media dei modelli)');
+    return 'Prova sugli ultimi ' + vt.min.n + ' giorni, con previsioni fatte ' + (vt === p.voto2 ? '2 giorni' : 'il giorno') + ' prima: minima sbagliata in media di ' +
+      q(vt.min, p.usaMin) + ', massima di ' + q(vt.max, p.usaMax) + ' (media dei modelli: ' + num(vt.min.semplice, 1) + '° e ' + num(vt.max.semplice, 1) + '°).' +
+      (g.rel >= 3 ? ' Per i giorni più lontani l\'errore è più grande.' : '');
   }
   function fasciaCorretta(v, g, f) {
     const d = conStazione(v) && v.corretta.giorni[g.data];
-    if (!d) return '';
+    if (!d || !d.fasce) return '';
     const val = d.fasce[MR.previsione.FASCE.findIndex(x => x.nome === f.nome)];
     return ok(val) ? '<span class="corr" title="valore corretto">' + gradi(val) + '</span>' : '';
   }
@@ -352,18 +364,20 @@ MR.scheda = (function () {
     const c = v.corretta, p = c && c.pagella;
     const spento = testo => '<div class="valore spento"><span class="etichetta">Valore corretto</span><span class="grande">–</span><span class="nota">' + testo + '</span></div>';
     if (!p) return spento('non disponibile ora (pagella dei modelli non arrivata)');
-    if (!p.usa) return spento('qui si usa la media: ' + esc(p.motivo));
+    if (!p.usa && !p.usaMin && !p.usaMax) return spento('qui si usa la media: ' + esc(p.motivo));
     if (g.rel < 0) return spento('per i giorni passati vale la stazione (sotto)');
     const d = c.giorni[g.data];
     if (!d) return spento('non disponibile per questo giorno');
+    // dove minima o massima non si correggono (non battono la media) vale la media
+    const tmax = d.tmax ?? g.tmax, tmin = d.tmin ?? g.tmin;
     if (p.riferimento.tipo !== 'stazione') {
       return '<div class="valore spento"><span class="etichetta">Stima corretta · poco affidabile</span>' +
-        '<span><span class="grande">' + gradi(d.tmax) + '</span><span class="nota"> min ' + gradi(d.tmin) + '</span></span>' +
-        '<span class="nota">Nessuna stazione vicina: ' + gradi(d.tmax) + ' / ' + gradi(d.tmin) + ', imparato dai giorni passati del servizio e non da misure vere. Meglio guardare la media.</span></div>';
+        '<span><span class="grande">' + gradi(tmax) + '</span><span class="nota"> min ' + gradi(tmin) + '</span></span>' +
+        '<span class="nota">Nessuna stazione vicina: ' + gradi(tmax) + ' / ' + gradi(tmin) + ', imparato dai giorni passati del servizio e non da misure vere. Meglio guardare la media.</span></div>';
     }
     return '<div class="valore corretto"><span class="etichetta">Valore corretto</span>' +
-      '<span><span class="grande">' + gradi(d.tmax) + '</span><span class="nota"> min ' + gradi(d.tmin) + '</span></span>' +
-      '<span class="nota">Imparato dalla stazione ' + esc(p.riferimento.nome) + '. Errore medio negli ultimi 30 giorni: ' + num(p.voto.corretta, 1) + '° (media semplice ' + num(p.voto.semplice, 1) + '°).</span></div>';
+      '<span><span class="grande">' + gradi(tmax) + '</span><span class="nota"> min ' + gradi(tmin) + '</span></span>' +
+      '<span class="nota">Imparato dalla stazione ' + esc(p.riferimento.nome) + '. ' + testoErrori(p, g) + '</span></div>';
   }
 
   function avvisi(l, v, g) {
@@ -498,7 +512,7 @@ MR.scheda = (function () {
       '<div class="tabella-scorre"><table class="dati ore' + (orePassate ? ' con-passate' : '') + '" id="tabella-ore"><thead>' + testa + '</thead><tbody>' + righe + '</tbody></table></div>' +
       '<p class="nota">Media dei modelli, ora per ora' + (g.rel < 0 ? ' (giorno passato: valori ricostruiti)' : '') + '.' +
       (conProb ? ' Prob. pioggia: quanto è probabile che piova in quell\'ora' + (r.ensemble ? ' (51 scenari ECMWF)' : '') + '.' : '') +
-      (corr ? ' In verde: la temperatura corretta con la stazione.' : '') +
+      (corr ? ' In verde: la temperatura corretta con la stazione. Minima e massima in alto sono corrette a parte (sono più precise), quindi possono differire di poco da questi valori.' : '') +
       (l.e ? ' Posto esposto: temperatura e vento nell\'aria libera alla quota del posto.' : '') +
       (g.rel > ULTIMO_DETTAGLIATO ? ' Oltre dopodomani l\'ora esatta è poco sicura: guarda più l\'andamento.' : '') + '</p></details>';
   }
@@ -516,22 +530,25 @@ MR.scheda = (function () {
     let h = '<h3>Pagella dei modelli qui</h3><p class="nota">' +
       (r.tipo === 'stazione' ? 'Giudice: la stazione ' + esc(r.nome) + ' (' + (r.fonte === 'M' ? 'aeroporto' : 'Provincia di Bolzano') + ', a ' + num(r.km, 0) + ' km, ' + r.quota + ' m).'
         : 'Giudice: i giorni passati del servizio, perché ' + esc(r.motivo) + '. Correzione meno affidabile.') +
-      ' Previsioni fatte il giorno prima, ultimi ' + p.giorni + ' giorni.</p>';
-    if (p.voto) {
-      h += '<table class="dati"><tbody><tr><th>Errore medio della media semplice</th><td>' + num(p.voto.semplice, 2) + '°</td></tr>' +
-        '<tr><th>Errore medio della previsione corretta</th><td><b>' + num(p.voto.corretta, 2) + '°</b></td></tr>' +
-        (p.voto2 ? '<tr><th>A 2 giorni: semplice / corretta</th><td>' + num(p.voto2.semplice, 2) + '° / ' + num(p.voto2.corretta, 2) + '°</td></tr>' : '') +
-        '</tbody></table><p class="nota">Voto onesto: la correzione impara su metà dei giorni e si giudica sull\'altra metà.' +
-        (p.usa ? '' : ' Qui non migliora, quindi si mostra la media semplice.') + '</p>';
+      ' Previsioni fatte 1 e 2 giorni prima, ultimi ' + p.giorni + ' giorni.</p>';
+    if (p.voto && p.voto.ora) {
+      const riga = (nome, x, usa) => x ? '<tr><th>' + nome + '</th><td>' + num(x.semplice, 2) + '°</td><td>' + (usa ? '<b>' + num(x.corretta, 2) + '°</b>' : num(x.corretta, 2) + '° <span class="nota">(non usata)</span>') + '</td></tr>' : '';
+      const blocco = (titolo, vt) => vt ? '<tr><th colspan="3" class="sotto-titolo">' + titolo + '</th></tr>' + riga('ora per ora', vt.ora, p.usa) + riga('minima', vt.min, p.usaMin) + riga('massima', vt.max, p.usaMax) : '';
+      h += '<div class="tabella-scorre"><table class="dati voti"><thead><tr><th>errore medio</th><th>media dei modelli</th><th>corretta</th></tr></thead><tbody>' +
+        blocco('Previsioni fatte il giorno prima', p.voto) + blocco('Previsioni fatte 2 giorni prima', p.voto2) + '</tbody></table></div>' +
+        '<p class="nota">Voto onesto: ogni giorno è giudicato imparando solo dai giorni che lo precedono, come succede davvero' +
+        (p.voto.min ? ' (' + p.voto.min.n + ' giorni giudicati)' : '') + '. Ora per ora, minima e massima si correggono ognuna solo se qui battono la media dei modelli.' +
+        (p.usa || p.usaMin || p.usaMax ? '' : ' Qui non migliora, quindi si mostra la media dei modelli.') + '</p>';
     }
     const lista = Object.entries(p.pag1).sort((a, b) => a[1].e - b[1].e);
     if (lista.length) {
-      const segno = x => (x > 0 ? '+' : '') + num(x, 1) + '°';
+      const segno = x => ok(x) ? (x > 0 ? '+' : '') + num(x, 1) + '°' : '–';
+      const est = p.est1 || {};
       // la tabella è larga: scorre da sola, senza far scorrere di lato tutta la scheda
-      h += '<div class="tabella-scorre"><table class="dati storico pagella"><thead><tr><th>modello</th><th>errore dopo la correzione</th><th>sbaglia di solito, giorno / notte</th><th>peso</th></tr></thead><tbody>' +
-        lista.map(([id, m]) => '<tr><th>' + esc(NOMI_MODELLI[id] || id) + '</th><td>' + num(m.e, 1) + '°</td><td>' + segno(m.b.g) + ' / ' + segno(m.b.n) +
+      h += '<div class="tabella-scorre"><table class="dati storico pagella"><thead><tr><th>modello</th><th>errore ora per ora dopo la correzione</th><th>sbaglia di solito la minima / la massima</th><th>peso</th></tr></thead><tbody>' +
+        lista.map(([id, m]) => '<tr><th>' + esc(NOMI_MODELLI[id] || id) + '</th><td>' + num(m.e, 1) + '°</td><td>' + (est[id] ? segno(est[id].bn) + ' / ' + segno(est[id].bx) : '–') +
           '</td><td>' + Math.round(m.w * 100) + '%</td></tr>').join('') + '</tbody></table></div>' +
-        '<p class="nota">"+1°" vuol dire che il modello qui di solito prevede 1° in più del vero. Sono esclusi i modelli con meno di 10 giorni di dati.</p>';
+        '<p class="nota">"+1°" vuol dire che il modello qui di solito prevede 1° in più del vero. Il peso è più alto per chi qui sbaglia meno. Sono esclusi i modelli con meno di 10 giorni di dati.</p>';
     }
     return h;
   }
@@ -656,7 +673,7 @@ MR.scheda = (function () {
     }
     for (const f of r.famiglieOrarie) { datiT.push(f.T); serieT.push({ label: f.nome, stroke: C.famiglie, width: 1, points: { show: false } }); }
     datiT.push(r.ore.map(o => o.T)); serieT.push({ label: 'Media', stroke: colore('--accento-grafico', '#1D4ED8'), width: 2.5, points: { show: false } });
-    if (conStazione(v)) { datiT.push(v.corretta.T); serieT.push({ label: 'Corretta', stroke: '#16A34A', width: 2.5, points: { show: false } }); }
+    if (conStazione(v) && v.corretta.T) { datiT.push(v.corretta.T); serieT.push({ label: 'Corretta', stroke: '#16A34A', width: 2.5, points: { show: false } }); }
     grafici_.push(zoom(new uPlot({ tzDate: TZ, width: larghezza, height: 200, series: serieT, bands: bande, axes: assi('°'), legend: { show: false },
       scales: { x: { time: true } }, cursor: { drag: { x: false, y: false } }, plugins: [lineaOra] }, datiT, $('grafico-t'))));
     // pioggia

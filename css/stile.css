@@ -106,6 +106,9 @@ a { color: var(--link); }
 .dati { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
 .dati th { text-align: left; font-weight: 400; color: var(--testo-2); padding: 4px 0; }
 .dati td { text-align: right; padding: 4px 0; }
+.dati.voti thead th { color: var(--testo-2); }
+.dati.voti thead th:not(:first-child) { text-align: right; }
+.dati.voti th.sotto-titolo { color: var(--testo); font-weight: 600; padding-top: 8px; }
 .bollino { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--bordo); }
 .bollino.alta { background: #16A34A; } .bollino.media { background: #CA8A04; } .bollino.bassa { background: #DC2626; }
 .fasce { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px; margin-top: 10px; }
@@ -243,7 +246,7 @@ a { color: var(--link); }
 .pref .nome { font-weight: 600; font-size: 13px; }
 .giorno-breve { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
 .giorno-breve .et { color: var(--testo-2); font-size: 11px; }
-.giorno-breve b.corr { color: var(--ok-testo); }
+.giorno-breve b.corr, .giorno-breve .nota.corr { color: var(--ok-testo); }
 #pref-gestisci { margin-left: auto; height: 32px; }
 .stella[aria-pressed="true"] { background: var(--pref-fondo); border-color: var(--pref-stella); color: var(--pref-testo); }
 .riga-titolo .spazio { flex: 1; }

@@ -94,7 +94,7 @@ MR.preferiti = (function () {
       const modelli = MR.scheda.modelliPer(l);
       const p = await MR.correzione.pagella(l, quota, modelli);
       // il valore corretto (verde) solo se ha imparato da una stazione vera, come nella scheda
-      if (p && p.usa && p.riferimento && p.riferimento.tipo === 'stazione') {
+      if (p && (p.usa || p.usaMin || p.usaMax) && p.riferimento && p.riferimento.tipo === 'stazione') {
         const chiave = 'prefT1:' + l.la + ',' + l.lo + ',' + quota;
         let t = await MR.meteo.leggiMemoria(chiave);
         if (!t || Date.now() - t.ora > MR.meteo.VALIDITA_MS) {
@@ -103,12 +103,9 @@ MR.preferiti = (function () {
           t = { ora: Date.now(), hourly: j.hourly };
           MR.meteo.scriviMemoria(chiave, t);
         }
+        // minima e massima corrette come nella scheda (null dove la correzione non batte la media)
         const oggi = t.hourly.time[0].slice(0, 10);
-        const T = MR.correzione.applica(p, t.hourly, oggi);
-        const giorni = {};
-        t.hourly.time.forEach((tt, i) => { if (!ok(T[i])) return; const d = tt.slice(0, 10); (giorni[d] = giorni[d] || []).push(T[i]); });
-        out.corretti = {};
-        for (const [d, v] of Object.entries(giorni)) if (v.length >= 20) out.corretti[d] = { tmin: Math.min(...v), tmax: Math.max(...v) };
+        out.corretti = MR.correzione.estremi(p, t.hourly, oggi) || null;
         out.riferimento = p.riferimento;
       }
     } catch (e) { /* senza correzione si mostra la media */ }
@@ -135,9 +132,10 @@ MR.preferiti = (function () {
     const g = d.media.find(x => x.rel === rel);
     if (!g) return '';
     const c = d.corretti && d.corretti[g.data];
-    const max = c ? c.tmax : g.tmax, min = c ? c.tmin : g.tmin;
-    return '<span class="giorno-breve" title="' + etichetta + (c ? ': valore corretto' : ': media dei modelli') + '"><span class="et">' + etichetta + '</span>' +
-      MR.simboli.svg(g.giornata.simbolo, false, 20) + '<b class="' + (c ? 'corr' : '') + '">' + gradi(max) + '</b><span class="nota">' + gradi(min) + '</span></span>';
+    const cx = !!(c && ok(c.tmax)), cn = !!(c && ok(c.tmin));
+    const max = cx ? c.tmax : g.tmax, min = cn ? c.tmin : g.tmin;
+    return '<span class="giorno-breve" title="' + etichetta + (cx || cn ? ': valore corretto' : ': media dei modelli') + '"><span class="et">' + etichetta + '</span>' +
+      MR.simboli.svg(g.giornata.simbolo, false, 20) + '<b class="' + (cx ? 'corr' : '') + '">' + gradi(max) + '</b><span class="nota' + (cn ? ' corr' : '') + '">' + gradi(min) + '</span></span>';
   }
 
   function disegnaBarra() {
