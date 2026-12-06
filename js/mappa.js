@@ -6,7 +6,8 @@ window.MR = window.MR || {};
   const TIPI = { R: 'capoluogo di regione', P: 'capoluogo di provincia', M: 'meta', C: 'città', K: 'cima', S: 'passo', G: 'località', X: 'punto scelto' };
   // 3 "variabile" in grigio deciso: prima era quasi uguale a "nessun dato"
   const COLORI_VOTO = { 5: '#F59E0B', 4: '#FCD34D', 3: '#B8C2CE', 2: '#93C5FD', 1: '#3B82F6' };
-  const SCALA_TEMP = [[-10, '#1E3A8A'], [-5, '#3B82F6'], [0, '#93C5FD'], [5, '#E0F2FE'], [10, '#FEF3C7'], [15, '#FCD34D'], [20, '#F59E0B'], [25, '#EA580C'], [30, '#B91C1C']];
+  // temperatura: la stessa scala dei segni e della scheda (js/simboli.js), qui a gradini per le regioni
+  const SCALA_TEMP = MR.temperatura.SCALA;
   const SCALA_PIOGGIA = [[0, '#F8FAFC'], [30, '#BFDBFE'], [60, '#60A5FA'], [90, '#1D4ED8']];
   const SCALA_MM = [[0, '#F8FAFC'], [1, '#BFDBFE'], [5, '#60A5FA'], [15, '#1D4ED8']]; // giorni passati: mm caduti
   const GIORNI_SETT = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
@@ -166,8 +167,8 @@ window.MR = window.MR || {};
   // ------------------------------------------------ livello 2: paese
   // carica regioni e luoghi di un paese (una volta sola); ogni luogo sa di che paese è
   async function caricaDatiPaese(iso) {
-    await caricaScript('dati/regioni/' + iso + '.js?v=26');
-    await caricaScript('dati/luoghi/' + iso + '.js?v=26');
+    await caricaScript('dati/regioni/' + iso + '.js?v=27');
+    await caricaScript('dati/luoghi/' + iso + '.js?v=27');
     MR.luoghi[iso].forEach(l => { l.paese = iso; });
     MR.osservazioni.prepara(iso); // stazioni del paese, in sottofondo
   }
@@ -353,7 +354,10 @@ window.MR = window.MR || {};
       const m = meteo.get(l);
       const icona = s ? MR.simboli.svg(s.simbolo, s.notte, 20) : '<span class="attesa" aria-label="in attesa"></span>';
       const t = s ? gradi(tempMostrata(s)) : '';
-      const html = '<div class="segno' + (l.e ? ' esposto' : '') + (m && m.vecchio ? ' vecchio' : '') + '">' +
+      // il segno si colora con la temperatura che mostra (scritta scura o bianca, quella che si legge meglio)
+      const tc = s ? MR.temperatura.colore(tempMostrata(s)) : null;
+      const html = '<div class="segno' + (l.e ? ' esposto' : '') + (m && m.vecchio ? ' vecchio' : '') + (tc ? ' colorato' : '') + '"' +
+        (tc ? ' style="--tc:' + tc + ';--tt:' + MR.temperatura.testo(tc) + '"' : '') + '>' +
         (l.e ? '<span class="tri" title="temperatura calcolata alla quota del posto"></span>' : '<span class="pt"></span>') +
         icona + '<b>' + t + '</b>' + (compatto ? '' : '<span class="nome">' + esc(l.n) + '</span>') + '</div>';
       const mk = L.marker([l.la, l.lo], {

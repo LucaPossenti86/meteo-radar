@@ -1,0 +1,5 @@
+Caratteri salvati dentro l'app (nessun collegamento a siti esterni):
+- Manrope (Mikhail Sharanda e collaboratori) - SIL Open Font License 1.1
+- IBM Plex Mono (IBM Corp.) - SIL Open Font License 1.1
+Testo della licenza: https://openfontlicense.org
+Presi da Google Fonts, solo la parte "latin" (lettere italiane comprese).

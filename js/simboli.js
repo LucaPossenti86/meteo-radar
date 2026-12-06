@@ -43,3 +43,32 @@ MR.simboli = (function () {
   }
   return { svg, nomi };
 })();
+
+// Scala dei colori della temperatura (stile «Cruscotto», v27): la stessa sui segni della mappa,
+// sulle regioni, nei giorni e nella tabella ora per ora della scheda e nella linea del grafico.
+MR.temperatura = (function () {
+  const SCALA = [[-15, '#4C1D95'], [-10, '#6D28D9'], [-5, '#2563EB'], [0, '#3B82F6'], [5, '#06B6D4'], [10, '#22C55E'],
+    [15, '#EAB308'], [20, '#F97316'], [25, '#EF4444'], [30, '#B91C1C'], [35, '#7F1D1D']];
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const esa = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  // colore sfumato tra un gradino e l'altro
+  function colore(t) {
+    if (t === null || t === undefined || Number.isNaN(t)) return null;
+    if (t <= SCALA[0][0]) return SCALA[0][1];
+    for (let i = 1; i < SCALA.length; i++) {
+      if (t <= SCALA[i][0]) {
+        const [t0, c0] = SCALA[i - 1], [t1, c1] = SCALA[i], f = (t - t0) / (t1 - t0);
+        const a = rgb(c0), b = rgb(c1);
+        return esa(a.map((v, k) => v + (b[k] - v) * f));
+      }
+    }
+    return SCALA[SCALA.length - 1][1];
+  }
+  // scritta scura o bianca sopra il colore: quella che si legge meglio
+  function testo(c) {
+    const l = rgb(c).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    const L = 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+    return (L + 0.05) / 0.05 > 1.05 / (L + 0.05) ? '#0F172A' : '#FFFFFF';
+  }
+  return { SCALA, colore, testo };
+})();

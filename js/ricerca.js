@@ -25,7 +25,7 @@ MR.ricerca = (function () {
     if (!elenchi) {
       const pronti = MR.paesi.features.filter(f => f.properties.pronto).map(f => f.properties.iso);
       elenchi = Promise.all(pronti.filter(iso => !(MR.luoghi && MR.luoghi[iso])).map(iso => new Promise(ok => {
-        const src = 'dati/luoghi/' + iso + '.js?v=26';
+        const src = 'dati/luoghi/' + iso + '.js?v=27';
         if (document.querySelector('script[src="' + src + '"]')) return ok();
         const s = document.createElement('script');
         s.src = src;

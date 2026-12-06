@@ -1,41 +1,53 @@
-/* Meteo Radar — stile */
+/* Meteo Radar — stile «Cruscotto» (versione 27): indaco, Manrope per il testo, IBM Plex Mono per i numeri */
+
+/* caratteri salvati dentro l'app (caratteri/LICENZA.txt): nessun collegamento a siti esterni */
+@font-face { font-family: "Manrope"; src: url(../caratteri/manrope.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(../caratteri/plexmono-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(../caratteri/plexmono-500.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(../caratteri/plexmono-600.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
 
 /* ------------------------------------------------ colori (chiaro e scuro) in un posto solo */
 :root {
   color-scheme: light;
-  --sfondo: #F4F6F8; --superficie: #fff; --superficie-2: #F8FAFC; --superficie-3: #F1F5F9;
-  --testo: #0F172A; --testo-2: #475569; --testo-3: #334155; --testo-4: #94A3B8;
-  --bordo: #CBD5E1; --linea: #E2E8F0; --linea-2: #F1F5F9;
-  --accento: #1D4ED8; --link: #1D4ED8; --accento-tenue: #EFF6FF; --accento-bordo: #93C5FD;
-  --segmento-scelto: #fff; --passati: #F5F5F4; --mappa-fondo: #E8EDF2;
+  --font: "Manrope", "Segoe UI", system-ui, sans-serif; --font-num: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --r-s: 8px; --r-m: 12px; --r-l: 16px;
+  --sfondo: #EEF1F6; --superficie: #fff; --superficie-2: #F6F8FB; --superficie-3: #EEF2F7;
+  --testo: #0F172A; --testo-2: #5B677A; --testo-3: #334155; --testo-4: #94A3B8;
+  --bordo: #D5DCE6; --linea: #E2E8F0; --linea-2: #EEF2F7;
+  --accento: #4F46E5; --link: #4338CA; --accento-tenue: #EEEFFD; --accento-bordo: #C3C6F7;
+  --grad: linear-gradient(120deg, #4F46E5, #7C3AED); --ombra-accento: 0 4px 12px rgba(79,70,229,.30);
+  --segmento-scelto: #fff; --passati: #F1F3F7; --mappa-fondo: #E4EAF2;
   --pref-fondo: #FFFBEB; --pref-bordo: #FDE68A; --pref-testo: #92400E; --pref-stella: #FCD34D;
   --info-fondo: #EEF2FF; --info-testo: #3730A3;
   --attenzione-fondo: #FEF3C7; --attenzione-testo: #92400E;
   --errore-fondo: #FEF2F2; --errore-testo: #991B1B; --errore-bordo: #FCA5A5;
-  --ok-fondo: #F0FDF4; --ok-bordo: #86EFAC; --ok-testo: #15803D;
+  --ok-fondo: #ECFDF5; --ok-bordo: #A7F3D0; --ok-testo: #047857;
   --riga-attenzione: #FFF7ED; --riga-allarme: #FEE2E2; --riga-gialla: #FEFCE8; --meglio: #FEF3C7;
   --avviso-fondo: #0F172A; --avviso-testo: #fff;
-  --ombra: rgba(15,23,42,.15); --ombra-forte: rgba(15,23,42,.18);
-  --linea-grafico: #F1F5F9; --grafico-famiglie: #CBD5E1; --grafico-giorno: rgba(250,204,21,.18); --accento-grafico: #1D4ED8;
+  --ombra: rgba(15,23,42,.12); --ombra-forte: rgba(15,23,42,.18);
+  --linea-grafico: #EEF2F7; --grafico-famiglie: #D5DCE6; --grafico-giorno: rgba(250,204,21,.16); --accento-grafico: #4F46E5;
+  --pioggia: #2563EB; --vento: #0D9488; --nuvole: #64748B;
   --ico-linea: #475569; --ico-scura: #334155; --ico-nube-scura: #CBD5E1; --ico-nube: #fff;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --sfondo: #0B1120; --superficie: #0F172A; --superficie-2: #162033; --superficie-3: #1E293B;
-    --testo: #E2E8F0; --testo-2: #94A3B8; --testo-3: #CBD5E1; --testo-4: #64748B;
-    --bordo: #334155; --linea: #1E293B; --linea-2: #1A2436;
-    --accento: #2563EB; --link: #93C5FD; --accento-tenue: #172554; --accento-bordo: #1E40AF;
-    --segmento-scelto: #334155; --passati: #1A2232; --mappa-fondo: #111827;
+    --sfondo: #0B0F1A; --superficie: #121829; --superficie-2: #1A2236; --superficie-3: #1F2840;
+    --testo: #E2E8F0; --testo-2: #8E9AB2; --testo-3: #CBD5E1; --testo-4: #5E6A80;
+    --bordo: #2C3854; --linea: #243049; --linea-2: #1B2438;
+    --accento: #6366F1; --link: #A5B4FC; --accento-tenue: #1E2250; --accento-bordo: #4045A8;
+    --grad: linear-gradient(120deg, #6366F1, #8B5CF6); --ombra-accento: 0 4px 14px rgba(99,102,241,.40);
+    --segmento-scelto: #2C3854; --passati: #161D2E; --mappa-fondo: #0E1424;
     --pref-fondo: #1F1A0B; --pref-bordo: #5C4510; --pref-testo: #FCD34D; --pref-stella: #A16207;
     --info-fondo: #1E1B4B; --info-testo: #C7D2FE;
     --attenzione-fondo: #3A2A06; --attenzione-testo: #FCD34D;
     --errore-fondo: #3B0D0D; --errore-testo: #FCA5A5; --errore-bordo: #7F1D1D;
-    --ok-fondo: #052E16; --ok-bordo: #166534; --ok-testo: #4ADE80;
+    --ok-fondo: #0B2A22; --ok-bordo: #1F5A45; --ok-testo: #34D399;
     --riga-attenzione: #3A1A08; --riga-allarme: #45100F; --riga-gialla: #2E2A0C; --meglio: #3A2C08;
     --avviso-fondo: #1E293B; --avviso-testo: #F1F5F9;
     --ombra: rgba(0,0,0,.45); --ombra-forte: rgba(0,0,0,.55);
-    --linea-grafico: #1E293B; --grafico-famiglie: #475569; --grafico-giorno: rgba(250,204,21,.12); --accento-grafico: #60A5FA;
+    --linea-grafico: #1F2840; --grafico-famiglie: #3A4763; --grafico-giorno: rgba(250,204,21,.08); --accento-grafico: #818CF8;
+    --pioggia: #60A5FA; --vento: #2DD4BF; --nuvole: #94A3B8;
     --ico-linea: #CBD5E1; --ico-scura: #E2E8F0; --ico-nube-scura: #64748B; --ico-nube: #E2E8F0;
   }
 }
@@ -44,7 +56,7 @@
 html, body { margin: 0; height: 100%; }
 body {
   display: flex; flex-direction: column;
-  font-family: Inter, "Segoe UI", system-ui, sans-serif; font-size: 14px; color: var(--testo); background: var(--sfondo);
+  font-family: var(--font); font-size: 14px; color: var(--testo); background: var(--sfondo);
 }
 /* sul telefono l'altezza vera dello schermo (senza la barra del browser): la pagina non "balla" più */
 @supports (height: 100dvh) { body { height: 100dvh; } }
@@ -265,6 +277,89 @@ a { color: var(--link); }
 /* senza rete */
 body.senza-rete .barra::after { content: 'senza rete'; position: absolute; right: 8px; bottom: -9px; font-size: 11px; line-height: 16px; background: #B45309; color: #fff; padding: 0 6px; border-radius: 4px; z-index: 1200; }
 
+/* ------------------------------------------------ stile «Cruscotto» (v27)
+   forme e caratteri; i colori sono nelle variabili in cima. Le misure per il telefono restano più sotto. */
+/* numeri in carattere a spaziatura fissa: le cifre stanno in colonna */
+.grande, .segno b, .tab-giorni b, .dati td, .dati.ore th, .fasce b, .famiglie li > span:last-child, .tessera .v, .contatore, .giorno-breve b { font-family: var(--font-num); }
+.grande { font-weight: 600; letter-spacing: -.03em; }
+h2, h3 { letter-spacing: -.01em; }
+#pannello h2 { font-size: 24px; font-weight: 800; }
+#pannello h3 { font-size: 15px; font-weight: 700; }
+
+/* barra in alto: nome con il simbolo */
+.marchio { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+.marchio::before { content: ""; width: 28px; height: 28px; border-radius: var(--r-s); flex: none; box-shadow: var(--ombra-accento);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='4.2' fill='%23fff'/%3E%3Cg stroke='%23fff' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M12 3.2v2.2M12 18.6v2.2M3.2 12h2.2M18.6 12h2.2M5.8 5.8l1.5 1.5M16.7 16.7l1.5 1.5M5.8 18.2l1.5-1.5M16.7 7.3l1.5-1.5'/%3E%3C/g%3E%3C/svg%3E") center / 20px no-repeat, var(--grad); }
+.quadrato, .ricerca, .bottone-piccolo, .colore select { border-radius: var(--r-s); }
+.quadrato { width: 38px; height: 38px; }
+.bottone-piccolo { font-weight: 600; }
+.bottone-piccolo:hover, .quadrato:hover { border-color: var(--accento-bordo); }
+
+/* giorni e fasce: gruppi con il bordo, il giorno scelto pieno di indaco */
+#giorni .gruppo, .segmenti { border: 1px solid var(--linea); background: var(--superficie-2); border-radius: var(--r-s); padding: 2px; gap: 2px; }
+#giorni .gruppo.passati { background: var(--passati); }
+#giorni .gruppo.passati button { font-style: italic; }
+#giorni button, .segmenti button { border-radius: 6px; font-weight: 500; }
+#giorni button:hover, .segmenti button:hover { background: var(--superficie-3); }
+#giorni button[aria-pressed="true"] { background: var(--grad); box-shadow: var(--ombra-accento); }
+
+/* segni sulla mappa: pieni del colore della temperatura (stessa scala di tabella, giorni e grafico) */
+.segno { border-radius: 8px; height: 26px; border-color: rgba(15,23,42,.10); font-weight: 600; box-shadow: 0 2px 6px var(--ombra); }
+.segno.colorato { background: var(--tc); color: var(--tt); }
+.segno.colorato .nome { color: var(--tt); opacity: .92; font-weight: 600; }
+.segno.colorato .pt { background: currentColor; }
+.segno.colorato .tri { border-bottom-color: currentColor; }
+.segno.colorato .ico .nube, .segno.colorato .ico [fill="#fff"] { fill: #fff; }
+.leaflet-marker-icon:hover .segno { transform: translateY(-1px); box-shadow: 0 4px 12px var(--ombra-forte); }
+.leaflet-bar { border-radius: var(--r-s) !important; overflow: hidden; }
+.voci i { border-radius: 4px; }
+
+/* preferiti: striscia più leggera; vuota diventa una riga sottile */
+.barra-preferiti { background: var(--superficie); border-bottom: 1px solid var(--linea); }
+.barra-preferiti.vuota { padding-top: 3px; padding-bottom: 3px; }
+.barra-preferiti.vuota .nota { font-size: 12px; }
+.pref { border-radius: var(--r-s); border-color: var(--linea); background: var(--superficie-2); }
+.titolo-pref { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: var(--pref-fondo); border: 1px solid var(--pref-bordo); }
+
+/* pannello e scheda */
+#pannello { background: var(--superficie); }
+.scheda-testa { box-shadow: 0 6px 10px -8px var(--ombra); }
+.linguette { display: flex; gap: 2px; margin: 6px 0 -6px; overflow-x: auto; scrollbar-width: none; }
+.linguette button { flex: none; border: none; background: none; padding: 7px 10px 8px; font-size: 13px; font-weight: 600; color: var(--testo-2); border-bottom: 2px solid transparent; white-space: nowrap; }
+.linguette button:hover { color: var(--testo); }
+.linguette button[aria-current="true"] { color: var(--accento); border-bottom-color: var(--accento); }
+.due-valori .valore { border-radius: var(--r-m); background: var(--superficie-2); box-shadow: 0 1px 2px var(--ombra); }
+.due-valori .valore.corretto { background: var(--ok-fondo); }
+.due-valori .etichetta { font-weight: 700; letter-spacing: .06em; }
+.due-valori .valore .grande { font-size: 40px; }
+.fasce div { border-radius: var(--r-s); background: var(--superficie-2); }
+
+/* tessere: pioggia, vento, nuvole del giorno con il loro andamento */
+.tessere { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.tessera { min-width: 0; padding: 8px 10px 6px; border: 1px solid var(--linea); border-radius: var(--r-m); background: var(--superficie-2); }
+.tessera .t1 { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--testo-2); white-space: nowrap; overflow: hidden; }
+.tessera .t1 i { width: 18px; height: 18px; flex: none; border-radius: 5px; display: grid; place-items: center; font-style: normal; font-size: 11px; color: #fff; }
+.tessera .v { margin-top: 3px; font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tessera .v small { font-size: 11px; font-weight: 500; color: var(--testo-2); }
+.tessera svg { display: block; width: 100%; height: 24px; margin-top: 2px; }
+
+/* giorni nella scheda: barretta colorata dalla minima alla massima */
+.tab-giorni button { border-radius: var(--r-s); background: var(--superficie); gap: 2px; padding: 6px 4px 5px; }
+.tab-giorni button:hover { border-color: var(--accento-bordo); }
+.tab-giorni button[aria-pressed="true"] { background: var(--accento-tenue); }
+.tab-giorni .mm { position: relative; width: 74%; height: 5px; border-radius: 3px; background: var(--linea); margin: 1px 0; }
+.tab-giorni .mm i { position: absolute; top: 0; bottom: 0; border-radius: 3px; min-width: 4px; }
+
+/* ora per ora: celle colorate come una mappa di calore */
+.ora-per-ora { border-radius: var(--r-m); }
+.dati.ore td.tc { background: color-mix(in srgb, var(--tc) 24%, transparent); }
+.dati.ore td.pc { background: color-mix(in srgb, var(--pioggia) calc(var(--pp) * 1%), transparent); }
+.dati.ore tr.adesso th:first-child { box-shadow: inset 3px 0 0 var(--accento); color: var(--accento); }
+.dati.ore tr.adesso td.tc { background: color-mix(in srgb, var(--tc) 34%, var(--accento-tenue)); }
+.dati.ore thead th { font-weight: 600; }
+.dati.gita th, .dati th { color: var(--testo-2); }
+.confronto td.meglio { font-weight: 600; }
+
 /* ------------------------------------------------ schermi medi: scheda più stretta */
 @media (max-width: 1100px) { #pannello.scheda { width: 460px; } .due-valori { grid-template-columns: 1fr; } }
 
@@ -310,6 +405,12 @@ body.senza-rete .barra::after { content: 'senza rete'; position: absolute; right
   .maniglia::after { content: ""; position: absolute; left: 50%; top: 5px; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: var(--bordo); }
   .riga-titolo { flex-wrap: wrap; gap: 6px; }
   .riga-titolo h2 { font-size: 17px !important; }
+  #pannello h2 { font-size: 20px; }
+  .tessere { gap: 6px; }
+  .tessera { padding: 7px 8px 5px; }
+  .tessera .t1 { font-size: 10px; gap: 4px; }
+  .tessera .v { font-size: 16px; }
+  .linguette button { padding: 6px 8px 7px; }
   .riga-titolo .bottone-piccolo { height: 32px; padding: 0 9px; font-size: 13px; }
   .due-valori .valore.spento { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 6px 10px; }
   .due-valori .valore.spento .grande { display: none; }

@@ -8,6 +8,7 @@
 !/js/
 !/dati/
 !/icone/
+!/caratteri/
 # raccolta giornaliera dei dati delle stazioni (GitHub Actions)
 !/.github/
 # le liste delle mete servono solo agli strumenti sul PC

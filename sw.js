@@ -2,7 +2,7 @@
 // La pagina, i suoi file e lo sfondo della mappa già visto restano nel telefono.
 // I dati meteo NON passano di qui: stanno già nella memoria della pagina (IndexedDB) con l'ora.
 // Quando cambia ?v= in index.html, cambiare anche VERSIONE qui sotto.
-const VERSIONE = 26;
+const VERSIONE = 27;
 const CASSA = 'mr-pagina-' + VERSIONE;
 // Sfondo della mappa. Fino alla versione 19 le tessere si salvavano "a scatola chiusa" e il browser
 // ne contava ognuna come circa 8 MB (anche GB sul telefono): quella vecchia cassa si butta via.
@@ -14,6 +14,7 @@ const PAESI = ['IT', 'FR', 'CH', 'AT', 'SI', 'DE', 'ES', 'HR', 'GR', 'GB'];
 const v = '?v=' + VERSIONE;
 const PAGINA = ['./', 'index.html', 'manifest.webmanifest', 'icone/icona-192.png', 'icone/favicon-32.png',
   'css/stile.css' + v,
+  ...['manrope', 'plexmono-400', 'plexmono-500', 'plexmono-600'].map(f => 'caratteri/' + f + '.woff2'),
   ...['paesi', 'stazioni', 'stazioni_vicine', 'valanghe_IT'].map(f => 'dati/' + f + '.js' + v),
   ...['simboli', 'previsione', 'meteo', 'quota', 'stazioni', 'correzione', 'scheda', 'confronto', 'ricerca', 'preferiti', 'mappa'].map(f => 'js/' + f + '.js' + v),
   ...PAESI.flatMap(p => ['dati/regioni/' + p + '.js' + v, 'dati/luoghi/' + p + '.js' + v]),

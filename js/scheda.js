@@ -185,7 +185,7 @@ MR.scheda = (function () {
       }
     }
   }
-  function chiudi() { aperta = null; destroyGrafici(); }
+  function chiudi() { aperta = null; destroyGrafici(); $('pannello').onscroll = null; }
 
   function intestazione(l, ctx, v) {
     const TIPI = { R: 'capoluogo di regione', P: 'capoluogo di provincia', M: 'meta', C: 'città', K: 'cima', S: 'passo', G: 'località', X: 'punto scelto' };
@@ -197,10 +197,39 @@ MR.scheda = (function () {
       '<button type="button" class="bottone-piccolo stella" id="stella" aria-pressed="' + (MR.preferiti && MR.preferiti.contiene(l)) + '">' +
       (MR.preferiti && MR.preferiti.contiene(l) ? '★ Preferito' : '☆ Preferiti') + '</button>' +
       '<button type="button" class="bottone-piccolo" id="al-confronto"' + (nelConfronto ? ' aria-pressed="true"' : '') + '>' +
-      (nelConfronto ? '✓ Nel confronto' : '+ Confronta') + '</button></div></div>' +
+      (nelConfronto ? '✓ Nel confronto' : '+ Confronta') + '</button></div>' +
+      // linguette: portano subito alla parte che serve, senza scorrere a lungo
+      (v ? '<nav class="linguette" aria-label="Parti della scheda">' + LINGUETTE.map(([k, t], i) =>
+        '<button type="button" data-va="' + k + '"' + (i === 0 ? ' aria-current="true"' : '') + '>' + t + '</button>').join('') + '</nav>' : '') +
+      '</div>' +
       // la riga con regione e quota scorre via: la parte fissa in alto resta piccola (conta sul telefono)
       '<p class="nota info-posto">' + esc(l.r || '') + (l.p ? ' · ' + esc(l.p) : '') + ' · ' + esc(TIPI[l.t] || 'posto') + (l.s && l.s !== TIPI[l.t] ? ' (' + esc(l.s) + ')' : '') +
       (typeof quota === 'number' ? ' · ' + Math.round(quota) + ' m' : '') + (v && v.posto ? ' · ' + esc(v.posto.tipo) : '') + '</p>';
+  }
+  const LINGUETTE = [['sez-riepilogo', 'Riepilogo'], ['ora-per-ora', 'Ora per ora'], ['sez-grafici', 'Grafici'], ['sez-andata', 'Com\'è andata']];
+  // dove porta una linguetta: la sezione, o (se manca) la prima che c'è dopo
+  const meta = k => $(k) || (k === 'sez-andata' ? $('sez-stazione') : null);
+  function collegaLinguette() {
+    const p = $('pannello'), bott = [...p.querySelectorAll('.linguette [data-va]')];
+    if (!bott.length) return;
+    const testa = p.querySelector('.scheda-testa');
+    const segna = k => bott.forEach(b => b.setAttribute('aria-current', String(b.dataset.va === k)));
+    bott.forEach(b => b.addEventListener('click', () => {
+      const t = meta(b.dataset.va);
+      if (!t) return;
+      if (t.tagName === 'DETAILS') t.open = true;
+      p.classList.add('aperta'); // sul telefono la scheda sale tutta
+      const su = p.scrollTop + t.getBoundingClientRect().top - p.getBoundingClientRect().top - testa.offsetHeight - 6;
+      p.scrollTo({ top: Math.max(0, su), behavior: 'smooth' });
+      segna(b.dataset.va);
+    }));
+    // scorrendo, si accende la linguetta della parte che si sta guardando
+    p.onscroll = () => {
+      const lim = testa.getBoundingClientRect().bottom + 40;
+      let k = LINGUETTE[0][0];
+      for (const [id] of LINGUETTE) { const t = meta(id); if (t && t.getBoundingClientRect().top <= lim) k = id; }
+      segna(k);
+    };
   }
   function collegaTesta(l, ctx) {
     $('torna').addEventListener('click', () => { chiudi(); ctx.torna(); });
@@ -250,7 +279,7 @@ MR.scheda = (function () {
     const dc = estremiVeri(v) && g.rel >= 0 ? v.corretta.giorni[g.data] : null;
     const uguale = dc && gradi(dc.tmax ?? g.tmax) === gradi(g.tmax) && gradi(dc.tmin ?? g.tmin) === gradi(g.tmin);
     const p = v.corretta && v.corretta.pagella;
-    h += '<h3>' + esc(etichetta(g)) + (g.rel < 0 ? ' (giorno passato)' : '') + '</h3>' +
+    h += '<h3 id="sez-riepilogo">' + esc(etichetta(g)) + (g.rel < 0 ? ' (giorno passato)' : '') + '</h3>' +
       '<div class="due-valori' + (uguale ? ' uno' : '') + '">' +
       (uguale ? '' : riquadroCorretto(v, g)) +
       '<div class="valore"><span class="etichetta">Media dei modelli · come sulla mappa</span>' +
@@ -258,12 +287,18 @@ MR.scheda = (function () {
       '<span class="nota"> min ' + gradi(g.tmin) + '</span><br><span>' + MR.simboli.nomi[g.giornata.simbolo] + '</span></span></span>' +
       (uguale ? '<span class="nota">Controllata con la stazione ' + esc(stazioneEstremi(p)) + ': la correzione dà lo stesso valore. ' + testoErrori(p, g) + '</span>' : '') +
       '</div></div>';
+    h += tessere(v, g);
 
-    // tabella dei giorni
-    h += '<div class="tab-giorni" role="group" aria-label="Scegli il giorno">' + r.giorni.filter(x => x.rel >= -4 && x.rel <= 7).map(x =>
+    // tabella dei giorni, con la barretta colorata dalla minima alla massima
+    const fila = r.giorni.filter(x => x.rel >= -4 && x.rel <= 7);
+    const tutte = fila.flatMap(x => [x.tmin, x.tmax]).filter(ok);
+    const basso = Math.min(...tutte), alto = Math.max(...tutte), largo = Math.max(1, alto - basso);
+    const barretta = x => ok(x.tmin) && ok(x.tmax) ? '<span class="mm" aria-hidden="true"><i style="left:' + ((x.tmin - basso) / largo * 100).toFixed(1) + '%;width:' +
+      ((x.tmax - x.tmin) / largo * 100).toFixed(1) + '%;background:linear-gradient(90deg,' + MR.temperatura.colore(x.tmin) + ',' + MR.temperatura.colore(x.tmax) + ')"></i></span>' : '';
+    h += '<div class="tab-giorni" role="group" aria-label="Scegli il giorno">' + fila.map(x =>
       '<button type="button" data-rel="' + x.rel + '" aria-pressed="' + (x.rel === g.rel) + '" class="' + (x.rel < 0 ? 'passato' : '') + '">' +
       '<span>' + esc(etichetta(x)) + '</span>' + MR.simboli.svg(x.giornata.simbolo, false, 24) +
-      '<b>' + gradi(x.tmax) + '</b><span class="nota">' + gradi(x.tmin) + '</span>' +
+      '<b>' + gradi(x.tmax) + '</b>' + barretta(x) + '<span class="nota">' + gradi(x.tmin) + '</span>' +
       '<span class="nota">' + (x.rel < 0 ? num(x.mm, 1) + ' mm' : pct(x.prob1mm ?? x.giornata.prob)) + '</span></button>').join('') + '</div>';
 
     // fasce del giorno
@@ -285,10 +320,10 @@ MR.scheda = (function () {
 
     h += gita(l, v, g);
     // grafici: di solito il giorno scelto (con un po' di prima e di dopo); a richiesta tutti i 12 giorni
-    h += '<div class="riga-grafico"><h3>Temperatura ora per ora</h3><button type="button" class="bottone-piccolo" id="zoom-grafici" aria-pressed="' + tuttiIGiorni + '">' +
+    h += '<div class="riga-grafico" id="sez-grafici"><h3>Temperatura ora per ora</h3><button type="button" class="bottone-piccolo" id="zoom-grafici" aria-pressed="' + tuttiIGiorni + '">' +
       (tuttiIGiorni ? 'Solo ' + esc(etichetta(g).toLowerCase()) : 'Tutti i 12 giorni') + '</button></div><div id="grafico-t" class="grafico"></div>' +
-      '<p class="nota">Linee grigie: una per famiglia di modelli · linea blu: media' + (r.ensemble ? ' · fascia azzurra: dove cade l\'80% dei 51 scenari ECMWF' : '') +
-      (conStazione(v) && v.corretta.T ? ' · linea verde: previsione corretta' : '') + ' · linea rossa: adesso' + (tuttiIGiorni ? ' · fondo giallo: ' + esc(etichetta(g).toLowerCase()) : '') + '.' +
+      '<p class="nota">Linee grigie: una per famiglia di modelli · linea colorata: media (il colore segue la temperatura)' + (r.ensemble ? ' · fascia azzurra: dove cade l\'80% dei 51 scenari ECMWF' : '') +
+      (conStazione(v) && v.corretta.T ? ' · linea verde tratteggiata: previsione corretta' : '') + ' · linea rossa: adesso' + (tuttiIGiorni ? ' · fondo giallo: ' + esc(etichetta(g).toLowerCase()) : '') + '.' +
       (l.e ? ' Posto esposto: temperatura nell\'aria libera alla quota del posto (la fascia azzurra è al suolo).' : '') + '</p>';
     h += '<h3>Pioggia ora per ora</h3><div id="grafico-p" class="grafico"></div>' +
       '<p class="nota">Barre: mm previsti (media) · linea: probabilità che piova in quell\'ora (scenari ECMWF).</p>';
@@ -298,7 +333,7 @@ MR.scheda = (function () {
 
     h += pagellaHtml(v);
     h += storico(v);
-    h += '<h3>Stazione vicina</h3><div id="stazione"><p class="nota">Cerco la stazione…</p></div>';
+    h += '<h3 id="sez-stazione">Stazione vicina</h3><div id="stazione"><p class="nota">Cerco la stazione…</p></div>';
 
     const quante = r.modelli.filter(m => m.T).length;
     h += '<p class="nota fonti-scheda">Modelli in uso: <b>' + quante + '</b> in ' + r.famiglieInUso + ' famiglie (media prima dentro ogni famiglia, poi tra le famiglie)' +
@@ -309,6 +344,7 @@ MR.scheda = (function () {
     h += '</div>';
     $('pannello').innerHTML = h;
     collegaTesta(l, ctx);
+    collegaLinguette();
     $('pannello').querySelectorAll('.tab-giorni [data-rel]').forEach(b => b.addEventListener('click', () => ctx.scegliGiorno(+b.dataset.rel)));
     // ora per ora: aperta o chiusa si ricorda anche le volte dopo; le ore già passate di oggi si mostrano a richiesta
     const det = $('ora-per-ora');
@@ -387,6 +423,39 @@ MR.scheda = (function () {
       '<span><span class="grande">' + gradi(tmax) + '</span><span class="nota"> min ' + gradi(tmin) + '</span></span>' +
       '<span class="nota">' + (p.riferimento.tipo === 'stazione' ? 'Imparato dalla stazione ' + esc(stazioneEstremi(p))
         : 'Minima e massima imparate dalle misure della stazione ' + esc(stazioneEstremi(p))) + '. ' + testoErrori(p, g) + '</span></div>';
+  }
+
+  // ------------------------------------------------ tessere del giorno (stile «Cruscotto»)
+  // pioggia, vento e nuvole del giorno scelto, ognuna con il suo andamento ora per ora (media dei modelli)
+  // fondo: il valore minimo che riempie il riquadro (così pochi decimi di mm restano bassi)
+  function mini(vals, varColore, barre, fondo) {
+    const n = vals.length, max = Math.max(fondo, ...vals.filter(ok));
+    if (!n) return '';
+    if (barre) {
+      return '<svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">' + vals.map((x, i) => {
+        const a = ok(x) ? Math.max(0, x) / max * 22 : 0;
+        return a > 0 ? '<rect x="' + (i * 100 / n + 0.6).toFixed(2) + '" y="' + (24 - a).toFixed(2) + '" width="' + (100 / n - 1.2).toFixed(2) + '" height="' + a.toFixed(2) + '" rx=".8" style="fill:var(' + varColore + ')"/>' : '';
+      }).join('') + '<line x1="0" y1="23.5" x2="100" y2="23.5" style="stroke:var(--linea)" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>';
+    }
+    const p = vals.map((x, i) => (i * 100 / Math.max(1, n - 1)).toFixed(2) + ',' + (23 - (ok(x) ? x : 0) / max * 19).toFixed(2)).join(' ');
+    return '<svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,24 ' + p + ' 100,24" style="fill:var(' + varColore + ');opacity:.16"/>' +
+      '<polyline points="' + p + '" fill="none" style="stroke:var(' + varColore + ')" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
+  }
+  function tessere(v, g) {
+    const r = v.r, ore = r.ore;
+    const idx = r.tempi.map((t, i) => t.startsWith(g.data) ? i : -1).filter(i => i >= 0);
+    if (!ore || idx.length < 12) return '';
+    const col = k => idx.map(i => ore[i][k]);
+    const giorno = idx.filter(i => { const h = +r.tempi[i].slice(11, 13); return h >= 8 && h <= 20; }).map(i => ore[i].C).filter(ok);
+    const nuvole = giorno.length ? giorno.reduce((a, b) => a + b, 0) / giorno.length : null;
+    const iMax = idx.reduce((a, i) => (ore[i].V ?? -1) > (ore[a].V ?? -1) ? i : a, idx[0]);
+    const tess = (icona, fondo, titolo, valore, grafico) => '<div class="tessera"><div class="t1"><i style="background:var(' + fondo + ')" aria-hidden="true">' + icona + '</i>' +
+      titolo + '</div><div class="v">' + valore + '</div>' + grafico + '</div>';
+    return '<div class="tessere">' +
+      tess('●', '--pioggia', g.rel < 0 ? 'Pioggia caduta' : 'Pioggia', num(g.mm, 1) + '<small> mm' + (g.rel < 0 ? ' · ricostruita' : ok(g.prob1mm) ? ' · ' + pct(g.prob1mm) : '') + '</small>', mini(col('P'), '--pioggia', true, 2)) +
+      tess('≋', '--vento', 'Vento', (ok(g.vMax) ? Math.round(g.vMax) : '–') + '<small> km/h ' + dirTesto(ore[iMax].DIR) + '</small>', mini(col('V'), '--vento', false, 20)) +
+      tess('☁', '--nuvole', 'Nuvole', pct(nuvole) + '<small> 8–20</small>', mini(col('C'), '--nuvole', false, 100)) +
+      '</div>';
   }
 
   function avvisi(l, v, g) {
@@ -504,11 +573,11 @@ MR.scheda = (function () {
       return '<tr' + (classi.trim() ? ' class="' + classi.trim() + '"' : '') + '>' +
         '<th>' + due(h) + (h === adesso ? '<span class="nota"> ora</span>' : '') + '</th>' +
         '<td class="sim">' + MR.simboli.svg(MR.previsione.simboloOra(o, prob), buio(h), 22) + '</td>' +
-        '<td><b>' + gradi(o.T) + '</b></td>' +
+        '<td' + (ok(o.T) ? ' class="tc" style="--tc:' + MR.temperatura.colore(o.T) + '"' : '') + '><b>' + gradi(o.T) + '</b></td>' +
         (corr ? '<td class="corr">' + gradi(corr[i]) + '</td>' : '') +
         '<td>' + gradi(o.TA) + '</td>' +
         '<td>' + (ok(o.P) && o.P >= 0.05 ? num(o.P, 1) : zero) + '</td>' +
-        (conProb ? '<td>' + pct(prob) + '</td>' : '') +
+        (conProb ? '<td' + (ok(prob) && prob > 0 ? ' class="pc" style="--pp:' + Math.round(Math.min(100, prob) * 0.45) + '"' : '') + '>' + pct(prob) + '</td>' : '') +
         '<td>' + (ok(o.V) ? Math.round(o.V) + ' <span class="nota">' + dirTesto(o.DIR) + '</span>' : '–') + '</td>' +
         '<td>' + (ok(o.R) ? Math.round(o.R) : '–') + '</td>' +
         '<td>' + pct(o.C) + '</td><td>' + pct(o.UR) + '</td>' +
@@ -582,7 +651,7 @@ MR.scheda = (function () {
         '</td><td>' + num(somma(col('sunshine_duration')) / 3600, 0) + '</td><td>' + gradi(med(col('temperature_2m_min'))) + ' / ' + gradi(med(col('temperature_2m_max'))) +
         '</td><td>' + num(Math.max(...col('wind_gusts_10m_max'), -1), 0) + '</td></tr>';
     };
-    return '<h3>Com\'è andata</h3><div class="tabella-scorre"><table class="dati storico"><thead><tr><th></th><th>giorni di pioggia</th><th>mm</th><th>ore di sole</th><th>media min / max</th><th>raffica max km/h</th></tr></thead><tbody>' +
+    return '<h3 id="sez-andata">Com\'è andata</h3><div class="tabella-scorre"><table class="dati storico"><thead><tr><th></th><th>giorni di pioggia</th><th>mm</th><th>ore di sole</th><th>media min / max</th><th>raffica max km/h</th></tr></thead><tbody>' +
       [3, 7, 14, 30].map(riga).join('') + '</tbody></table></div>' +
       '<div id="grafico-s" class="grafico"></div><p class="nota">Ultimi 30 giorni: ricostruzione del servizio previsioni (non sono misure). Giorni di pioggia: almeno 1 mm.</p>';
   }
@@ -648,6 +717,15 @@ MR.scheda = (function () {
     }), 200);
   });
 
+  // la linea della media prende il colore della temperatura (stessa scala della mappa)
+  function lineaTemperatura(u) {
+    const S = MR.temperatura.SCALA, alto = S[S.length - 1][0], basso = S[0][0];
+    const y0 = u.valToPos(alto, 'y', true), y1 = u.valToPos(basso, 'y', true);
+    if (!Number.isFinite(y0) || !Number.isFinite(y1) || y0 === y1) return colore('--accento-grafico', '#4F46E5');
+    const gr = u.ctx.createLinearGradient(0, y0, 0, y1);
+    S.forEach(([t, c]) => gr.addColorStop((alto - t) / (alto - basso), c));
+    return gr;
+  }
   function grafici(v, g) {
     if (!window.uPlot) return;
     const r = v.r, x = r.tempi.map(sec);
@@ -689,15 +767,15 @@ MR.scheda = (function () {
       bande = [{ series: [1, 2], fill: 'rgba(147,197,253,.35)' }];
     }
     for (const f of r.famiglieOrarie) { datiT.push(f.T); serieT.push({ label: f.nome, stroke: C.famiglie, width: 1, points: { show: false } }); }
-    datiT.push(r.ore.map(o => o.T)); serieT.push({ label: 'Media', stroke: colore('--accento-grafico', '#1D4ED8'), width: 2.5, points: { show: false } });
-    if (conStazione(v) && v.corretta.T) { datiT.push(v.corretta.T); serieT.push({ label: 'Corretta', stroke: '#16A34A', width: 2.5, points: { show: false } }); }
+    datiT.push(r.ore.map(o => o.T)); serieT.push({ label: 'Media', stroke: lineaTemperatura, width: 3, points: { show: false } });
+    if (conStazione(v) && v.corretta.T) { datiT.push(v.corretta.T); serieT.push({ label: 'Corretta', stroke: colore('--ok-testo', '#16A34A'), width: 2, dash: [6, 4], points: { show: false } }); }
     grafici_.push(zoom(new uPlot({ tzDate: TZ, width: larghezza, height: 200, series: serieT, bands: bande, axes: assi('°'), legend: { show: false },
       scales: { x: { time: true } }, cursor: { drag: { x: false, y: false } }, plugins: [lineaOra] }, datiT, $('grafico-t'))));
     // pioggia
     const barre = uPlot.paths && uPlot.paths.bars ? uPlot.paths.bars({ size: [0.9, 6] }) : null;
     grafici_.push(zoom(new uPlot({ tzDate: TZ, width: larghezza, height: 150, legend: { show: false }, plugins: [lineaOra],
       scales: { x: { time: true }, mm: { range: (u, a, b) => [0, Math.max(2, b)] }, pc: { range: [0, 100] } },
-      series: [{}, { label: 'mm', scale: 'mm', stroke: '#2563EB', fill: 'rgba(37,99,235,.55)', paths: barre, points: { show: false } },
+      series: [{}, { label: 'mm', scale: 'mm', stroke: colore('--pioggia', '#2563EB'), fill: 'rgba(37,99,235,.55)', paths: barre, points: { show: false } },
         { label: 'prob', scale: 'pc', stroke: '#F59E0B', width: 1.5, points: { show: false } }],
       axes: [assi('')[0], { scale: 'mm', stroke: C.asse, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(s => s + ' mm'), size: 50 },
         { scale: 'pc', side: 1, stroke: '#D97706', grid: { show: false }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(s => s + '%'), size: 50 }],

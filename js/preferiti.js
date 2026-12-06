@@ -143,6 +143,7 @@ MR.preferiti = (function () {
     if (!box) return;
     const lista = tutti();
     const promemoria = daRicordare();
+    box.classList.toggle('vuota', !lista.length); // senza preferiti la striscia è più bassa
     box.innerHTML = '<span class="titolo-pref">★ Preferiti</span>' +
       (lista.length ? lista.map(({ p, l }, i) => {
         const d = dati.get(p.id);
