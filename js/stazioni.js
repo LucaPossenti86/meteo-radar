@@ -15,7 +15,14 @@
 window.MR = window.MR || {};
 
 MR.osservazioni = (function () {
+  // stazioni da mostrare nel pannello "Stazione vicina" (misure vere accanto ai giorni ricostruiti)
   const DISTANZA_MAX_KM = 25, DISLIVELLO_MAX = 300;
+  // Stazioni che correggono la previsione: solo nel posto o appena accanto, alla stessa quota.
+  // Prova del 6/12/2026 (PIANO_v2.md, Appendice B punto 17: 282 coppie di stazioni, 4 reti, autunno, inverno, estate):
+  // entro 3 km e 150 m una stazione pareggia o batte di poco il ripiego dei "giorni passati"; più lontana, o con più
+  // dislivello, la minima peggiora in media di 0,25° e la massima resta uguale. La stazione nel posto stesso invece aiuta
+  // molto (minima 0,31° meglio, massima 0,17°).
+  const CORREZIONE_MAX_KM = 3, CORREZIONE_DISLIVELLO_MAX = 150;
   const VALIDITA_MS = 3 * 3600 * 1000;
 
   // Reti usate. Ognuna si accende solo dopo una prova come quella del 6/12/2026 (PIANO_v2.md, Appendice B punto 16):
@@ -128,6 +135,15 @@ MR.osservazioni = (function () {
   }
   // La stazione più vicina con quota simile (se la quota del posto si conosce).
   function vicina(luogo, quota) { return vicine(luogo, quota)[0] || null; }
+  // La stazione s (con s.km) può correggere la previsione di un posto a questa quota? Solo entro 3 km e 150 m di
+  // dislivello, e solo se la quota del posto e della stazione si conoscono (nel dubbio, il ripiego dei giorni passati).
+  // Le reti con correzione: false si mostrano soltanto.
+  function correggeCon(s, quota) {
+    return !!s && (FONTI[s.f] || {}).correzione !== false && s.km <= CORREZIONE_MAX_KM &&
+      typeof quota === 'number' && typeof s.q === 'number' && Math.abs(s.q - quota) <= CORREZIONE_DISLIVELLO_MAX;
+  }
+  // Le stazioni che possono correggere la previsione del posto, dalla migliore.
+  function perCorrezione(luogo, quota) { return vicine(luogo, quota).filter(s => correggeCon(s, quota)); }
 
   const dataRoma = ms => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
   const fToC = f => (f === null || f === undefined) ? null : (f - 32) * 5 / 9;
@@ -222,5 +238,6 @@ MR.osservazioni = (function () {
     return Object.entries(FONTI).filter(([, f]) => f.attiva).map(([k, f]) => k === 'M' ? 'aeroporti e stazioni dell\'Aeronautica Militare' : f.nome).join(', ');
   }
 
-  return { vicina, vicine, misure, distanzaKm, richiestaIem, prepara, descrivi, retiAccese, FONTI };
+  return { vicina, vicine, perCorrezione, correggeCon, misure, distanzaKm, richiestaIem, prepara, descrivi, retiAccese, FONTI,
+    CORREZIONE_MAX_KM, CORREZIONE_DISLIVELLO_MAX };
 })();

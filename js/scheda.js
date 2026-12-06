@@ -595,12 +595,17 @@ MR.scheda = (function () {
       if (!aperta || aperta.luogo !== l || !$('stazione')) return;
       if (!m) { $('stazione').innerHTML = '<p class="nota">Nessuna stazione entro 25 km e 300 m di dislivello (reti usate: ' + esc(MR.osservazioni.retiAccese()) + ').</p>'; }
       else {
-        const s = m.stazione;
+        const s = m.stazione, O = MR.osservazioni;
+        // la correzione usa una stazione solo nel posto o appena accanto (js/stazioni.js, prova del 6/12/2026)
+        const nota = O.correggeCon(s, v.quota) ? 'Serve a vedere quanto sbagliano i modelli qui: il valore corretto impara proprio da queste differenze.'
+          : (O.FONTI[s.f] || {}).correzione === false ? 'Solo da guardare: questa rete per ora non corregge la previsione.'
+          : 'Solo da guardare: la correzione usa una stazione solo se è entro ' + O.CORREZIONE_MAX_KM + ' km e ' + O.CORREZIONE_DISLIVELLO_MAX +
+            ' m di dislivello dal posto. Nelle prove, più lontano una stazione non migliora la previsione: si impara dai giorni passati.';
         $('stazione').innerHTML = '<p class="nota">' + esc(s.n) + ' (' + esc(MR.osservazioni.descrivi(s)) + ') · a ' + num(s.km, 0) + ' km · ' + s.q + ' m</p>' +
           '<div class="tabella-scorre"><table class="dati storico"><thead><tr><th></th><th>misurata min / max</th><th>ricostruita min / max</th><th>mm misurati / ricostruiti</th></tr></thead><tbody>' +
           giorniPassati.map(g => { const o = m.giorni[g.data] || {}; return '<tr><th>' + esc(etichetta(g)) + '</th><td>' + gradi(o.tmin) + ' / ' + gradi(o.tmax) +
             '</td><td>' + gradi(g.tmin) + ' / ' + gradi(g.tmax) + '</td><td>' + (ok(o.mm) ? num(o.mm, 1) : '–') + ' / ' + num(g.mm, 1) + '</td></tr>'; }).join('') +
-          '</tbody></table></div><p class="nota">Serve a vedere quanto sbagliano i modelli qui: il valore corretto impara proprio da queste differenze.</p>';
+          '</tbody></table></div><p class="nota">' + nota + '</p>';
       }
     } catch (e) {
       if (aperta && aperta.luogo === l && $('stazione')) $('stazione').innerHTML = '<p class="nota">Stazione non raggiungibile ora (' + esc(e.message) + ').</p>';

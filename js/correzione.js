@@ -1,6 +1,8 @@
 // Fase 4: previsione "corretta" della temperatura. Rifatta il 6/12/2026 dopo la prova su 22 stazioni
 // (92 giorni, previsioni a 1, 2, 3 e 5 giorni): vedi PIANO_v2.md, note 109–116.
-// 1. riferimento: la stazione vera adatta; se non c'è, i "giorni passati" del servizio (meno affidabile)
+// 1. riferimento: la stazione vera nel posto o appena accanto (entro 3 km e 150 m di dislivello, js/stazioni.js);
+//    se non c'è, i "giorni passati" del servizio. Prova del 6/12/2026 (PIANO_v2.md, Appendice B punto 17): una stazione
+//    più lontana non batte i giorni passati, e per la minima li peggiora
 // 2. pagella: cosa avevano previsto i modelli 1 e 2 giorni prima, negli ultimi 31 giorni
 // 3. ora per ora: si toglie l'errore abituale di ogni modello in 8 fasce di 3 ore (l'errore cambia nel corso del giorno)
 // 4. minima e massima del giorno: si toglie a parte l'errore abituale della minima e della massima di ogni modello,
@@ -319,7 +321,7 @@ MR.correzione = (function () {
   // Calcola (o legge dalla memoria) la pagella del luogo. Si rifà al massimo una volta al giorno.
   async function pagella(l, quota, modelli) {
     const oggi = oggiRoma();
-    const chiave = 'pagella5:' + l.la + ',' + l.lo + ',' + (quota ?? '') + ':' + oggi;
+    const chiave = 'pagella6:' + l.la + ',' + l.lo + ',' + (quota ?? '') + ':' + oggi;
     const m = await MR.meteo.leggiMemoria(chiave);
     if (m) return m;
     const da = new Date(Date.parse(oggi) - GIORNI * 86400000).toISOString().slice(0, 10);
@@ -328,8 +330,9 @@ MR.correzione = (function () {
     // La stazione: la migliore delle prime tre che ha abbastanza misure vere, ora per ora (almeno 120 ore) o
     // minima e massima del giorno pubblicate (almeno 10 giorni, Arpa Piemonte). Se la prima è spenta o la raccolta è
     // appena iniziata, si prova la seconda, poi la terza.
-    // le reti con correzione: false (Valle d'Aosta) si mostrano nel pannello delle stazioni ma non correggono
-    const candidate = MR.osservazioni.vicine(l, quota).filter(s => (MR.osservazioni.FONTI[s.f] || {}).correzione !== false).slice(0, 3);
+    // Solo stazioni nel posto o appena accanto, alla stessa quota (entro 3 km e 150 m: MR.osservazioni.perCorrezione).
+    // Le reti con correzione: false si mostrano nel pannello delle stazioni ma non correggono.
+    const candidate = MR.osservazioni.perCorrezione(l, quota).slice(0, 3);
     const dati = s => ({ nome: s.n, codice: s.c, fonte: s.f, km: s.km, quota: s.q });
     for (const s of candidate) {
       try {
@@ -357,7 +360,8 @@ MR.correzione = (function () {
       gp.hourly.time.forEach((t, i) => { if (ok(gp.hourly.temperature_2m[i])) rif[t] = gp.hourly.temperature_2m[i]; });
       riferimento = { tipo: 'giorni passati', motivo: sta ? 'la stazione ' + sta.n + ' ha per ora solo minima e massima del giorno'
         : candidate.length ? (candidate.length > 1 ? 'le stazioni ' + candidate.map(s => s.n).join(', ') + ' non hanno'
-        : 'la stazione ' + candidate[0].n + ' non ha') + ' abbastanza misure' : 'nessuna stazione vicina e alla stessa quota' };
+        : 'la stazione ' + candidate[0].n + ' non ha') + ' abbastanza misure'
+        : 'non c\'è una stazione nel posto (entro ' + MR.osservazioni.CORREZIONE_MAX_KM + ' km e ' + MR.osservazioni.CORREZIONE_DISLIVELLO_MAX + ' m di dislivello)' };
     }
     if (est) riferimento.estremi = dati(sta);
     const rp = await passate;
