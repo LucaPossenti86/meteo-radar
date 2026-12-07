@@ -73,6 +73,10 @@ In alternativa, da un terminale nella cartella `meteo-radar 2`: `python -m http.
     scorrono raggiungibili da tastiera, regioni della mappa come pulsanti, Play con nome coerente al testo, dialogo soglie
     con fuoco intrappolato ed Esc, mappa Radar più bassa sul telefono per vedere il cursore del tempo.
 
+- **Correzioni del 7/12 sera (segnalate da Luca)**: l'elenco dei posti della ricerca in Pianifica era tagliato dal riquadro
+  del titolo (overflow nascosto), ora si vede; il voto si scrive "7/10" ovunque (tolta la barra a quadratini); nell'ora per
+  ora un tocco sul telefono mostra il dettaglio dell'ora; confronto un po' più stretto sul telefono.
+
 ## Verifiche fatte
 - Prove automatiche in un browser senza rete, con dati Open-Meteo simulati: desktop 1280 px e telefono 390 px,
   ricerca, scheda (oggi, domani, giornaliero, passato), preferiti, errore di rete. Nessun errore di script.
