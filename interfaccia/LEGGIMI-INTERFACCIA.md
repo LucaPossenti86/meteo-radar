@@ -19,6 +19,23 @@ In alternativa, da un terminale nella cartella `meteo-radar 2`: `python -m http.
   - i giorni dopo hanno solo i valori giornalieri; i giorni passati mostrano ricostruzione e stazione;
   - dettaglio per esperti: famiglie di modelli, correzione, altri valori, valanghe, stazione vicina, com'è andata;
   - fonti e ora sempre visibili; avviso fisso nei posti di montagna.
+- **Radar** (7/12 sera): mappa animata da ieri (−24 h, ogni 30 minuti) a domani (+24 h, ogni ora) con Play/Pausa,
+  passo avanti e indietro, "Adesso" e cursore; livelli Pioggia, Nuvole, Fulmini e temporali.
+  Prima di "adesso" è MISURATO (EUMETSAT EUMETView: pioggia stimata dal satellite H SAF H40B, infrarosso MTG FCI,
+  fulmini del Lightning Imager; dati Core, CC BY 4.0). Dopo "adesso" è PREVISTO: griglia di circa 160–200 punti
+  Open-Meteo sull'area della mappa (pioggia, nuvolosità, codice tempo ≥ 95 = temporale), scaricata solo quando
+  si va oltre "adesso", con il contatore della quota del motore, valida un'ora ("aggiorna per quest'area" per un'altra zona).
+  Stessa scala di colori della pioggia per misurato e previsto. Mappa Leaflet 1.9.4 (caricata solo in questa vista) su OpenStreetMap in grigio.
+  Il codice sta in `interfaccia/radar.js` (unico punto dove l'interfaccia chiede dati, sempre tramite `MR.meteo.richiesta`).
+  Radar della Protezione Civile (7/12 notte): le tessere WMTS arrivano quasi incolori, quindi si legge il file vero
+  (GeoTIFF SRI, mm/h, 1 km, −9999 = fuori copertura) tramite il **ponte** Cloudflare (`ponte-radar/`, vedi il suo LEGGIMI):
+  `interfaccia/radar-dpc.js` lo decodifica (LZW), lo riproietta (Trasversa di Mercatore 12,5°E/42°N → Web Mercator) e lo
+  colora con la stessa scala. Si attiva quando `PONTE_RADAR` in radar.js ha un indirizzo; la legenda permette di scegliere
+  "Radar Protezione Civile" o "Satellite EUMETSAT" (la scelta resta salvata). Fonte citata: © Dipartimento della Protezione Civile, CC BY 4.0.
+  Migliorie (7/12 notte): velocità del Play (lenta/normale/veloce, salvata); preferiti sulla mappa come stelle con nome
+  (dallo zoom 7) e scheda nel fumetto, chip "Preferiti" e menu "Vai a"; la previsione propone "più dettaglio" quando si
+  ingrandisce (punti fino a 0,05°) o "previsione per quest'area" quando ci si sposta; indicatore "carico…" sull'ora e tacche
+  sulla linea del tempo per le ore già scaricate.
 - Stati: caricamento, errore con "Riprova", quota quasi finita, dati vecchi senza rete, dati arrivati solo in parte.
 - **Preferiti** (aggiornato il 7/12): elenco con oggi e domani, ordine con ▲▼, Rinomina (il nome originale resta sotto),
   Togli con "Annulla" per 8 secondi, "Porta sul telefono" (link), Esporta (file `meteo-radar-preferiti.json` o testo da copiare),
@@ -50,6 +67,14 @@ In alternativa, da un terminale nella cartella `meteo-radar 2`: `python -m http.
   ricerca, scheda (oggi, domani, giornaliero, passato), preferiti, errore di rete. Nessun errore di script.
 - Prova con dati veri il 7/12 sul PC (browser integrato, server locale): Punta Penia e Bormio, scheda di oggi e dopodomani,
   preferiti nella home, collegamenti interni, vista telefono.
+- Vista Radar provata il 7/12 sera sul PC con dati veri (browser integrato, desktop e telefono 375 px): immagini EUMETSAT
+  del passato, Play, previsione su griglia (192 chiamate). Non ancora visti: un temporale vero (dicembre) e i colori della pioggia forte.
+- Radar Protezione Civile (7/12 notte): lettura del file vero provata nel browser integrato (1200×1400, valori 0–2,5 mm/h,
+  −9999 fuori copertura, 80 ms per immagine); proiezione confrontata con la libreria PROJ (differenza < 0,1 m).
+  Ponte provato solo con dati simulati (Node: permessi CORS, controllo dell'ora, copia in memoria) e app provata con un
+  ponte finto (Playwright, 1280 e 390 px): pioggia nel punto giusto, scelta della fonte, Vai a, velocità, più dettaglio.
+  Ponte attivato il 7/12 alle 20:30 (meteo-radar-ponte.luca-possenti.workers.dev): /ultimo e /sri rispondono, l'ora sbagliata
+  dà 400; dall'app sul PC (localhost:8766) l'immagine del radar arriva e si disegna (pioggia vera al Sud alle 20:00).
 - Prove automatiche del 7/12 su Preferiti, Confronto e Mappa con dati simulati (1280 e 390 px): rinomina, togli e annulla,
   i tre dialoghi, aggiungi meta, cambio giorno/fascia/valore sulla mappa, clic su regione. Nessun errore di script.
   I dati simulati sono uguali dappertutto: colori e classifiche vanno guardati con dati veri.

@@ -91,12 +91,15 @@ const fa = t => { const m = Math.round((Date.now() - t) / 60000); if (m < 60) re
 
 // ------------------------------------------------ navigazione e quota
 const NAV = [['home', 'Pianifica', '<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>'], ['mappa', 'Mappa', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>'],
+  ['radar', 'Radar', '<circle cx="12" cy="12" r="8.5"/><path d="M12 12l6-6M12 7.5a4.5 4.5 0 1 0 4.5 4.5"/>'],
   ['confronto', 'Confronto', '<path d="M4 5h6v14H4zM14 5h6v14h-6z"/>'], ['preferiti', 'Preferiti', '<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.9l-5.4 2.9 1.1-6-4.5-4.2 6.1-.8z"/>']];
-const PRONTE = new Set(['home', 'mappa', 'confronto', 'preferiti']);
+const PRONTE = new Set(['home', 'mappa', 'radar', 'confronto', 'preferiti']);
 function disegnaNav(cur) {
   const h = NAV.map(([k, t, d]) => `<a href="#${k}" ${cur === k ? 'aria-current="page"' : ''} class="${PRONTE.has(k) ? '' : 'soon'}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">${d}</g></svg>${t}</a>`).join('');
   $('#nav').innerHTML = h; $('#tab').innerHTML = h;
 }
+window.disegnaQuotaMR = () => disegnaQuota();
+window.linkSchedaMR = l => linkScheda(l);
 function disegnaQuota() {
   const el = $('#quota'); if (!el || !MR.meteo) return;
   const c = MR.meteo.contatore(), L = MR.meteo.LIMITI;
@@ -851,11 +854,13 @@ function instrada() {
   const [vista, codice] = h.split('/');
   disegnaNav(vista === 'scheda' ? 'home' : vista);
   document.onkeydown = null;
+  if (vista !== 'radar' && window.MRradar) window.MRradar.chiudi();
   if (vista === 'scheda' && codice) vScheda(codice);
   else if (vista.startsWith('preferiti=')) { P.daLink = MR.preferiti.daLink(location.hash); P.dialogo = P.daLink.length ? 'dalink' : null; disegnaNav('preferiti'); vPreferiti(); }
   else if (vista === 'preferiti') vPreferiti();
   else if (vista === 'confronto') vConfronto();
   else if (vista === 'mappa') vMappa();
+  else if (vista === 'radar' && window.MRradar) window.MRradar.apri($('#view'));
   else vHome();
   if (vista !== 'scheda') window.scrollTo(0, 0);
   disegnaQuota();
