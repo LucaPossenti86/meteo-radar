@@ -3,6 +3,8 @@
 Serve a mostrare nella vista **Radar** la pioggia misurata dal **radar della Protezione Civile** (prodotto SRI, mm/h, ogni 5 minuti, ultimi 30 giorni).
 Senza il ponte la vista funziona lo stesso con la pioggia stimata dal satellite EUMETSAT.
 
+**Stato:** attivo dal 7/12/2026 su `https://meteo-radar-ponte.luca-possenti.workers.dev` (account Cloudflare di Luca, piano gratuito), già scritto in `interfaccia/radar.js` (`PONTE_RADAR`). Per cambiare il codice: dashboard Cloudflare → Workers & Pages → meteo-radar-ponte → Edit code → incolla `worker.js` → Deploy.
+
 ## Perché serve
 Il servizio della Protezione Civile consegna i file del radar da un deposito che non permette al browser di leggerli da un altro sito (manca il permesso "CORS").
 Il ponte è un piccolo programma (`worker.js`) che gira gratis sui server di Cloudflare: scarica il file per conto dell'app e lo ripassa con il permesso giusto, solo verso `lucapossenti86.github.io` e `localhost:8766`.

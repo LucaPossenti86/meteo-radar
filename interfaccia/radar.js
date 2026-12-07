@@ -20,9 +20,10 @@ const MAX_PUNTI = 160;          // punti della griglia di previsione (circa una 
 const VALIDITA_PREV = 60 * 60e3; // la previsione scaricata vale un'ora
 const VELOCITA = 650;           // ms per immagine durante il Play
 const AREA_INIZIALE = [[43.4, 6.3], [47.4, 14.2]]; // Alpi italiane e Nord Italia
-// Indirizzo del ponte per il radar della Protezione Civile (Cloudflare Worker). Vuoto = si usa solo il satellite.
+// Indirizzo del ponte per il radar della Protezione Civile (Cloudflare Worker). Vuoto ('') = si usa solo il satellite.
 // Per provarne uno senza toccare il file: localStorage.setItem('mr-ponte-radar', 'https://…workers.dev')
-const PONTE_RADAR = (function () { try { return localStorage.getItem('mr-ponte-radar') || ''; } catch (e) { return ''; } })() || '';
+const PONTE_RADAR = (function () { try { return localStorage.getItem('mr-ponte-radar') || ''; } catch (e) { return ''; } })()
+  || 'https://meteo-radar-ponte.luca-possenti.workers.dev'; // account Cloudflare di Luca, creato il 7/12/2026
 const VELOCITA_SCELTE = [['lenta', 1100], ['normale', 650], ['veloce', 300]];
 const VUOTA = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const leggiPref = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };

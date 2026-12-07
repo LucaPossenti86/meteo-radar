@@ -73,7 +73,8 @@ In alternativa, da un terminale nella cartella `meteo-radar 2`: `python -m http.
   −9999 fuori copertura, 80 ms per immagine); proiezione confrontata con la libreria PROJ (differenza < 0,1 m).
   Ponte provato solo con dati simulati (Node: permessi CORS, controllo dell'ora, copia in memoria) e app provata con un
   ponte finto (Playwright, 1280 e 390 px): pioggia nel punto giusto, scelta della fonte, Vai a, velocità, più dettaglio.
-  Da fare quando il ponte è attivo: prova con dati veri.
+  Ponte attivato il 7/12 alle 20:30 (meteo-radar-ponte.luca-possenti.workers.dev): /ultimo e /sri rispondono, l'ora sbagliata
+  dà 400; dall'app sul PC (localhost:8766) l'immagine del radar arriva e si disegna (pioggia vera al Sud alle 20:00).
 - Prove automatiche del 7/12 su Preferiti, Confronto e Mappa con dati simulati (1280 e 390 px): rinomina, togli e annulla,
   i tre dialoghi, aggiungi meta, cambio giorno/fascia/valore sulla mappa, clic su regione. Nessun errore di script.
   I dati simulati sono uguali dappertutto: colori e classifiche vanno guardati con dati veri.
