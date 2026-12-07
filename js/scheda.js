@@ -273,13 +273,15 @@ MR.scheda = (function () {
       h += '<p class="avviso-quota forte">Senza rete: questa è la scheda scaricata il ' + quando.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }) +
         ' alle ' + quando.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '. Si aggiorna appena torna la rete.</p>';
     }
+    // bollettino valanghe: in alto, appena arriva (lo riempie aggiungiExtra)
+    h += '<div id="valanghe-alto" class="valanghe-alto" hidden></div>';
     h += avvisi(l, v, g);
 
     // due valori; se il valore corretto (con la stazione) è identico alla media ne basta uno
     const dc = estremiVeri(v) && g.rel >= 0 ? v.corretta.giorni[g.data] : null;
     const uguale = dc && gradi(dc.tmax ?? g.tmax) === gradi(g.tmax) && gradi(dc.tmin ?? g.tmin) === gradi(g.tmin);
     const p = v.corretta && v.corretta.pagella;
-    h += '<h3 id="sez-riepilogo">' + esc(etichetta(g)) + (g.rel < 0 ? ' (giorno passato)' : '') + '</h3>' +
+    h += '<h3 id="sez-riepilogo">' + esc(etichetta(g)) + (g.rel < 0 ? ' (giorno passato)' : '') + '</h3>' + riepilogo(g) +
       '<div class="due-valori' + (uguale ? ' uno' : '') + '">' +
       (uguale ? '' : riquadroCorretto(v, g)) +
       '<div class="valore"><span class="etichetta">Media dei modelli · come sulla mappa</span>' +
@@ -322,13 +324,13 @@ MR.scheda = (function () {
 
     h += gita(l, v, g);
     // grafici: di solito il giorno scelto (con un po' di prima e di dopo); a richiesta tutti i 12 giorni
-    h += '<div class="riga-grafico" id="sez-grafici"><h3>Temperatura ora per ora</h3><button type="button" class="bottone-piccolo" id="zoom-grafici" aria-pressed="' + tuttiIGiorni + '">' +
-      (tuttiIGiorni ? 'Solo ' + esc(etichetta(g).toLowerCase()) : 'Tutti i 12 giorni') + '</button></div><div id="grafico-t" class="grafico"></div>' +
+    h += '<div class="riga-grafico" id="sez-grafici"><h3>Temperatura ora per ora · <span class="unita">°C</span></h3><button type="button" class="bottone-piccolo" id="zoom-grafici" aria-pressed="' + tuttiIGiorni + '">' +
+      (tuttiIGiorni ? 'Solo ' + esc(etichetta(g).toLowerCase()) : 'Tutti i 12 giorni') + '</button></div>' + barraLettura('t') + '<div id="grafico-t" class="grafico"></div>' +
       '<p class="nota">Linee grigie: una per famiglia di modelli · linea colorata: media (il colore segue la temperatura)' + (r.ensemble ? ' · fascia azzurra: dove cade l\'80% dei 51 scenari ECMWF' : '') +
       (conStazione(v) && v.corretta.T ? ' · linea verde tratteggiata: previsione corretta' : '') + ' · linea rossa: adesso' + (tuttiIGiorni ? ' · fondo giallo: ' + esc(etichetta(g).toLowerCase()) : '') + '.' +
       (l.e ? ' Posto esposto: temperatura nell\'aria libera alla quota del posto (la fascia azzurra è al suolo).' : '') + '</p>';
-    h += '<h3>Pioggia ora per ora</h3><div id="grafico-p" class="grafico"></div>' +
-      '<p class="nota">Barre: mm previsti (media) · linea: probabilità che piova in quell\'ora (scenari ECMWF).</p>';
+    h += '<h3>Pioggia ora per ora · <span class="unita">mm e %</span></h3>' + barraLettura('p') + '<div id="grafico-p" class="grafico"></div>' +
+      '<p class="nota">Barre: mm previsti (media, scala a sinistra) · linea arancione: probabilità che piova in quell\'ora (scenari ECMWF, scala a destra in %). I due grafici si muovono insieme.</p>';
 
     h += '<h3>Minime e massime per famiglia</h3><ul class="famiglie">' +
       g.famiglie.map(f => '<li><span>' + esc(f.nome) + ' <span class="nota">(' + f.modelli + (f.modelli === 1 ? ' modello' : ' modelli') + ')</span></span><span>' + gradi(f.min) + ' / ' + gradi(f.max) + '</span></li>').join('') + '</ul>';
@@ -457,6 +459,19 @@ MR.scheda = (function () {
       tess('●', '--pioggia', g.rel < 0 ? 'Pioggia caduta' : 'Pioggia', num(g.mm, 1) + '<small> mm' + (g.rel < 0 ? ' · ricostruita' : ok(g.prob1mm) ? ' · ' + pct(g.prob1mm) : '') + '</small>', mini(col('P'), '--pioggia', true, 2)) +
       tess('≋', '--vento', 'Vento', (ok(g.vMax) ? Math.round(g.vMax) : '–') + '<small> km/h ' + dirTesto(ore[iMax].DIR) + '</small>', mini(col('V'), '--vento', false, 20)) +
       tess('☁', '--nuvole', 'Nuvole', pct(nuvole) + '<small> 8–20</small>', mini(col('C'), '--nuvole', false, 100)) +
+      '</div>';
+  }
+
+  // riepilogo rapido in cima: voto, temperatura e pioggia del giorno scelto (gli stessi valori della mappa)
+  function riepilogo(g) {
+    const voto = g.giornata.voto;
+    const carta = (classe, titolo, valore, sotto) => '<div class="' + classe + '"><span class="et">' + titolo + '</span><span class="val">' + valore + '</span>' +
+      '<span class="sotto">' + sotto + '</span></div>';
+    return '<div class="riepilogo">' +
+      carta('voto', 'Voto bel tempo', (ok(voto) ? voto : '–') + '<small>/5</small>', '8–20') +
+      carta('temp', 'Temperatura', (ok(g.tmax) ? Math.round(g.tmax) : '–') + '<small>°C</small>', 'min ' + (ok(g.tmin) ? Math.round(g.tmin) + ' °C' : '–') + ' · media modelli') +
+      carta('acqua', g.rel < 0 ? 'Pioggia caduta' : 'Pioggia', num(g.mm, 1) + '<small>mm</small>',
+        g.rel < 0 ? 'ricostruita' : ok(g.prob1mm) ? pct(g.prob1mm) + ' prob. ≥ 1 mm' : 'nel giorno') +
       '</div>';
   }
 
@@ -655,7 +670,8 @@ MR.scheda = (function () {
     };
     return '<h3 id="sez-andata">Com\'è andata</h3><div class="tabella-scorre"><table class="dati storico"><thead><tr><th></th><th>giorni di pioggia</th><th>mm</th><th>ore di sole</th><th>media min / max</th><th>raffica max km/h</th></tr></thead><tbody>' +
       [3, 7, 14, 30].map(riga).join('') + '</tbody></table></div>' +
-      '<div id="grafico-s" class="grafico"></div><p class="nota">Ultimi 30 giorni: ricostruzione del servizio previsioni (non sono misure). Giorni di pioggia: almeno 1 mm.</p>';
+      '<h3>Ultimi 30 giorni · <span class="unita">°C e mm</span></h3>' + barraLettura('s') +
+      '<div id="grafico-s" class="grafico"></div><p class="nota">Linea arancione: massima · linea blu: minima (scala a sinistra in °C) · barre azzurre: pioggia (scala a destra in mm). Ultimi 30 giorni: ricostruzione del servizio previsioni (non sono misure). Giorni di pioggia: almeno 1 mm.</p>';
   }
 
   // ------------------------------------------------ parti che arrivano dopo (stazione, valanghe)
@@ -695,6 +711,14 @@ MR.scheda = (function () {
           (grado >= 3 ? 'Pericolo marcato o più: fuori pista e scialpinismo solo con esperienza. ' : '') +
           '<a href="https://avalanches.org" target="_blank" rel="noopener">Bollettino completo</a></div>';
         riga.className = grado >= 3 ? 'allarme' : grado === 2 ? 'nota-gialla' : '';
+        // lo stesso grado anche in cima alla scheda, dove si vede subito
+        const alto = $('valanghe-alto');
+        if (alto) {
+          alto.className = 'valanghe-alto g' + grado;
+          alto.innerHTML = '<span class="grado" aria-hidden="true">' + grado + '</span><span><b>Pericolo valanghe ' + grado + ' – ' + NOMI_VALANGHE[grado] + '</b>' +
+            '<span class="nota">' + esc(etichetta(g)) + ' · grado più alto della zona ' + esc(zona) + ' (EAWS) · <a href="https://avalanches.org" target="_blank" rel="noopener">Bollettino completo</a></span></span>';
+          alto.hidden = false;
+        }
       } catch (e) {
         const cella = riga.querySelector('td');
         if (cella) cella.textContent = 'bollettino non raggiungibile ora';
@@ -705,25 +729,164 @@ MR.scheda = (function () {
   // ------------------------------------------------ grafici (uPlot)
   let grafici_ = [];
   let tuttiIGiorni = false; // grafici su tutti i 12 giorni o sul giorno scelto (si ricorda finché la pagina è aperta)
-  function destroyGrafici() { grafici_.forEach(u => u.destroy()); grafici_ = []; }
+  // grafici che si leggono insieme: 'ore' (temperatura e pioggia, stesso asse del tempo) e 'giorni' (ultimi 30 giorni)
+  let gruppi = {};
+  function destroyGrafici() { grafici_.forEach(u => u.destroy()); grafici_ = []; gruppi = {}; }
   const sec = t => Date.parse(t + (t.length === 10 ? 'T00:00' : '') + ':00Z') / 1000;
-  // colori presi dal foglio di stile, così i grafici seguono il tema chiaro o scuro
+  // colori presi dal foglio di stile, così i grafici seguono il tema
   const colore = (nome, riserva) => (getComputedStyle(document.documentElement).getPropertyValue(nome) || '').trim() || riserva;
-  // se cambia la larghezza (telefono girato, finestra allargata) i grafici si adattano
+  const FONT_ASSI = '11px Inter, system-ui, -apple-system, sans-serif';
+  // se cambia la larghezza (telefono girato, finestra allargata) i grafici si adattano (e il punto fermato resta)
   let timerMisura = null;
   window.addEventListener('resize', () => {
     clearTimeout(timerMisura);
-    timerMisura = setTimeout(() => grafici_.forEach(u => {
-      const box = u.root.parentNode;
-      if (box && box.clientWidth) u.setSize({ width: Math.max(260, box.clientWidth), height: u.height });
-    }), 200);
+    timerMisura = setTimeout(() => {
+      grafici_.forEach(u => {
+        const box = u.root.parentNode;
+        if (box && box.clientWidth) u.setSize({ width: Math.max(260, box.clientWidth), height: u.height });
+      });
+      Object.values(gruppi).forEach(mostraFermo);
+    }, 200);
   });
+
+  // ------------------------------------------------ lettura dei grafici
+  // Sopra ogni grafico c'è una barra fissa con il momento e i valori esatti del punto scelto
+  // (niente finestrella che copre la curva o il dito). Mouse: si segue il puntatore, un clic ferma il punto
+  // (un altro clic sullo stesso punto, o «Fermo ✕», lo libera). Dito: si tocca o si trascina di lato,
+  // alzando il dito il punto resta. Temperatura e pioggia si muovono insieme.
+  // Solo lettura: i valori mostrati sono quelli dei grafici, nessun calcolo nuovo.
+  const AIUTO = 'Muovi il mouse o il dito sul grafico per leggere ora e valori · clic o dito alzato: il punto resta fermo';
+  function barraLettura(k) {
+    return '<div class="lettura" id="lettura-' + k + '"><span class="lt-quando"></span><span class="lt-valori"><span class="lt-aiuto">' + AIUTO + '</span></span>' +
+      '<button type="button" class="lt-sblocca" hidden aria-label="Libera il punto fermato" title="Libera il punto fermato"><span class="lt-testo">Fermo </span>✕</button></div>';
+  }
+  const voce = (pallino, nome, valore) => '<span class="lt-v">' + (pallino ? '<i style="background:' + pallino + '"></i>' : '') + esc(nome) + ' <b>' + valore + '</b></span>';
+  const conUnita = (v, d, u) => ok(v) ? num(v, d) + ' ' + u : '–';
+  const quandoOra = s => { const d = new Date(s * 1000); return SETT[d.getUTCDay()] + ' ' + d.getUTCDate() + '/' + (d.getUTCMonth() + 1) + '\n' + due(d.getUTCHours()) + ':00'; };
+  const quandoGiorno = s => { const d = new Date(s * 1000); return SETT[d.getUTCDay()] + ' ' + d.getUTCDate() + '/' + (d.getUTCMonth() + 1); };
+  function gruppo(nome) { return gruppi[nome] || (gruppi[nome] = { grafici: [], fermo: null, sinc: false }); }
+  const indice = u => { const i = u.cursor.idx; return i !== null && i !== undefined && u.cursor.left >= 0 ? i : null; };
+
+  // mette il cursore di un grafico sull'istante x (in secondi); null = lo toglie
+  function posiziona(u, x) {
+    let left = -10;
+    if (x !== null && x !== undefined) {
+      const px = u.valToPos(x, 'x');
+      if (Number.isFinite(px) && px >= 0 && px <= u.over.clientWidth) left = px;
+    }
+    u.setCursor({ left, top: left < 0 ? -10 : 8 });
+  }
+  // tutti i grafici del gruppo tornano sul punto fermato (o si svuotano se non ce n'è)
+  function mostraFermo(gr) {
+    gr.sinc = true;
+    try { gr.grafici.forEach(u => posiziona(u, gr.fermo)); } finally { gr.sinc = false; }
+  }
+  function ferma(gr, x) {
+    gr.fermo = x;
+    gr.grafici.forEach(u => {
+      const box = u.root.parentNode, m = u._mr;
+      if (box) box.classList.toggle('fermo', x !== null);
+      if (m && m.barra) { m.barra.classList.toggle('ferma', x !== null); m.sblocca.hidden = x === null; }
+    });
+    mostraFermo(gr);
+  }
+  function scriviLettura(u) {
+    const m = u._mr;
+    if (!m || !m.barra) return;
+    const i = indice(u);
+    m.elQuando.textContent = i === null ? '' : m.quando(u.data[0][i]);
+    m.elValori.innerHTML = i === null ? '<span class="lt-aiuto">' + AIUTO + '</span>' : m.descrivi(i);
+  }
+  // a ogni movimento del cursore: si aggiorna la barra e gli altri grafici del gruppo vanno sullo stesso istante
+  function suCursore(u) {
+    scriviLettura(u);
+    const gr = u._mr && u._mr.gruppo;
+    if (!gr || gr.sinc) return;
+    const i = indice(u), x = i === null ? null : u.data[0][i];
+    gr.sinc = true;
+    try { gr.grafici.forEach(a => { if (a !== u) posiziona(a, x); }); } finally { gr.sinc = false; }
+  }
+  // cursore: solo la linea verticale, che salta sul punto vero più vicino; pallini solo sulle serie principali
+  function cursore(gr, colori) {
+    return {
+      y: false,
+      drag: { x: false, y: false },
+      move: (u, left, top) => {
+        if (left < 0) return [left, top];
+        const x = u.data[0][u.posToIdx(left)];
+        return x === undefined ? [left, top] : [u.valToPos(x, 'x'), top];
+      },
+      points: {
+        size: (u, si) => (colori[si] ? 11 : 0),
+        width: (u, si, size) => (size ? 2.5 : 0),
+        stroke: (u, si) => colori[si] || 'transparent',
+        fill: () => '#FFFFFF',
+      },
+      // uscendo col mouse: se c'è un punto fermato si torna lì, se no la lettura si svuota
+      bind: {
+        mouseleave: (u, targ, handler) => e => {
+          if (gr.fermo !== null) { mostraFermo(gr); return null; }
+          handler(e);
+          return null;
+        },
+      },
+    };
+  }
+  // collega un grafico alla sua barra di lettura e al suo gruppo; il dito sul telefono
+  function leggibile(u, gr, chiave, descrivi, quando) {
+    const barra = $('lettura-' + chiave);
+    u._mr = { gruppo: gr, barra, descrivi, quando,
+      elQuando: barra && barra.querySelector('.lt-quando'), elValori: barra && barra.querySelector('.lt-valori'), sblocca: barra && barra.querySelector('.lt-sblocca') };
+    gr.grafici.push(u);
+    if (u._mr.sblocca) u._mr.sblocca.addEventListener('click', () => ferma(gr, null));
+    const over = u.over;
+    over.style.touchAction = 'pan-y'; // in su e in giù scorre la scheda, di lato si legge il grafico
+    let tipo = 'mouse', dito = false;
+    const segui = e => {
+      const r = over.getBoundingClientRect();
+      const l = Math.max(0, Math.min(r.width - 1, e.clientX - r.left));
+      const x = u.data[0][u.posToIdx(l)];
+      u.setCursor({ left: x === undefined ? l : u.valToPos(x, 'x'), top: Math.max(0, Math.min(r.height - 1, e.clientY - r.top)) });
+    };
+    let giu = null; // dove è stato premuto il pulsante del mouse (per distinguere un clic da un trascinamento)
+    over.addEventListener('pointerdown', e => {
+      tipo = e.pointerType;
+      if (tipo === 'mouse') { giu = e.button === 0 ? [e.clientX, e.clientY] : null; return; }
+      dito = true;
+      segui(e);
+    });
+    over.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' && dito) segui(e); });
+    over.addEventListener('pointerup', e => {
+      if (e.pointerType === 'mouse') {
+        // clic col mouse (uPlot ferma l'evento «click» sul grafico, quindi si usa il rilascio del pulsante)
+        const p = giu; giu = null;
+        if (!p || Math.abs(e.clientX - p[0]) > 4 || Math.abs(e.clientY - p[1]) > 4) return;
+        segui(e); // il cursore va proprio dove si è cliccato
+        const i = indice(u);
+        if (i === null) return;
+        const x = u.data[0][i];
+        ferma(gr, gr.fermo === x ? null : x); // clic sullo stesso punto: lo libera
+        return;
+      }
+      if (!dito) return;
+      dito = false;
+      const i = indice(u);
+      if (i !== null) ferma(gr, u.data[0][i]); // alzando il dito il punto resta visibile
+    });
+    over.addEventListener('pointercancel', e => {
+      if (e.pointerType === 'mouse') { giu = null; return; }
+      dito = false; // la pagina ha preso il gesto (scorrimento in su o in giù): torna il punto fermato, se c'è
+      mostraFermo(gr);
+    });
+    scriviLettura(u);
+    return u;
+  }
 
   // la linea della media prende il colore della temperatura (stessa scala della mappa)
   function lineaTemperatura(u) {
     const S = MR.temperatura.SCALA, alto = S[S.length - 1][0], basso = S[0][0];
     const y0 = u.valToPos(alto, 'y', true), y1 = u.valToPos(basso, 'y', true);
-    if (!Number.isFinite(y0) || !Number.isFinite(y1) || y0 === y1) return colore('--accento-grafico', '#4F46E5');
+    if (!Number.isFinite(y0) || !Number.isFinite(y1) || y0 === y1) return colore('--accento-grafico', '#0284C7');
     const gr = u.ctx.createLinearGradient(0, y0, 0, y1);
     S.forEach(([t, c]) => gr.addColorStop((alto - t) / (alto - basso), c));
     return gr;
@@ -736,8 +899,8 @@ MR.scheda = (function () {
     const larghezza = Math.max(260, $('grafico-t').clientWidth || 300);
     const ora = new Date(Date.now() + (orarioPosto(v))).toISOString().slice(0, 16);
     const xOra = sec(ora);
-    const C = { asse: colore('--testo-2', '#475569'), griglia: colore('--linea-grafico', '#F1F5F9'), famiglie: colore('--grafico-famiglie', '#CBD5E1'),
-      giorno: colore('--grafico-giorno', 'rgba(250,204,21,.18)') };
+    const C = { asse: colore('--testo-2', '#475569'), griglia: colore('--linea-grafico', '#E2E8F0'), famiglie: colore('--grafico-famiglie', '#CBD5E1'),
+      giorno: colore('--grafico-giorno', 'rgba(250,204,21,.18)'), pioggia: colore('--pioggia', '#2563EB'), ok: colore('--ok-testo', '#15803D') };
     // giorno scelto: da mezzanotte a mezzanotte del posto; di solito si mostra quello, con 6 ore prima e dopo
     const g0 = g ? sec(g.data) : null, g1 = g0 !== null ? g0 + 86400 : null;
     const finestra = !tuttiIGiorni && g0 !== null ? { min: g0 - 6 * 3600, max: g1 + 6 * 3600 } : null;
@@ -755,13 +918,12 @@ MR.scheda = (function () {
         }],
       },
     };
-    const assi = (unita) => [
-      { stroke: C.asse, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(s => { const d = new Date(s * 1000); return d.getUTCHours() === 0 ? SETT[d.getUTCDay()] + ' ' + d.getUTCDate() : d.getUTCHours() + ':00'; }) },
-      { stroke: C.asse, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(s => s + unita), size: 44 },
-    ];
+    const asseTempo = { stroke: C.asse, font: FONT_ASSI, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia },
+      values: (u, vals) => vals.map(s => { const d = new Date(s * 1000); return d.getUTCHours() === 0 ? SETT[d.getUTCDay()] + ' ' + d.getUTCDate() : d.getUTCHours() + ':00'; }) };
     const zoom = u => { if (finestra) u.setScale('x', finestra); return u; };
+    const ore = gruppo('ore');
     // temperatura
-    const serieT = [{}], datiT = [x];
+    const serieT = [{}], datiT = [x], coloriT = {};
     let bande;
     if (r.ensemble) {
       datiT.push(r.ore.map(o => o.eT90 ?? null), r.ore.map(o => o.eT10 ?? null));
@@ -770,19 +932,37 @@ MR.scheda = (function () {
     }
     for (const f of r.famiglieOrarie) { datiT.push(f.T); serieT.push({ label: f.nome, stroke: C.famiglie, width: 1, points: { show: false } }); }
     datiT.push(r.ore.map(o => o.T)); serieT.push({ label: 'Media', stroke: lineaTemperatura, width: 3, points: { show: false } });
-    if (conStazione(v) && v.corretta.T) { datiT.push(v.corretta.T); serieT.push({ label: 'Corretta', stroke: colore('--ok-testo', '#16A34A'), width: 2, dash: [6, 4], points: { show: false } }); }
-    grafici_.push(zoom(new uPlot({ tzDate: TZ, width: larghezza, height: 200, series: serieT, bands: bande, axes: assi('°'), legend: { show: false },
-      scales: { x: { time: true } }, cursor: { drag: { x: false, y: false } }, plugins: [lineaOra] }, datiT, $('grafico-t'))));
+    const iMedia = serieT.length - 1;
+    coloriT[iMedia] = '#0F172A';
+    let iCorr = -1;
+    if (conStazione(v) && v.corretta.T) {
+      datiT.push(v.corretta.T); serieT.push({ label: 'Corretta', stroke: C.ok, width: 2, dash: [6, 4], points: { show: false } });
+      iCorr = serieT.length - 1;
+      coloriT[iCorr] = C.ok;
+    }
+    const descriviT = i => {
+      const t = datiT[iMedia][i];
+      return voce(ok(t) ? MR.temperatura.colore(t) : '#0F172A', 'Media', conUnita(t, 1, '°C')) +
+        (iCorr > 0 ? voce(C.ok, 'Corretta', conUnita(datiT[iCorr][i], 1, '°C')) : '') +
+        (r.ensemble && ok(datiT[1][i]) && ok(datiT[2][i]) ? voce('rgba(147,197,253,1)', '80% scenari', 'da ' + num(datiT[2][i], 1) + ' a ' + num(datiT[1][i], 1) + ' °C') : '');
+    };
+    grafici_.push(leggibile(zoom(new uPlot({ tzDate: TZ, width: larghezza, height: 200, series: serieT, bands: bande, legend: { show: false },
+      axes: [asseTempo, { stroke: C.asse, font: FONT_ASSI, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(s => s + '°C'), size: 50 }],
+      scales: { x: { time: true } }, cursor: cursore(ore, coloriT), hooks: { setCursor: [suCursore] }, plugins: [lineaOra] }, datiT, $('grafico-t'))),
+      ore, 't', descriviT, quandoOra));
     // pioggia
     const barre = uPlot.paths && uPlot.paths.bars ? uPlot.paths.bars({ size: [0.9, 6] }) : null;
-    grafici_.push(zoom(new uPlot({ tzDate: TZ, width: larghezza, height: 150, legend: { show: false }, plugins: [lineaOra],
+    const datiP = [x, r.ore.map(o => o.P), r.ore.map(o => o.eP ?? null)];
+    const descriviP = i => voce(C.pioggia, 'Pioggia', conUnita(datiP[1][i], 1, 'mm')) +
+      voce('#F59E0B', 'Probabilità', ok(datiP[2][i]) ? Math.round(datiP[2][i]) + ' %' : '–');
+    grafici_.push(leggibile(zoom(new uPlot({ tzDate: TZ, width: larghezza, height: 150, legend: { show: false }, plugins: [lineaOra],
       scales: { x: { time: true }, mm: { range: (u, a, b) => [0, Math.max(2, b)] }, pc: { range: [0, 100] } },
-      series: [{}, { label: 'mm', scale: 'mm', stroke: colore('--pioggia', '#2563EB'), fill: 'rgba(37,99,235,.55)', paths: barre, points: { show: false } },
+      series: [{}, { label: 'mm', scale: 'mm', stroke: C.pioggia, fill: 'rgba(37,99,235,.55)', paths: barre, points: { show: false } },
         { label: 'prob', scale: 'pc', stroke: '#F59E0B', width: 1.5, points: { show: false } }],
-      axes: [assi('')[0], { scale: 'mm', stroke: C.asse, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(s => s + ' mm'), size: 50 },
-        { scale: 'pc', side: 1, stroke: '#D97706', grid: { show: false }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(s => s + '%'), size: 50 }],
-      cursor: { drag: { x: false, y: false } } },
-      [x, r.ore.map(o => o.P), r.ore.map(o => o.eP ?? null)], $('grafico-p'))));
+      axes: [asseTempo, { scale: 'mm', stroke: C.asse, font: FONT_ASSI, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(s => s + ' mm'), size: 50 },
+        { scale: 'pc', side: 1, stroke: '#B45309', font: FONT_ASSI, grid: { show: false }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(s => s + ' %'), size: 50 }],
+      cursor: cursore(ore, { 1: C.pioggia, 2: '#F59E0B' }), hooks: { setCursor: [suCursore] } },
+      datiP, $('grafico-p'))), ore, 'p', descriviP, quandoOra));
     // storico
     const s = v.storico;
     if (s && $('grafico-s')) {
@@ -790,15 +970,18 @@ MR.scheda = (function () {
       const fine = oggi ? s.time.indexOf(oggi.data) : s.time.length;
       const i0 = Math.max(0, fine - 30);
       const xs = s.time.slice(i0, fine).map(d => sec(d));
-      const assiS = [{ stroke: C.asse, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(t => { const d = new Date(t * 1000); return d.getUTCDate() + '/' + (d.getUTCMonth() + 1); }) },
-        { stroke: C.asse, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(t => t + '°'), size: 44 },
-        { scale: 'mm', side: 1, stroke: '#3B82F6', grid: { show: false }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(t => t + ''), size: 34 }];
-      grafici_.push(new uPlot({ tzDate: TZ, width: larghezza, height: 170, legend: { show: false }, axes: assiS,
+      const assiS = [{ stroke: C.asse, font: FONT_ASSI, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(t => { const d = new Date(t * 1000); return d.getUTCDate() + '/' + (d.getUTCMonth() + 1); }) },
+        { stroke: C.asse, font: FONT_ASSI, grid: { stroke: C.griglia }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(t => t + '°C'), size: 50 },
+        { scale: 'mm', side: 1, stroke: '#2563EB', font: FONT_ASSI, grid: { show: false }, ticks: { stroke: C.griglia }, values: (u, vals) => vals.map(t => t + ' mm'), size: 50 }];
+      const datiS = [xs, s.precipitation_sum.slice(i0, fine), s.temperature_2m_max.slice(i0, fine), s.temperature_2m_min.slice(i0, fine)];
+      const descriviS = i => voce('#EA580C', 'Max', conUnita(datiS[2][i], 1, '°C')) + voce('#2563EB', 'Min', conUnita(datiS[3][i], 1, '°C')) +
+        voce('#93C5FD', 'Pioggia', conUnita(datiS[1][i], 1, 'mm'));
+      grafici_.push(leggibile(new uPlot({ tzDate: TZ, width: larghezza, height: 170, legend: { show: false }, axes: assiS,
         scales: { x: { time: true }, mm: { range: (u, a, b) => [0, Math.max(5, b)] } },
         series: [{}, { label: 'mm', scale: 'mm', stroke: '#93C5FD', fill: 'rgba(147,197,253,.6)', paths: barre, points: { show: false } },
           { label: 'max', stroke: '#EA580C', width: 1.5, points: { show: false } }, { label: 'min', stroke: '#2563EB', width: 1.5, points: { show: false } }],
-        cursor: { drag: { x: false, y: false } } },
-        [xs, s.precipitation_sum.slice(i0, fine), s.temperature_2m_max.slice(i0, fine), s.temperature_2m_min.slice(i0, fine)], $('grafico-s')));
+        cursor: cursore(gruppo('giorni'), { 1: '#60A5FA', 2: '#EA580C', 3: '#2563EB' }), hooks: { setCursor: [suCursore] } },
+        datiS, $('grafico-s')), gruppo('giorni'), 's', descriviS, quandoGiorno));
     }
   }
   // differenza tra l'ora del posto e UTC (i tempi del servizio sono in ora locale)

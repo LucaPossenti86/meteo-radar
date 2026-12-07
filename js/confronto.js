@@ -43,6 +43,8 @@ MR.confronto = (function () {
     return copie.get(x.id);
   }
   function luoghi() { return leggi().map(trova).filter(Boolean); }
+  // toglie tutti i posti dal confronto
+  function svuota() { salva([]); }
   // i paesi dei posti in confronto (per caricare i loro elenchi all'avvio)
   function paesi() { return [...new Set(leggi().map(x => x.l && x.l.paese).filter(Boolean))]; }
 
@@ -54,8 +56,8 @@ MR.confronto = (function () {
     let h = '<div class="scheda-testa"><button type="button" class="maniglia" id="maniglia" aria-label="Apri o chiudi"></button>' +
       '<button type="button" class="link" id="torna">‹ Torna alla mappa</button><h2>Confronto tra località</h2></div>';
     if (elenco.length < 2) {
-      p.innerHTML = h + '<p>Servono almeno 2 posti. Apri la scheda di un luogo e premi <b>+ Confronta</b> (massimo ' + MAX + ').</p>' +
-        (elenco.length ? '<p class="nota">Per ora c\'è: ' + esc(elenco[0].n) + '.</p>' : '');
+      p.innerHTML = h + '<div class="stato-vuoto"><b>Servono almeno 2 posti</b>Apri la scheda di un luogo e premi <b>+ Confronta</b> (massimo ' + MAX + '), oppure usa «⇄ Aggiungi al confronto» tra i preferiti.</div>' +
+        (elenco.length ? '<p class="nota">Per ora c\'è: ' + esc(elenco[0].n) + '.</p><div class="riga-bottoni"><button type="button" class="bottone-piccolo" id="confronto-svuota">Svuota il confronto</button></div>' : '');
       collega(ctx);
       return;
     }
@@ -69,10 +71,12 @@ MR.confronto = (function () {
     const colonne = elenco.map(l => ({ l, m: ris.get(l) }));
     h += errori.map(e => '<p class="avviso-errore">' + esc(e) + '</p>').join('');
     const giorni = (colonne.find(c => c.m) || {}).m ? colonne.find(c => c.m).m.r.giorni.filter(g => g.rel >= 0 && g.rel <= 7) : [];
-    h += '<p class="nota">Massima / minima, probabilità di almeno 1 mm di pioggia nel giorno e voto bel tempo (8–20). In evidenza il posto col voto migliore di ogni giorno.</p>' +
+    h += '<div class="confronto-comandi"><span class="nota">' + colonne.length + ' posti su ' + MAX + '</span><span class="spazio"></span>' +
+      '<button type="button" class="bottone-piccolo" id="confronto-svuota">Svuota il confronto</button></div>' +
+      '<p class="nota">Per ogni giorno: massima / minima in °C, probabilità di almeno 1 mm di pioggia nel giorno (%) e voto bel tempo (8–20, da 1 a 5). In evidenza arancione il posto col voto migliore di ogni giorno.</p>' +
       '<div class="tabella-scorre"><table class="confronto"><thead><tr><th></th>' +
       colonne.map((c, i) => '<th><button type="button" class="link" data-apri="' + i + '">' + esc(c.l.n) + '</button>' +
-        '<div class="nota">' + (typeof c.l.q === 'number' ? Math.round(c.l.q) + ' m' : esc(c.l.r || '')) + '</div>' +
+        '<div class="nota">' + (typeof c.l.q === 'number' ? Math.round(c.l.q) + ' m s.l.m.' : esc(c.l.r || '')) + '</div>' +
         '<button type="button" class="togli" data-togli="' + i + '" aria-label="Togli ' + esc(c.l.n) + '">×</button></th>').join('') + '</tr></thead><tbody>';
     for (const g of giorni) {
       const celle = colonne.map(c => (c.m ? c.m.r.giorni.find(x => x.data === g.data) : null));
@@ -81,8 +85,9 @@ MR.confronto = (function () {
       const d = new Date(g.data + 'T12:00:00');
       h += '<tr><th>' + (g.rel === 0 ? 'Oggi' : g.rel === 1 ? 'Domani' : g.rel === 2 ? 'Dopodomani' : SETT[d.getDay()] + ' ' + d.getDate()) + '</th>' +
         celle.map((x, i) => !x ? '<td>–</td>' : '<td class="' + (voti[i] === migliore && migliore > 0 && voti.filter(v => v === migliore).length < voti.length ? 'meglio' : '') + '">' +
-          MR.simboli.svg(x.giornata.simbolo, false, 26) + '<div><b>' + gradi(x.tmax) + '</b> / ' + gradi(x.tmin) + '</div>' +
-          '<div class="nota">' + (ok(x.prob1mm ?? x.giornata.prob) ? Math.round(x.prob1mm ?? x.giornata.prob) + '% · ' : '') + x.giornata.voto + '/5</div></td>').join('') + '</tr>';
+          MR.simboli.svg(x.giornata.simbolo, false, 26) + '<div class="temp"><b>' + gradi(x.tmax) + '</b> / ' + gradi(x.tmin) + '<span class="nota">C</span></div>' +
+          '<div class="riga-dato">pioggia <b>' + (ok(x.prob1mm ?? x.giornata.prob) ? Math.round(x.prob1mm ?? x.giornata.prob) + ' %' : '–') + '</b></div>' +
+          '<div class="riga-dato voto-c">voto <b>' + x.giornata.voto + '/5</b></div></td>').join('') + '</tr>';
     }
     h += '</tbody></table></div><p class="nota">Media per famiglie di modelli. Per i posti di cui hai aperto la scheda è la media di tutti i modelli.</p>';
     p.innerHTML = h;
@@ -93,7 +98,9 @@ MR.confronto = (function () {
   function collega(ctx) {
     $('torna').addEventListener('click', ctx.chiudi);
     $('maniglia').addEventListener('click', () => $('pannello').classList.toggle('aperta'));
+    const sv = $('confronto-svuota');
+    if (sv) sv.addEventListener('click', () => { if (window.confirm('Tolgo tutti i posti dal confronto?')) { svuota(); mostra(ctx); } });
   }
 
-  return { contiene, cambia, luoghi, mostra, leggi, paesi };
+  return { contiene, cambia, luoghi, mostra, leggi, paesi, svuota };
 })();

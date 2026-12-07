@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Meteo Radar</title>
 <meta name="robots" content="noindex, nofollow"><!-- pagina "nascosta": i motori di ricerca non la mostrano -->
-<meta name="theme-color" content="#0F172A">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="color-scheme" content="light">
 <meta name="description" content="Meteo dei tuoi posti: media dei modelli, previsione corretta, dati per la gita.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icone/favicon-32.png">
@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/uplot@1.6.31/dist/uPlot.min.css" crossorigin="">
 <link rel="preload" href="css/font/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/stile.css?v=30">
+<link rel="stylesheet" href="css/stile.css?v=31">
 </head>
 <body>
 <!-- barra in alto: indietro, nome, percorso, ricerca, preferiti, confronto -->
@@ -31,6 +31,8 @@
     <label class="ricerca">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input id="cerca" type="search" placeholder="Cerca rifugi, vette, località" disabled aria-label="Cerca località" autocomplete="off" role="combobox" aria-controls="risultati">
+      <!-- ✕ per svuotare la ricerca (lo accende js/aspetto.js quando c'è del testo) -->
+      <button type="button" id="cerca-svuota" class="svuota-ricerca" aria-label="Svuota la ricerca" title="Svuota la ricerca" hidden>✕</button>
     </label>
     <div id="risultati" role="listbox" hidden></div>
   </div>
@@ -105,21 +107,21 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="https://unpkg.com/uplot@1.6.31/dist/uPlot.iife.min.js" crossorigin=""></script>
-<script src="dati/paesi.js?v=30"></script>
-<script src="dati/stazioni.js?v=30"></script>
-<script src="dati/stazioni_vicine.js?v=30"></script>
-<script src="dati/valanghe_IT.js?v=30"></script>
-<script src="js/simboli.js?v=30"></script>
-<script src="js/previsione.js?v=30"></script>
-<script src="js/meteo.js?v=30"></script>
-<script src="js/quota.js?v=30"></script>
-<script src="js/stazioni.js?v=30"></script>
-<script src="js/correzione.js?v=30"></script>
-<script src="js/scheda.js?v=30"></script>
-<script src="js/confronto.js?v=30"></script>
-<script src="js/ricerca.js?v=30"></script>
-<script src="js/preferiti.js?v=30"></script>
-<script src="js/mappa.js?v=30"></script>
-<script src="js/aspetto.js?v=30"></script>
+<script src="dati/paesi.js?v=31"></script>
+<script src="dati/stazioni.js?v=31"></script>
+<script src="dati/stazioni_vicine.js?v=31"></script>
+<script src="dati/valanghe_IT.js?v=31"></script>
+<script src="js/simboli.js?v=31"></script>
+<script src="js/previsione.js?v=31"></script>
+<script src="js/meteo.js?v=31"></script>
+<script src="js/quota.js?v=31"></script>
+<script src="js/stazioni.js?v=31"></script>
+<script src="js/correzione.js?v=31"></script>
+<script src="js/scheda.js?v=31"></script>
+<script src="js/confronto.js?v=31"></script>
+<script src="js/ricerca.js?v=31"></script>
+<script src="js/preferiti.js?v=31"></script>
+<script src="js/mappa.js?v=31"></script>
+<script src="js/aspetto.js?v=31"></script>
 </body>
 </html>

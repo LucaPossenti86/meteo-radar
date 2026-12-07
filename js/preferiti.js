@@ -172,13 +172,24 @@ MR.preferiti = (function () {
     const lista = leggi();
     let h = '<div class="scheda-testa"><button type="button" class="maniglia" id="maniglia" aria-label="Apri o chiudi"></button>' +
       '<button type="button" class="link" id="torna">‹ Torna alla mappa</button><h2>I tuoi preferiti</h2></div>';
-    h += lista.length ? '<ul class="gestione">' + lista.map((x, i) => '<li>' +
-      '<input type="text" value="' + esc(x.nome) + '" data-nome="' + i + '" aria-label="Nome di ' + esc(x.l.n) + '">' +
-      '<span class="nota">' + esc(x.l.n) + (x.l.r ? ' · ' + esc(x.l.r) : '') + (typeof x.l.q === 'number' ? ' · ' + Math.round(x.l.q) + ' m' : '') + '</span>' +
-      '<span class="comandi"><button type="button" data-su="' + i + '" aria-label="Sposta su"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
-      '<button type="button" data-giu="' + i + '" aria-label="Sposta giù"' + (i === lista.length - 1 ? ' disabled' : '') + '>↓</button>' +
-      '<button type="button" data-via="' + i + '" aria-label="Togli">✕</button></span></li>').join('') + '</ul>'
-      : '<p>Ancora nessun preferito.</p>';
+    // ogni preferito: nome (si può cambiare), dove sta, meteo di oggi e domani (gli stessi valori della fila in alto),
+    // apri sulla mappa, metti o togli dal confronto, sposta, togli
+    const nelConfronto = l => !!(MR.confronto && MR.confronto.contiene(l));
+    h += lista.length ? '<ul class="gestione">' + lista.map((x, i) => {
+      const l = luogo(x), d = dati.get(x.id), conf = nelConfronto(l);
+      return '<li>' +
+        '<input type="text" value="' + esc(x.nome) + '" data-nome="' + i + '" aria-label="Nome di ' + esc(x.l.n) + '">' +
+        '<span class="comandi"><button type="button" data-su="' + i + '" aria-label="Sposta su" title="Sposta su"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+        '<button type="button" data-giu="' + i + '" aria-label="Sposta giù" title="Sposta giù"' + (i === lista.length - 1 ? ' disabled' : '') + '>↓</button>' +
+        '<button type="button" data-via="' + i + '" aria-label="Togli dai preferiti" title="Togli dai preferiti">✕</button></span>' +
+        '<span class="nota">' + esc(x.l.n) + (x.l.r ? ' · ' + esc(x.l.r) : '') + (typeof x.l.q === 'number' ? ' · ' + Math.round(x.l.q) + ' m s.l.m.' : '') + '</span>' +
+        '<div class="pref-meteo">' + (d && d.media ? giornoBreve(d, 0, 'oggi') + giornoBreve(d, 1, 'domani') + '<span class="nota">°C · massima e minima</span>'
+          : '<span class="nota"><span class="attesa piccola"></span> meteo in arrivo…</span>') + '</div>' +
+        '<div class="pref-azioni"><button type="button" class="bottone-piccolo" data-apri-pref="' + i + '">Apri sulla mappa</button>' +
+        '<button type="button" class="bottone-piccolo" data-conf-pref="' + i + '" aria-pressed="' + conf + '">' + (conf ? '✓ Nel confronto' : '⇄ Aggiungi al confronto') + '</button></div>' +
+        '</li>';
+    }).join('') + '</ul>'
+      : '<div class="stato-vuoto"><b>Ancora nessun preferito</b>Apri la scheda di un luogo e premi ☆ Preferiti, oppure tieni premuto sulla mappa (tasto destro sul PC) e scegli «Aggiungi ai preferiti».</div>';
     h += '<h3>Portarli sul telefono o salvarli</h3>' +
       '<p class="nota">I preferiti stanno solo in questo browser: se cancelli i dati di navigazione spariscono.</p>' +
       (daRicordare() ? '<p class="avviso-quota forte">È da più di un mese che non salvi una copia: conviene esportarli.</p>' : '') +
@@ -198,6 +209,14 @@ MR.preferiti = (function () {
     p.querySelectorAll('[data-su]').forEach(b => b.addEventListener('click', () => sposta(+b.dataset.su, -1)));
     p.querySelectorAll('[data-giu]').forEach(b => b.addEventListener('click', () => sposta(+b.dataset.giu, 1)));
     p.querySelectorAll('[data-via]').forEach(b => b.addEventListener('click', () => { const a = leggi(); a.splice(+b.dataset.via, 1); salva(a); rifai(); }));
+    p.querySelectorAll('[data-apri-pref]').forEach(b => b.addEventListener('click', () => ctx.apri(luogo(lista[+b.dataset.apriPref]))));
+    p.querySelectorAll('[data-conf-pref]').forEach(b => b.addEventListener('click', () => {
+      if (!MR.confronto) return;
+      const su = p.scrollTop;
+      MR.confronto.cambia(luogo(lista[+b.dataset.confPref]));
+      rifai();
+      p.scrollTop = su;
+    }));
     $('pref-link').addEventListener('click', copiaLink);
     $('pref-esporta').addEventListener('click', esporta);
     $('pref-importa').addEventListener('change', e => importaFile(e.target.files[0], rifai));

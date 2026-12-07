@@ -17,7 +17,7 @@ window.MR = window.MR || {};
   const stato = { livello: 'paese', paese: 'IT', regione: null, rel: new Date().getHours() < 17 ? 0 : 1, fascia: -1, colore: 'voto', luogo: null, confronto: false };
   // tema scuro del telefono o del PC: alcuni colori della mappa cambiano
   const temaScuro = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
-  const scuro = () => true; // aspetto sempre scuro (Tactical Glass): la mappa usa i colori del tema scuro
+  const scuro = () => false; // aspetto sempre chiaro («Alpine Light», v31): la mappa usa i colori del tema chiaro
   const meteo = new Map(); // luogo -> {ora, r, vecchio}
   let mappa, stratoMondo, stratoRegioni, stratoSegni, stratoEvidenza, stratoVicini;
   const stratiPaese = {}; // iso -> {strato, perNome}
@@ -215,8 +215,8 @@ window.MR = window.MR || {};
   // ------------------------------------------------ livello 2: paese
   // carica regioni e luoghi di un paese (una volta sola); ogni luogo sa di che paese è
   async function caricaDatiPaese(iso) {
-    await caricaScript('dati/regioni/' + iso + '.js?v=30');
-    await caricaScript('dati/luoghi/' + iso + '.js?v=30');
+    await caricaScript('dati/regioni/' + iso + '.js?v=31');
+    await caricaScript('dati/luoghi/' + iso + '.js?v=31');
     MR.luoghi[iso].forEach(l => { l.paese = iso; });
     MR.osservazioni.prepara(iso); // stazioni del paese, in sottofondo
   }

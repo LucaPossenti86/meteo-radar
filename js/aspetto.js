@@ -1,6 +1,8 @@
 // Meteo Radar — solo aspetto (nessun calcolo, nessun dato, nessuna memoria salvata).
 // 1) "Colora le regioni per": pulsanti a pillola che comandano la tendina #colore (che resta la sola fonte del valore).
 // 2) "☆ Preferiti" in alto: mostra o nasconde la fila dei preferiti (sul telefono parte nascosta, per lasciare spazio alla mappa).
+// 3) Ricerca: ✕ per svuotare il campo; con le frecce il risultato scelto resta sempre in vista.
+// 4) Pannelli (scheda, preferiti, confronto, info): ✕ in alto a destra e tasto Esc chiudono come «‹ Torna».
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -51,5 +53,64 @@
     applica();
   }
 
-  document.addEventListener('DOMContentLoaded', () => { pulsantiColore(); pulsantePreferiti(); });
+  // ✕ nella ricerca: compare quando c'è del testo; svuota il campo e chiude l'elenco (come cancellare a mano)
+  function svuotaRicerca() {
+    const campo = $('cerca'), x = $('cerca-svuota'), box = $('risultati');
+    if (!campo || !x) return;
+    const allinea = () => { x.hidden = !campo.value || campo.disabled; };
+    campo.addEventListener('input', allinea);
+    campo.addEventListener('keyup', allinea);
+    // tocco o clic sul ✕: il campo non perde il fuoco, così si riscrive subito
+    x.addEventListener('pointerdown', e => e.preventDefault());
+    x.addEventListener('click', e => {
+      e.preventDefault();
+      campo.value = '';
+      campo.dispatchEvent(new Event('input', { bubbles: true }));
+      if (box) { box.hidden = true; box.innerHTML = ''; }
+      allinea();
+      campo.focus();
+    });
+    // con ↑ e ↓ il risultato scelto resta dentro l'elenco visibile (la scelta la fa js/ricerca.js)
+    campo.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      requestAnimationFrame(() => {
+        const s = box && box.querySelector('[aria-selected="true"]');
+        if (s) s.scrollIntoView({ block: 'nearest' });
+      });
+    });
+    allinea();
+  }
+
+  // ✕ in testa ai pannelli che hanno «‹ Torna»: lo stesso comando, più facile da trovare
+  function chiudiPannelli() {
+    const p = $('pannello');
+    if (!p) return;
+    const torna = () => { const t = $('torna'); if (t) t.click(); };
+    const metti = () => {
+      const testa = p.querySelector('.scheda-testa');
+      if (!testa || testa.querySelector('.chiudi-x') || !$('torna')) return;
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'quadrato piccolo chiudi-x';
+      x.setAttribute('aria-label', 'Chiudi (Esc)');
+      x.title = 'Chiudi (Esc)';
+      x.textContent = '✕';
+      x.addEventListener('click', torna);
+      testa.appendChild(x);
+    };
+    new MutationObserver(metti).observe(p, { childList: true });
+    metti();
+    // Esc: chiude il pannello aperto (non mentre si scrive in un campo, e non se è aperta la finestra Fonti, che si chiude da sola)
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      const f = $('fonti-finestra');
+      try { if (f && f.matches(':popover-open')) return; } catch (er) { /* browser senza popover */ }
+      if (document.querySelector('.leaflet-popup')) return; // prima si chiude la finestrella sulla mappa
+      if (p.querySelector('.scheda-testa') && $('torna')) { e.preventDefault(); torna(); }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => { pulsantiColore(); pulsantePreferiti(); svuotaRicerca(); chiudiPannelli(); });
 })();
