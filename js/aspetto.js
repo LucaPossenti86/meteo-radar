@@ -60,6 +60,8 @@
     const allinea = () => { x.hidden = !campo.value || campo.disabled; };
     campo.addEventListener('input', allinea);
     campo.addEventListener('keyup', allinea);
+    campo.addEventListener('blur', allinea); // scelto un risultato, il campo si svuota e il ✕ sparisce
+    if (box) new MutationObserver(allinea).observe(box, { attributes: true, attributeFilter: ['hidden'] });
     // tocco o clic sul ✕: il campo non perde il fuoco, così si riscrive subito
     x.addEventListener('pointerdown', e => e.preventDefault());
     x.addEventListener('click', e => {

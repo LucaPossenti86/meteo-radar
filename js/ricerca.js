@@ -25,7 +25,7 @@ MR.ricerca = (function () {
     if (!elenchi) {
       const pronti = MR.paesi.features.filter(f => f.properties.pronto).map(f => f.properties.iso);
       elenchi = Promise.all(pronti.filter(iso => !(MR.luoghi && MR.luoghi[iso])).map(iso => new Promise(ok => {
-        const src = 'dati/luoghi/' + iso + '.js?v=31';
+        const src = 'dati/luoghi/' + iso + '.js?v=34';
         if (document.querySelector('script[src="' + src + '"]')) return ok();
         const s = document.createElement('script');
         s.src = src;
@@ -187,6 +187,7 @@ MR.ricerca = (function () {
     const x = risultati[i];
     if (!x) return;
     $('cerca').value = '';
+    ultima = ''; clearTimeout(timer); // una ricerca ancora in corso non riapre l'elenco dopo la scelta
     $('risultati').hidden = true;
     $('cerca').blur();
     ctx.apri(x.l);

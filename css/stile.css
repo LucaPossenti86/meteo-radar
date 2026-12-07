@@ -202,6 +202,24 @@ body:has(#preferiti.vuota) #pref-mostra { display: none; } /* ☆ che mostra la 
 .legenda-hud .voci { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 0; }
 .legenda-hud .nota { margin: 4px 0 0; text-align: center; font-size: 11px; }
 .legenda-hud .nota:first-child { margin: 0 0 4px; }
+/* legenda della temperatura: barra a segmenti (fasce di 5 °C ancorate a 0 °C) con i confini sotto */
+.legenda-hud { background: rgba(255, 255, 255, 0.94); border: 1px solid rgba(15, 23, 42, 0.12); }
+.leg-temp { width: min(440px, calc(100vw - 2 * var(--margine) - 28px)); padding: 0 2px; font-variant-numeric: tabular-nums; container-type: inline-size; }
+.leg-testa { display: flex; align-items: baseline; gap: 6px; margin-bottom: 5px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--t3); }
+.leg-testa b { font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--t1); }
+.leg-vuota { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--t2); }
+.leg-vuota i { width: 16px; height: 9px; border-radius: 3px; border: 1px dashed var(--t4); }
+.leg-barra { display: flex; height: 12px; border-radius: 6px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .12); }
+.leg-barra span { flex: 1; }
+.leg-barra span + span { border-left: 1px solid rgba(255, 255, 255, .85); } /* separazione netta tra le fasce */
+.leg-tacche { position: relative; height: 16px; margin-top: 3px; }
+.leg-tacche span { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; font-weight: 600; line-height: 16px; color: var(--t3); white-space: nowrap; }
+.leg-tacche span::before { content: ""; position: absolute; left: 50%; top: -3px; width: 1px; height: 3px; background: var(--t4); }
+.leg-tacche span.zero { color: var(--t1); font-weight: 800; }
+.leg-tacche small { font-size: 10px; font-weight: 700; }
+/* barra stretta: restano -10, 0, +10, +20, +30, così le scritte non si toccano mai */
+@container (max-width: 400px) { .leg-tacche span { font-size: 10px; letter-spacing: -.02em; } .leg-tacche small { font-size: 9px; } }
+@container (max-width: 330px) { .leg-tacche span.rada { display: none; } }
 .voci { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .voci span { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--t3); white-space: nowrap; }
 .voci i { width: 20px; height: 12px; border-radius: 3px; border: 1px solid rgba(15, 23, 42, .18); }
@@ -572,6 +590,7 @@ body.senza-rete .barra::after { content: 'senza rete'; position: absolute; right
   .colore .segmenti button { flex: 1; }
   .legenda-hud { padding: 5px 10px; border-radius: 12px; }
   .legenda-hud { width: 100%; }
+  .leg-temp { width: 100%; }
   .legenda-hud .voci { flex-wrap: nowrap; justify-content: flex-start; gap: 10px; overflow-x: auto; scrollbar-width: none; }
   .legenda-hud .nota { display: none; }
   .voci span { font-size: 11px; }

@@ -215,8 +215,8 @@ window.MR = window.MR || {};
   // ------------------------------------------------ livello 2: paese
   // carica regioni e luoghi di un paese (una volta sola); ogni luogo sa di che paese è
   async function caricaDatiPaese(iso) {
-    await caricaScript('dati/regioni/' + iso + '.js?v=31');
-    await caricaScript('dati/luoghi/' + iso + '.js?v=31');
+    await caricaScript('dati/regioni/' + iso + '.js?v=34');
+    await caricaScript('dati/luoghi/' + iso + '.js?v=34');
     MR.luoghi[iso].forEach(l => { l.paese = iso; });
     MR.osservazioni.prepara(iso); // stazioni del paese, in sottofondo
   }
@@ -651,9 +651,23 @@ window.MR = window.MR || {};
   function legenda() {
     const box = $('legenda');
     if (!box) return;
+    const intorno = stato.livello === 'regione' ? '<p class="nota">I colori sono quelli delle regioni intorno (dal loro capoluogo).</p>' : '';
+    if (stato.colore === 'temperatura') {
+      // barra a segmenti, dal freddo (sinistra) al caldo (destra), con i confini ogni 5 °C sotto
+      const n = SCALA_TEMP.length, nomi = MR.temperatura.NOMI || [];
+      box.innerHTML = intorno + '<div class="leg-temp" role="img" aria-label="Scala della temperatura in °C, fasce di 5 gradi da sotto -15 a oltre +30">' +
+        '<div class="leg-testa"><span>Temperatura</span><b>°C</b><span class="spazio"></span><span class="leg-vuota"><i></i>dati in arrivo</span></div>' +
+        '<div class="leg-barra">' + SCALA_TEMP.map(([v, c], i) => '<span style="background:' + c + '" title="' + esc(nomi[i] || '') + '"></span>').join('') + '</div>' +
+        '<div class="leg-tacche">' + SCALA_TEMP.slice(1).map(([v], i) => {
+          const k = i + 1;
+          // sugli schermi molto stretti restano visibili solo -10, 0, +10, +20, +30 (classe "rada" per le altre)
+          return '<span class="' + (v % 10 !== 0 ? 'rada' : '') + (v === 0 ? ' zero' : '') + '" style="left:' + (k / n * 100).toFixed(3) + '%">' +
+            (v > 0 ? '+' : '') + v + '°' + (k === n - 1 ? '<small>+</small>' : '') + '</span>';
+        }).join('') + '</div></div>';
+      return;
+    }
     let voci;
-    if (stato.colore === 'temperatura') voci = SCALA_TEMP.map(([v, c]) => [c, 'da ' + v + '°']);
-    else if (stato.colore === 'pioggia' && stato.rel < 0) voci = SCALA_MM.map(([v, c]) => [c, v === 0 ? 'meno di 1 mm' : 'da ' + v + ' mm']);
+    if (stato.colore === 'pioggia' && stato.rel < 0) voci = SCALA_MM.map(([v, c]) => [c, v === 0 ? 'meno di 1 mm' : 'da ' + v + ' mm']);
     else if (stato.colore === 'pioggia') voci = SCALA_PIOGGIA.map(([v, c]) => [c, 'probabilità da ' + v + '%']);
     else voci = [5, 4, 3, 2, 1].map(v => [COLORI_VOTO[v], v + (v === 5 ? ' · bello' : v === 3 ? ' · variabile' : v === 1 ? ' · brutto' : '')]);
     box.innerHTML = (stato.livello === 'regione' ? '<p class="nota">I colori sono quelli delle regioni intorno (dal loro capoluogo).</p>' : '') +

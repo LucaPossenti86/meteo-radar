@@ -44,25 +44,23 @@ MR.simboli = (function () {
   return { svg, nomi };
 })();
 
-// Scala dei colori della temperatura (stile «Cruscotto», v27): la stessa sui segni della mappa,
-// sulle regioni, nei giorni e nella tabella ora per ora della scheda e nella linea del grafico.
+// Scala dei colori della temperatura (v32): fasce di 5 °C ancorate a 0 °C, un colore pieno per fascia.
+// La stessa sui segni della mappa, sulle regioni, nei giorni, nella tabella ora per ora, nella linea del grafico e nella legenda.
+// Solo colori: le temperature restano quelle dei dati.
 MR.temperatura = (function () {
-  const SCALA = [[-15, '#4C1D95'], [-10, '#6D28D9'], [-5, '#2563EB'], [0, '#3B82F6'], [5, '#06B6D4'], [10, '#22C55E'],
-    [15, '#EAB308'], [20, '#F97316'], [25, '#EF4444'], [30, '#B91C1C'], [35, '#7F1D1D']];
+  // [inizio della fascia, colore]: la prima fascia vale anche sotto -15 °C, l'ultima anche oltre +30 °C
+  const SCALA = [[-20, '#312E81'], [-15, '#1D4ED8'], [-10, '#2563EB'], [-5, '#0284C7'], [0, '#38BDF8'], [5, '#5EEAD4'],
+    [10, '#86EFAC'], [15, '#FDE047'], [20, '#FDBA74'], [25, '#FB7185'], [30, '#DC2626']];
+  // nomi delle fasce per la legenda
+  const NOMI = ['sotto -15 °C', 'da -15 a -10 °C', 'da -10 a -5 °C', 'da -5 a 0 °C', 'da 0 a +5 °C', 'da +5 a +10 °C',
+    'da +10 a +15 °C', 'da +15 a +20 °C', 'da +20 a +25 °C', 'da +25 a +30 °C', 'oltre +30 °C'];
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const esa = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
-  // colore sfumato tra un gradino e l'altro
+  // colore della fascia in cui cade la temperatura (0 °C apre la fascia da 0 a +5)
   function colore(t) {
     if (t === null || t === undefined || Number.isNaN(t)) return null;
-    if (t <= SCALA[0][0]) return SCALA[0][1];
-    for (let i = 1; i < SCALA.length; i++) {
-      if (t <= SCALA[i][0]) {
-        const [t0, c0] = SCALA[i - 1], [t1, c1] = SCALA[i], f = (t - t0) / (t1 - t0);
-        const a = rgb(c0), b = rgb(c1);
-        return esa(a.map((v, k) => v + (b[k] - v) * f));
-      }
-    }
-    return SCALA[SCALA.length - 1][1];
+    let c = SCALA[0][1];
+    for (let i = 1; i < SCALA.length; i++) if (t >= SCALA[i][0]) c = SCALA[i][1];
+    return c;
   }
   // scritta scura o bianca sopra il colore: quella che si legge meglio
   function testo(c) {
@@ -70,5 +68,5 @@ MR.temperatura = (function () {
     const L = 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
     return (L + 0.05) / 0.05 > 1.05 / (L + 0.05) ? '#0F172A' : '#FFFFFF';
   }
-  return { SCALA, colore, testo };
+  return { SCALA, NOMI, colore, testo };
 })();

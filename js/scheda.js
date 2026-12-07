@@ -882,13 +882,20 @@ MR.scheda = (function () {
     return u;
   }
 
-  // la linea della media prende il colore della temperatura (stessa scala della mappa)
+  // la linea della media prende il colore della temperatura (stesse fasce di 5 °C della mappa, a gradini netti)
   function lineaTemperatura(u) {
-    const S = MR.temperatura.SCALA, alto = S[S.length - 1][0], basso = S[0][0];
+    const S = MR.temperatura.SCALA, alto = S[S.length - 1][0], basso = S[1][0];
     const y0 = u.valToPos(alto, 'y', true), y1 = u.valToPos(basso, 'y', true);
     if (!Number.isFinite(y0) || !Number.isFinite(y1) || y0 === y1) return colore('--accento-grafico', '#0284C7');
+    // dall'alto (+30 °C) al basso (-15 °C): ogni confine ha il colore sopra e quello sotto nello stesso punto
     const gr = u.ctx.createLinearGradient(0, y0, 0, y1);
-    S.forEach(([t, c]) => gr.addColorStop((alto - t) / (alto - basso), c));
+    const pos = t => (alto - t) / (alto - basso);
+    gr.addColorStop(0, S[S.length - 1][1]);
+    for (let i = S.length - 1; i >= 1; i--) {
+      gr.addColorStop(pos(S[i][0]), S[i][1]);
+      gr.addColorStop(pos(S[i][0]), S[i - 1][1]);
+    }
+    gr.addColorStop(1, S[0][1]);
     return gr;
   }
   function grafici(v, g) {
