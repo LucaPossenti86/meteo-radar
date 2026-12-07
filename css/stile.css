@@ -552,6 +552,85 @@ body.senza-rete .barra::after { content: 'senza rete'; position: absolute; right
   .fonti-testo { display: none; }
 }
 
+/* ------------------------------------------------ selettore della disposizione (1 Cartografia · 2 Editoriale · 3 Cockpit) */
+.layout-scelta { flex: none; }
+.layout-scelta button { min-height: 34px !important; padding: 0 10px !important; display: inline-flex; align-items: center; gap: 6px; font-size: 12px !important; }
+.layout-scelta kbd { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; border: 1px solid var(--bordo); background: #fff; color: var(--t2); font: 700 11px/1 var(--font); }
+.layout-scelta button[aria-pressed="true"] kbd { border-color: rgba(255, 255, 255, .6); background: rgba(255, 255, 255, .22); color: #fff; }
+@media (max-width: 1399px) { .layout-scelta .lay-testo { display: none; } .layout-scelta button { padding: 0 8px !important; } }
+
+/* ------------------------------------------------ le tre disposizioni (solo da 768 px in su; sul telefono resta il foglio dal basso) */
+@media (min-width: 768px) {
+  /* 1 — Cartografia: mappa a tutto schermo, barra in alto al centro, scheda flottante a destra */
+  body[data-layout="cartografia"] .barra { left: 50%; transform: translateX(-50%); }
+
+  /* 2 e 3 — barra piena in alto, mappa a sinistra, colonna fissa a destra */
+  body[data-layout="editoriale"], body[data-layout="cockpit"] { --alto: 62px; background: #F8FAFC; }
+  body[data-layout="editoriale"] .corpo, body[data-layout="cockpit"] .corpo { --destra: var(--pannello-ora); }
+  body[data-layout="editoriale"] .barra, body[data-layout="cockpit"] .barra {
+    top: 0; left: 0; right: 0; max-width: none; transform: none; height: var(--alto); padding: 0 16px; gap: 12px;
+    border-radius: 0; border: none; border-bottom: 1px solid #E2E8F0; box-shadow: 0 1px 3px rgba(15, 23, 42, .06); background: rgba(255, 255, 255, .97);
+  }
+  body[data-layout="editoriale"] .barra-comandi, body[data-layout="cockpit"] .barra-comandi { margin-left: auto; }
+  body[data-layout="editoriale"] .marchio, body[data-layout="cockpit"] .marchio { display: block; }
+  body[data-layout="editoriale"] #mappa, body[data-layout="cockpit"] #mappa {
+    top: var(--alto); left: 0; width: calc(100vw - var(--pannello-ora)); height: calc(100vh - var(--alto));
+  }
+  @supports (height: 100dvh) { body[data-layout="editoriale"] #mappa, body[data-layout="cockpit"] #mappa { height: calc(100dvh - var(--alto)); } }
+  body[data-layout="editoriale"] #pannello, body[data-layout="cockpit"] #pannello {
+    top: var(--alto); right: 0; bottom: 0; max-width: none; max-height: none; border-radius: 0;
+    border: none; border-left: 1px solid #E2E8F0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  body[data-layout="editoriale"] .scheda-testa, body[data-layout="cockpit"] .scheda-testa { border-radius: 0; }
+  body[data-layout="editoriale"] #divisore, body[data-layout="cockpit"] #divisore { right: calc(var(--pannello-ora) - 6px); }
+  body[data-layout="editoriale"] .leaflet-top.leaflet-left, body[data-layout="cockpit"] .leaflet-top.leaflet-left { right: 12px; }
+  body[data-layout="editoriale"] .barra-preferiti, body[data-layout="cockpit"] .barra-preferiti { left: 12px; max-width: calc(100vw - var(--destra) - 170px); }
+  body[data-layout="editoriale"] .fonti-apri, body[data-layout="cockpit"] .fonti-apri { right: calc(var(--pannello-ora) + 12px); }
+  body[data-layout="editoriale"] #avviso, body[data-layout="cockpit"] #avviso { left: calc((100vw - var(--pannello-ora)) / 2); }
+
+  /* 2 — Editoriale: colonna grigio chiarissimo con carte bianche ben separate */
+  body[data-layout="editoriale"] #pannello { background: #F8FAFC; --carta: #FFFFFF; }
+  body[data-layout="editoriale"] .barra-preferiti { top: calc(var(--alto) + 12px); }
+  body[data-layout="editoriale"] .fonti-apri { top: calc(var(--alto) + 12px); bottom: auto; }
+  body[data-layout="editoriale"] .dock-box { bottom: 16px; }
+  body[data-layout="editoriale"] #pannello .scheda-testa { background: rgba(248, 250, 252, .98); }
+  body[data-layout="editoriale"] #pannello h3 { margin-top: 24px; }
+  body[data-layout="editoriale"] .grafico, body[data-layout="editoriale"] .lettura,
+  body[data-layout="editoriale"] .riepilogo > div, body[data-layout="editoriale"] .tab-giorni button,
+  body[data-layout="editoriale"] .classifica, body[data-layout="editoriale"] .elenco { box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
+
+  /* 3 — Cockpit: giorni e fasce in alto sulla mappa, preferiti e Fonti in basso, colonna decisionale a destra */
+  body[data-layout="cockpit"] #pannello { background: #FFFFFF; }
+  body[data-layout="cockpit"] .dock-box { top: calc(var(--alto) + 10px); bottom: auto; flex-direction: column-reverse; }
+  body[data-layout="cockpit"] .dock { border-radius: 18px; }
+  body[data-layout="cockpit"] .legenda-hud { padding: 6px 12px; }
+  body[data-layout="cockpit"] .legenda-hud .nota { display: none; }
+  body[data-layout="cockpit"] .barra-preferiti { top: auto; bottom: 16px; }
+  body[data-layout="cockpit"] .fonti-apri { bottom: 16px; }
+  body[data-layout="cockpit"] .riepilogo .val { font-size: 30px; }
+  body[data-layout="cockpit"] .riepilogo > div { padding: 12px 14px; }
+}
+
+/* Cockpit (anche sul telefono): nella scheda vengono prima i 3 indicatori, poi i grafici impilati, poi il resto.
+   Solo l'ordine sullo schermo cambia: i contenuti sono gli stessi. */
+body[data-layout="cockpit"] #scheda-corpo { display: flex; flex-direction: column; }
+body[data-layout="cockpit"] #scheda-corpo > * { order: 0; }
+body[data-layout="cockpit"] #scheda-corpo > #valanghe-alto,
+body[data-layout="cockpit"] #scheda-corpo > #sez-riepilogo,
+body[data-layout="cockpit"] #scheda-corpo > .riepilogo { order: -3; }
+body[data-layout="cockpit"] #scheda-corpo > #sez-grafici,
+body[data-layout="cockpit"] #scheda-corpo > #lettura-t,
+body[data-layout="cockpit"] #scheda-corpo > #grafico-t,
+body[data-layout="cockpit"] #scheda-corpo > #grafico-t + .nota,
+body[data-layout="cockpit"] #scheda-corpo > #grafico-t + .nota + h3,
+body[data-layout="cockpit"] #scheda-corpo > #lettura-p,
+body[data-layout="cockpit"] #scheda-corpo > #grafico-p,
+body[data-layout="cockpit"] #scheda-corpo > #grafico-p + .nota { order: -2; }
+body[data-layout="cockpit"] .linguette [data-va="sez-riepilogo"] { order: -2; }
+body[data-layout="cockpit"] .linguette [data-va="sez-grafici"] { order: -1; }
+/* Editoriale (anche sul telefono): carte bianche nella scheda */
+body[data-layout="editoriale"] #pannello { --carta: #FFFFFF; }
+
 /* ------------------------------------------------ telefono (fino a 767 px): barra in alto, dock sopra il foglio, foglio dal basso */
 @media (max-width: 767px) {
   :root { --margine: 8px; --foglio: 28vh; --alto-tel: 112px; }
@@ -566,7 +645,10 @@ body.senza-rete .barra::after { content: 'senza rete'; position: absolute; right
   #confronto-apri { min-width: 0; }
   .contatore { padding: 2px 6px; }
   .contatore span { display: none; }
-  .ricerca-box { order: 10; flex-basis: 100%; width: 100%; }
+  .ricerca-box { order: 10; flex: 1 1 calc(100% - 124px); width: auto; min-width: 0; }
+  /* 1 2 3 accanto alla ricerca, nella seconda riga */
+  .layout-scelta { order: 11; padding: 2px; }
+  .layout-scelta button { min-height: 36px !important; padding: 0 9px !important; }
   .ricerca { width: 100%; height: 42px; }
   #risultati { width: 100%; top: 48px; }
   .quadrato { width: 38px; height: 38px; }
