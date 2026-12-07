@@ -1,10 +1,10 @@
-// Ricerca località: prima le nostre mete e i capoluoghi, poi l'indice GeoNames d'Italia
-// (paesi, frazioni, cime, passi, rifugi, laghi), poi il servizio di Open-Meteo per l'estero.
+// MOTORE · ricerca località: prima le mete e i capoluoghi di tutti i paesi pronti, poi l'indice GeoNames d'Italia
+// (paesi, frazioni, cime, passi, rifugi, laghi), poi il servizio di Open-Meteo per l'estero; OpenStreetMap solo a richiesta.
+// Niente disegno: le funzioni restituiscono elenchi di risultati {p (più basso = migliore), l (il luogo), dove, tipo}.
+// Ricavato da js/ricerca.js di Meteo Radar v38 (7/12/2026).
 window.MR = window.MR || {};
 
 MR.ricerca = (function () {
-  const $ = id => document.getElementById(id);
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’`]/g, "'");
   const TIPI = { R: 'capoluogo di regione', P: 'capoluogo di provincia', M: 'meta', C: 'città', K: 'cima', S: 'passo' };
   const URL_SERVIZIO = 'https://geocoding-api.open-meteo.com/v1/search';
@@ -17,7 +17,7 @@ MR.ricerca = (function () {
     administrative: 'comune', municipality: 'comune',
   };
   const CATEGORIE_OSM = ['place', 'natural', 'tourism', 'mountain_pass', 'boundary'];
-  let indice = null, caricando = null, ctx = null, risultati = [], scelto = -1, timer = null, ultima = '';
+  let indice = null, caricando = null;
 
   // gli elenchi (città, mete, cime, passi) di tutti i paesi pronti: sono piccoli, si caricano alla prima ricerca
   let elenchi = null;
@@ -25,7 +25,7 @@ MR.ricerca = (function () {
     if (!elenchi) {
       const pronti = MR.paesi.features.filter(f => f.properties.pronto).map(f => f.properties.iso);
       elenchi = Promise.all(pronti.filter(iso => !(MR.luoghi && MR.luoghi[iso])).map(iso => new Promise(ok => {
-        const src = 'dati/luoghi/' + iso + '.js?v=38';
+        const src = 'dati/luoghi/' + iso + '.js?d=1';
         if (document.querySelector('script[src="' + src + '"]')) return ok();
         const s = document.createElement('script');
         s.src = src;
@@ -43,7 +43,7 @@ MR.ricerca = (function () {
     if (!caricando) {
       caricando = new Promise((ok, ko) => {
         const s = document.createElement('script');
-        s.src = 'dati/cerca_IT.js?v=2'; // indice con i nomi italiani (Milano, Torino... invece di Milan, Turin)
+        s.src = 'dati/cerca_IT.js?d=2'; // indice con i nomi italiani (Milano, Torino... invece di Milan, Turin)
         s.onload = () => {
           const c = MR.cerca.IT;
           const righe = c.righe.split('\n');
@@ -130,93 +130,27 @@ MR.ricerca = (function () {
         return { p: 4, l, dove: [reg, paese && paese !== 'IT' ? a.country : ''].filter(Boolean).join(' · ') || 'OpenStreetMap', tipo: tipo + ' · OpenStreetMap' };
       });
   }
-  let osmTesto = null; // la ricerca su OpenStreetMap già fatta per questo testo
-  async function cercaSuOsm() {
-    const testo = ultima.trim();
-    if (testo.length < 3) return;
-    osmTesto = testo;
-    const prima = risultati;
-    mostra(prima, true);
-    let nuovi = [], errore = '';
-    try { nuovi = await cercaOsm(testo); } catch (e) { errore = 'OpenStreetMap non risponde ora.'; }
-    if (ultima.trim() !== testo) return;
-    const lista = prima.concat(nuovi.filter(n => !prima.some(x => vicini(x.l, n.l)))).slice(0, 25);
-    mostra(lista, false, errore || (nuovi.length ? '' : 'Nemmeno OpenStreetMap conosce questo nome. Prova col nome completo, o tieni premuto sulla mappa.'));
-  }
 
+  // Ricerca completa mentre si scrive: locale subito, poi (da 3 lettere) anche l'estero. Restituisce l'elenco finale.
+  // OpenStreetMap NON si interroga qui: le sue regole chiedono di farlo solo a richiesta (vedi aggiungiOsm).
   async function cerca(testo) {
-    ultima = testo;
-    if (osmTesto !== testo.trim()) osmTesto = null;
-    if (testo.trim().length < 2) { mostra([]); return; }
-    if (!indice) { mostra(cercaLocale(testo), true); try { await caricaIndice(); } catch (e) { /* si va avanti senza */ } }
+    if (testo.trim().length < 2) return [];
+    try { await caricaIndice(); } catch (e) { /* si va avanti senza indice */ }
     await caricaElenchi();
-    if (testo !== ultima) return;
     let lista = cercaLocale(testo);
-    mostra(lista, testo.trim().length >= 3);
     if (testo.trim().length >= 3) {
       try {
         const estero = await cercaServizio(testo.trim());
-        if (testo !== ultima) return;
         lista = lista.concat(estero.filter(e => !lista.some(x => vicini(x.l, e.l)))).slice(0, 14);
       } catch (e) { /* senza rete: solo i risultati italiani */ }
-      mostra(lista);
     }
+    return lista;
+  }
+  // aggiunge a un elenco i risultati di OpenStreetMap (da chiamare solo quando lo chiedi tu)
+  async function aggiungiOsm(testo, lista) {
+    const nuovi = await cercaOsm(testo.trim());
+    return (lista || []).concat(nuovi.filter(n => !(lista || []).some(x => vicini(x.l, n.l)))).slice(0, 25);
   }
 
-  function mostra(lista, attesa, nota) {
-    risultati = lista; scelto = lista.length ? 0 : -1;
-    const box = $('risultati');
-    const corto = ultima.trim().length < 2;
-    box.hidden = corto && !lista.length;
-    if (corto && !lista.length) { box.innerHTML = ''; return; }
-    // in fondo: per i posti che il nostro elenco non conosce (rifugi, bivacchi, località piccole)
-    const osm = !attesa && ultima.trim().length >= 3 && osmTesto !== ultima.trim()
-      ? '<button type="button" role="option" aria-selected="false" class="cerca-osm" id="cerca-osm"><span class="nome">Non lo trovi? Cerca su OpenStreetMap</span><span class="nota">rifugi, bivacchi, cime e località piccole · usa il nome completo</span></button>' : '';
-    box.innerHTML = lista.map((x, i) => '<button type="button" role="option" data-i="' + i + '" aria-selected="' + (i === scelto) + '">' +
-      '<span class="nome">' + esc(x.l.n) + '</span><span class="nota">' + esc(x.dove) + ' · ' + esc(x.tipo) +
-      (typeof x.l.q === 'number' ? ' · ' + x.l.q + ' m' : '') + '</span></button>').join('') +
-      (!lista.length && !attesa && !nota ? '<div class="vuoto">Nessun risultato nel nostro elenco. Puoi anche tenere premuto sulla mappa (tasto destro sul PC) per scegliere un punto.</div>' : '') +
-      (nota ? '<div class="vuoto">' + esc(nota) + '</div>' : '') +
-      (attesa ? '<div class="vuoto"><span class="attesa piccola"></span> cerco ancora…</div>' : '') + osm;
-    box.querySelectorAll('[data-i]').forEach(b => b.addEventListener('mousedown', e => { e.preventDefault(); apri(+b.dataset.i); }));
-    const b = $('cerca-osm');
-    if (b) b.addEventListener('mousedown', e => { e.preventDefault(); cercaSuOsm(); });
-  }
-
-  function apri(i) {
-    const x = risultati[i];
-    if (!x) return;
-    $('cerca').value = '';
-    ultima = ''; clearTimeout(timer); // una ricerca ancora in corso non riapre l'elenco dopo la scelta
-    $('risultati').hidden = true;
-    $('cerca').blur();
-    ctx.apri(x.l);
-  }
-
-  function avvia(c) {
-    ctx = c;
-    const campo = $('cerca');
-    campo.disabled = false;
-    campo.placeholder = 'Cerca paese, cima, rifugio…';
-    campo.addEventListener('focus', () => { caricaIndice().catch(() => null); if (campo.value) cerca(campo.value); });
-    campo.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => cerca(campo.value), 200); });
-    campo.addEventListener('blur', () => setTimeout(() => { $('risultati').hidden = true; }, 150));
-    // un tocco fuori dalla ricerca chiude l'elenco
-    document.addEventListener('pointerdown', e => { if (!e.target.closest('.ricerca-box')) $('risultati').hidden = true; });
-    campo.addEventListener('keydown', e => {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        if (!risultati.length) return;
-        scelto = (scelto + (e.key === 'ArrowDown' ? 1 : -1) + risultati.length) % risultati.length;
-        $('risultati').querySelectorAll('[data-i]').forEach(b => b.setAttribute('aria-selected', String(+b.dataset.i === scelto)));
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        if (risultati.length) apri(scelto);
-        else if ($('cerca-osm')) cercaSuOsm(); // niente nel nostro elenco: Invio cerca su OpenStreetMap
-      }
-      else if (e.key === 'Escape') { campo.value = ''; $('risultati').hidden = true; campo.blur(); }
-    });
-  }
-
-  return { avvia, cercaLocale, caricaIndice, norm };
+  return { cerca, cercaLocale, cercaServizio, cercaOsm, aggiungiOsm, caricaIndice, caricaElenchi, norm };
 })();

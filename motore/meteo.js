@@ -16,6 +16,16 @@ MR.meteo = (function () {
     'temperature_850hPa', 'temperature_700hPa', 'temperature_600hPa',
     'geopotential_height_850hPa', 'geopotential_height_700hPa', 'geopotential_height_600hPa'];
 
+  // Vento della vista leggera (7/12/2026, decisione di Luca): una richiesta a parte con 2 modelli, 1 chiamata per punto.
+  // Posti normali: vento a 10 m. Posti esposti: vento in quota a 850/700/600 hPa, portato alla quota del posto con le
+  // quote standard dei livelli (circa 1.500, 3.000 e 4.200 m: stima, la scheda usa le quote vere), direzione a 700 hPa.
+  // Raffiche solo nei posti normali: in quota i modelli non le danno, e quelle a 10 m del punto di griglia (prova del 7/12/2026)
+  // erano più deboli del vento in quota, quindi fuorvianti: nei posti esposti rMax resta null. Solo confronto e preferiti, non la mappa.
+  const MODELLI_VENTO = [['icon_seamless', 'ICON'], ['ecmwf_ifs025', 'ECMWF']];
+  const MODELLI_VENTO_ESPOSTI = [['icon_seamless', 'ICON'], ['gfs_seamless', 'GFS']];
+  const DATI_VENTO = ['wind_speed_10m', 'wind_gusts_10m', 'wind_direction_10m'];
+  const DATI_VENTO_ESPOSTI = ['wind_speed_850hPa', 'wind_speed_700hPa', 'wind_speed_600hPa', 'wind_direction_700hPa'];
+  const QUOTE_LIVELLI = { 850: 1500, 700: 3000, 600: 4200 };
   const GIORNI_PASSATI = 4, GIORNI_FUTURI = 8; // oggi + 7
   const VALIDITA_MS = 60 * 60 * 1000;           // le previsioni si tengono 60 minuti
   const MAX_PUNTI = 50;
@@ -182,8 +192,97 @@ MR.meteo = (function () {
     return Object.assign({}, r, { giorni: r.giorni.map(g => Object.assign({}, g, { rel: Math.round((Date.parse(g.data) - d0) / 86400000) })) });
   }
 
+  // ------------------------------------------------ vento della vista leggera
+  function chiaveVento(p) { return 'vento1:' + p.la + ',' + p.lo + ',' + (p.q ?? '') + (p.e ? ':e' : ''); }
+  async function scaricaVento(punti, esposti) {
+    const dati = esposti ? DATI_VENTO_ESPOSTI : DATI_VENTO;
+    const modelli = (esposti ? MODELLI_VENTO_ESPOSTI : MODELLI_VENTO).map(m => m[0]);
+    const q = {
+      latitude: punti.map(p => p.la).join(','), longitude: punti.map(p => p.lo).join(','),
+      hourly: dati.join(','), models: modelli.join(','), wind_speed_unit: 'kmh',
+      past_days: GIORNI_PASSATI, forecast_days: GIORNI_FUTURI, timezone: 'auto',
+    };
+    const stima = punti.length * Math.max(1, dati.length * modelli.length / 10);
+    const json = await richiesta(URL_PREVISIONI, q, stima);
+    return Array.isArray(json) ? json : [json];
+  }
+  // Valore alla quota q tra i livelli standard (lineare; sopra e sotto si tiene il livello più vicino).
+  function ventoAQuota(q, v850, v700, v600) {
+    const p = [[QUOTE_LIVELLI[850], v850], [QUOTE_LIVELLI[700], v700], [QUOTE_LIVELLI[600], v600]].filter(x => x[1] !== null && x[1] !== undefined);
+    if (!p.length) return null;
+    if (q <= p[0][0]) return p[0][1];
+    for (let i = 0; i < p.length - 1; i++) if (q <= p[i + 1][0]) return p[i][1] + (p[i + 1][1] - p[i][1]) * (q - p[i][0]) / (p[i + 1][0] - p[i][0]);
+    return p[p.length - 1][1];
+  }
+  // Da una risposta oraria a un riassunto per giorno: {data: {vMax, rMax, dir, inQuota}}.
+  // vMax = vento medio più forte e rMax = raffica più forte tra le 8 e le 20; dir = provenienza prevalente (media dei vettori).
+  function riassumiVento(risposta, punto, esposti) {
+    const h = risposta.hourly, n = h.time.length;
+    const modelli = (esposti ? MODELLI_VENTO_ESPOSTI : MODELLI_VENTO).map(m => m[0]);
+    const quota = typeof punto.q === 'number' ? punto.q : risposta.elevation;
+    const col = (k, id) => h[k + '_' + id] || h[k] || null;
+    const valido = x => x !== null && x !== undefined && !Number.isNaN(x);
+    const ore = [];
+    for (let i = 0; i < n; i++) {
+      const V = [], R = [], D = [];
+      for (const id of modelli) {
+        const g = k => { const c = col(k, id); return c ? c[i] : null; };
+        const v = esposti ? ventoAQuota(quota, g('wind_speed_850hPa'), g('wind_speed_700hPa'), g('wind_speed_600hPa')) : g('wind_speed_10m');
+        const d = esposti ? g('wind_direction_700hPa') : g('wind_direction_10m');
+        if (valido(v)) V.push(v);
+        if (valido(g('wind_gusts_10m'))) R.push(g('wind_gusts_10m'));
+        if (valido(d) && valido(v)) D.push([d, v]);
+      }
+      ore.push({ t: h.time[i], V: V.length ? V.reduce((a, b) => a + b, 0) / V.length : null, R: R.length ? R.reduce((a, b) => a + b, 0) / R.length : null, D });
+    }
+    const giorni = {};
+    for (const o of ore) {
+      const data = o.t.slice(0, 10), ora = +o.t.slice(11, 13);
+      if (ora < 8 || ora >= 20) continue;
+      const g = giorni[data] = giorni[data] || { vMax: null, rMax: null, x: 0, y: 0, inQuota: !!esposti };
+      if (valido(o.V) && (g.vMax === null || o.V > g.vMax)) g.vMax = o.V;
+      if (valido(o.R) && (g.rMax === null || o.R > g.rMax)) g.rMax = o.R;
+      for (const [d, v] of o.D) { const r = d * Math.PI / 180; g.x += Math.sin(r) * v; g.y += Math.cos(r) * v; }
+    }
+    for (const g of Object.values(giorni)) {
+      g.dir = (g.x || g.y) ? Math.round((Math.atan2(g.x, g.y) * 180 / Math.PI + 360) % 360) : null;
+      delete g.x; delete g.y;
+    }
+    return giorni;
+  }
+  // Vento per giorno di molti punti, con memoria di 60 minuti. Restituisce Map punto -> {data: {...}} (o assente se non arrivato).
+  async function ventoPerPunti(punti, avviso) {
+    const risultati = new Map(), gruppi = {}, vecchi = new Map();
+    for (const p of punti) {
+      const m = await leggiMemoria(chiaveVento(p));
+      if (m && Date.now() - m.ora < VALIDITA_MS) risultati.set(p, m.giorni);
+      else { (gruppi[p.e ? 'e' : 'n'] = gruppi[p.e ? 'e' : 'n'] || []).push(p); if (m) vecchi.set(p, m.giorni); }
+    }
+    for (const k of Object.keys(gruppi)) {
+      const lista = gruppi[k];
+      for (let i = 0; i < lista.length; i += MAX_PUNTI) {
+        const blocco = lista.slice(i, i + MAX_PUNTI);
+        try {
+          const risposte = await scaricaVento(blocco, k === 'e');
+          blocco.forEach((p, j) => { const giorni = riassumiVento(risposte[j], p, k === 'e'); risultati.set(p, giorni); scriviMemoria(chiaveVento(p), { ora: Date.now(), giorni }); });
+        } catch (e) {
+          blocco.forEach(p => { if (vecchi.has(p)) risultati.set(p, vecchi.get(p)); });
+          if (avviso) avviso('vento: ' + e.message);
+        }
+      }
+    }
+    return risultati;
+  }
+  // Aggiunge a ogni giorno del riassunto il campo vento ({vMax, rMax, dir, inQuota} oppure null). Non tocca l'oggetto in memoria.
+  function conVento(v, giorni) {
+    if (!v || !v.r) return v;
+    const r = Object.assign({}, v.r, { giorni: v.r.giorni.map(g => Object.assign({}, g, { vento: (giorni && giorni[g.data]) || null })) });
+    return Object.assign({}, v, { r });
+  }
+
   // Restituisce per ogni punto il riassunto calcolato (MR.previsione.riassumi), usando la memoria.
-  async function perPunti(punti, avviso) {
+  // Con opzioni.vento (confronto e preferiti) ogni giorno riceve anche il campo vento: costa 1 chiamata in più per punto.
+  async function perPunti(punti, avviso, opzioni) {
     const risultati = new Map();
     const daScaricare = [];
     const vecchi = new Map();
@@ -217,9 +316,13 @@ MR.meteo = (function () {
         }
       }
     }
+    if (opzioni && opzioni.vento && risultati.size) {
+      const vento = await ventoPerPunti([...risultati.keys()], avviso);
+      for (const [p, v] of risultati) risultati.set(p, conVento(v, vento.get(p)));
+    }
     return risultati;
   }
 
-  return { perPunti, riallinea, contatore, richiesta, leggiMemoria, scriviMemoria, pulisciMemoria, svuotaMemoria, salvaPerMappa, ErroreQuota,
-    LIMITI, MODELLI_MAPPA, GIORNI_PASSATI, GIORNI_FUTURI, VALIDITA_MS, URL_PREVISIONI };
+  return { perPunti, ventoPerPunti, riassumiVento, ventoAQuota, riallinea, contatore, richiesta, leggiMemoria, scriviMemoria, pulisciMemoria, svuotaMemoria, salvaPerMappa, ErroreQuota,
+    LIMITI, MODELLI_MAPPA, MODELLI_VENTO, MODELLI_VENTO_ESPOSTI, DATI_VENTO, DATI_VENTO_ESPOSTI, GIORNI_PASSATI, GIORNI_FUTURI, VALIDITA_MS, URL_PREVISIONI };
 })();

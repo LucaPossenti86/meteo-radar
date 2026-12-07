@@ -1,13 +1,13 @@
 {
-  "name": "Meteo Radar",
-  "short_name": "Meteo Radar",
-  "description": "Meteo dei tuoi posti: media dei modelli, previsione corretta, dati per la gita.",
+  "name": "Meteo-Radar",
+  "short_name": "Meteo-Radar",
+  "description": "Meteo per la montagna: dove e quando farà bello, ora per ora, con le fonti sempre visibili.",
   "lang": "it",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#F8FAFC",
-  "theme_color": "#1D4ED8",
+  "background_color": "#f8f8f4",
+  "theme_color": "#1d5d78",
   "icons": [
     { "src": "icone/icona-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icone/icona-512.png", "sizes": "512x512", "type": "image/png" },

@@ -4,8 +4,9 @@
 !/index.html
 !/manifest.webmanifest
 !/sw.js
-!/css/
-!/js/
+!/motore/
+!/interfaccia/
+/interfaccia/*.bat
 !/dati/
 !/icone/
 # raccolta giornaliera dei dati delle stazioni (GitHub Actions)
