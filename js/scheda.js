@@ -273,9 +273,10 @@ MR.scheda = (function () {
       h += '<p class="avviso-quota forte">Senza rete: questa è la scheda scaricata il ' + quando.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }) +
         ' alle ' + quando.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '. Si aggiorna appena torna la rete.</p>';
     }
-    // bollettino valanghe: in alto, appena arriva (lo riempie aggiungiExtra)
-    h += '<div id="valanghe-alto" class="valanghe-alto" hidden></div>';
-    h += avvisi(l, v, g);
+    // in cima, come nel mockup Editoriale (v38): adesso, prossime 12 ore, vento e voto
+    h += adesso(l, v, g);
+    // bollettino valanghe: in alto, appena arriva (lo riempie aggiungiExtra); con gli avvisi in una carta
+    h += '<section class="sez-card sez-avvisi"><div id="valanghe-alto" class="valanghe-alto" hidden></div>' + avvisi(l, v, g) + '</section>';
 
     // due valori; se il valore corretto (con la stazione) è identico alla media ne basta uno
     const dc = estremiVeri(v) && g.rel >= 0 ? v.corretta.giorni[g.data] : null;
@@ -474,6 +475,55 @@ MR.scheda = (function () {
       carta('acqua', g.rel < 0 ? 'Pioggia caduta' : 'Pioggia', num(g.mm, 1) + '<small>mm</small>',
         g.rel < 0 ? 'ricostruita' : ok(g.prob1mm) ? pct(g.prob1mm) + ' prob. ≥ 1 mm' : 'nel giorno') +
       '</div>';
+  }
+
+  // ------------------------------------------------ in cima alla scheda (solo per oggi): come nel mockup Editoriale
+  function adesso(l, v, g) {
+    const r = v.r, ore = r.ore;
+    if (g.rel !== 0 || !ore || !r.tempi) return '';
+    const oraStr = new Date(Date.now() + orarioPosto(v)).toISOString().slice(0, 13);
+    const i0 = r.tempi.findIndex(t => t.slice(0, 13) === oraStr);
+    if (i0 < 0 || !ore[i0] || !ok(ore[i0].T)) return '';
+    const o = ore[i0], h0 = +r.tempi[i0].slice(11, 13);
+    const prob = ok(o.eP) ? o.eP : o.PP;
+    const buio = eBuio(v, g);
+    const carta = '<section class="sez-card adesso-carta"><div class="adesso-prima"><span class="etichetta">' + esc(l.n) + ' · adesso</span>' +
+      '<div class="adesso-t"><span class="adesso-gradi">' + Math.round(o.T) + '°C</span>' + MR.simboli.svg(MR.previsione.simboloOra(o, prob), buio(h0), 52) + '</div></div>' +
+      '<div class="adesso-dato"><span class="etichetta">Percepita</span><b>' + (ok(o.TA) ? Math.round(o.TA) + '°C' : '–') + '</b></div>' +
+      '<div class="adesso-dato"><span class="etichetta">Nuvole</span><b>' + pct(o.C) + '</b></div></section>';
+
+    // prossime 12 ore: linea della temperatura media con l'area sotto
+    const punti = [];
+    for (let i = i0; i < Math.min(ore.length, i0 + 13); i++) if (ok(ore[i].T)) punti.push({ h: +r.tempi[i].slice(11, 13), t: ore[i].T, k: i - i0 });
+    let grafico = '';
+    if (punti.length > 2) {
+      const W = 600, H = 190, x0 = 40, x1 = 588, y0 = 18, y1 = 160;
+      const tt = punti.map(p => p.t);
+      let lo = Math.floor(Math.min(...tt)) - 1, hi = Math.ceil(Math.max(...tt)) + 1;
+      const X = k => x0 + (x1 - x0) * k / 12, Y = t => y1 - (y1 - y0) * (t - lo) / (hi - lo);
+      const linea = punti.map((p, n) => (n ? 'L' : 'M') + X(p.k).toFixed(1) + ' ' + Y(p.t).toFixed(1)).join(' ');
+      const area = linea + ' L' + X(punti[punti.length - 1].k).toFixed(1) + ' ' + y1 + ' L' + X(punti[0].k).toFixed(1) + ' ' + y1 + ' Z';
+      const passo = Math.max(1, Math.round((hi - lo) / 3));
+      let righe = '';
+      for (let t = lo; t <= hi; t += passo) righe += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(t).toFixed(1) + '" y2="' + Y(t).toFixed(1) + '" class="ag-riga"/>' +
+        '<text x="' + (x0 - 8) + '" y="' + (Y(t) + 4).toFixed(1) + '" text-anchor="end" class="ag-asse">' + t + '°</text>';
+      const etich = punti.filter(p => p.k % 2 === 0).map(p => '<text x="' + X(p.k).toFixed(1) + '" y="' + (y1 + 22) + '" text-anchor="middle" class="ag-asse">' + p.h + '</text>').join('');
+      const p0 = punti[0];
+      const fumetto = '<g transform="translate(' + X(p0.k).toFixed(1) + ' ' + Y(p0.t).toFixed(1) + ')"><circle r="5" class="ag-punto"/>' +
+        '<rect x="-6" y="-34" width="74" height="22" rx="6" class="ag-fumetto"/><text x="31" y="-19" text-anchor="middle" class="ag-fumetto-t">' + due(p0.h) + ':00 · ' + Math.round(p0.t) + '°C</text></g>';
+      grafico = '<section class="sez-card andamento-carta"><div class="andamento-testa"><div><h3>Andamento orario</h3><span class="nota">Prossime 12 ore · media dei modelli</span></div>' +
+        '<span class="nota">min ' + Math.round(Math.min(...tt)) + '° · max ' + Math.round(Math.max(...tt)) + '°</span></div>' +
+        '<svg class="andamento" viewBox="0 0 ' + W + ' ' + (H + 4) + '" role="img" aria-label="Temperatura delle prossime 12 ore, da ' + Math.round(Math.min(...tt)) + ' a ' + Math.round(Math.max(...tt)) + ' gradi">' +
+        '<defs><linearGradient id="ag-sfuma" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(37,99,235,.22)"/><stop offset="1" stop-color="rgba(37,99,235,0)"/></linearGradient></defs>' +
+        righe + '<path d="' + area + '" fill="url(#ag-sfuma)"/><path d="' + linea + '" class="ag-linea"/>' + etich + fumetto + '</svg></section>';
+    }
+
+    const voto = g.giornata.voto;
+    const coppia = '<div class="adesso-coppia"><section class="sez-card"><span class="etichetta">Vento</span><span class="adesso-grande">' + (ok(o.V) ? Math.round(o.V) + ' km/h' : '–') + '</span>' +
+      '<span class="nota">' + (ok(o.DIR) ? 'da ' + dirTesto(o.DIR) : '') + (ok(o.R) ? ' · raffiche ' + Math.round(o.R) + ' km/h' : '') + '</span></section>' +
+      '<section class="sez-card"><span class="etichetta">Voto bel tempo</span><span class="adesso-grande"><span class="voto-n">' + (ok(voto) ? voto : '–') + '</span><small>/10</small></span>' +
+      '<span class="nota">oggi, dalle 8 alle 20</span></section></div>';
+    return carta + grafico + coppia;
   }
 
   function avvisi(l, v, g) {

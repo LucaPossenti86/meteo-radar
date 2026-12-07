@@ -727,3 +727,54 @@ body[data-layout="editoriale"] #pannello h3 { font-size: 15px; letter-spacing: -
 /* Editoriale: anche il bollettino valanghe è una carta bianca */
 body[data-layout="editoriale"] .valanghe-alto { background: #FFFFFF; border-radius: 14px; padding: 12px 14px; margin-top: 14px; box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
 body[data-layout="editoriale"] .valanghe-alto.g3, body[data-layout="editoriale"] .valanghe-alto.g4, body[data-layout="editoriale"] .valanghe-alto.g5 { background: var(--riga-allarme); }
+
+/* ------------------------------------------------ v38: più vicino al mockup Editoriale
+   cartina grigia e chiara, nomi sulla mappa senza "pillole", in cima alla scheda: adesso, prossime 12 ore, vento e voto */
+body[data-layout="editoriale"] .sfondo { filter: grayscale(1) brightness(1.12) contrast(.85); opacity: .6; }
+body[data-layout="editoriale"] .leaflet-container { background: #F3F4F6; }
+body[data-layout="editoriale"] .segno,
+body[data-layout="editoriale"] .segno.colorato { background: none; border: none; box-shadow: none; color: #0F172A; padding: 0 4px; gap: 3px;
+  text-shadow: 0 0 2px #fff, 0 0 4px #fff, 0 0 6px #fff; }
+body[data-layout="editoriale"] .segno b { font-size: 15px; }
+body[data-layout="editoriale"] .segno .nome,
+body[data-layout="editoriale"] .segno.colorato .nome { color: #0F172A; font-weight: 600; opacity: 1; }
+body[data-layout="editoriale"] .segno .pt,
+body[data-layout="editoriale"] .segno.colorato .pt { background: #0F172A; box-shadow: 0 0 0 2px #fff; }
+body[data-layout="editoriale"] .segno.colorato .tri { border-bottom-color: #0F172A; }
+body[data-layout="editoriale"] .segno.colorato .ico .nube { fill: #fff; }
+body[data-layout="editoriale"] .segno:hover b { text-decoration: underline; }
+
+.sez-avvisi:not(:has(> .valanghe-alto:not([hidden]), > p)) { display: none; }
+body[data-layout="editoriale"] .sez-avvisi .valanghe-alto { margin: 0 0 10px; background: #FFF7ED; border-color: #FED7AA; box-shadow: none; }
+body[data-layout="editoriale"] .sez-avvisi > :last-child { margin-bottom: 0; }
+
+.adesso-carta { display: flex; align-items: center; gap: 22px; }
+body[data-layout="editoriale"] .adesso-carta { padding: 18px 20px; }
+.adesso-carta .etichetta, .adesso-coppia .etichetta { display: block; font-size: 12px; color: var(--t2); }
+.adesso-t { display: flex; align-items: center; gap: 12px; }
+.adesso-gradi { font-size: 54px; font-weight: 650; letter-spacing: -.025em; line-height: 1; }
+.adesso-dato { border-left: 1px solid #E5E9F0; padding-left: 20px; }
+.adesso-dato b { font-size: 18px; font-weight: 600; }
+.andamento-testa { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+body[data-layout="editoriale"] #pannello .andamento-testa h3 { margin: 0; text-transform: none; font-size: 15px; font-weight: 600; letter-spacing: -.01em; color: var(--t1); }
+svg.andamento { display: block; width: 100%; height: auto; margin-top: 6px; }
+.ag-riga { stroke: #E5E9F0; stroke-dasharray: 3 4; }
+.ag-asse { font: 500 12px var(--font); fill: #94A3B8; }
+.ag-linea { fill: none; stroke: #0F172A; stroke-width: 2.25; stroke-linejoin: round; }
+.ag-punto { fill: #fff; stroke: #0F172A; stroke-width: 2; }
+.ag-fumetto { fill: #0F172A; }
+.ag-fumetto-t { font: 600 12px var(--font); fill: #fff; }
+.adesso-coppia { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.adesso-coppia .sez-card { margin-top: 14px; }
+.adesso-grande { display: block; font-size: 30px; font-weight: 650; letter-spacing: -.025em; line-height: 1.2; }
+.adesso-grande small { font-size: 20px; color: #94A3B8; font-weight: 600; }
+.adesso-grande .voto-n { color: #15803D; }
+@media (max-width: 767px) {
+  .adesso-carta { gap: 14px; }
+  .adesso-gradi { font-size: 40px; }
+  .adesso-dato { padding-left: 12px; }
+  .adesso-grande { font-size: 24px; }
+  .ag-asse, .ag-fumetto-t { font-size: 20px; }
+  .ag-fumetto { display: none; }
+  .ag-fumetto-t { display: none; }
+}
