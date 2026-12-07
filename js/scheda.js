@@ -52,7 +52,7 @@ MR.scheda = (function () {
   const pronte = new Map();    // chiave -> dati della scheda
   let aperta = null;           // { luogo, ctx }
 
-  function chiave(l) { return 'scheda4:' + l.la + ',' + l.lo + ',' + (l.q ?? '') + (l.e ? ':e' : ''); }
+  function chiave(l) { return 'scheda5:' + l.la + ',' + l.lo + ',' + (l.q ?? '') + (l.e ? ':e' : ''); }
 
   function eMontagna(l, quota) {
     return (typeof quota === 'number' && quota >= 1500) || l.t === 'K' || l.t === 'S' || ['montagna', 'rifugio', 'cima', 'passo'].includes(l.s);
@@ -318,7 +318,7 @@ MR.scheda = (function () {
         : '<tr><th>Probabilità di almeno 1 mm nel giorno</th><td>' + pct(g.prob1mm) + '</td></tr>' +
           '<tr><th>Probabilità di pioggia 8–20</th><td>' + pct(g.giornata.prob) + (g.giornata.probFonte === 'ensemble' ? ' <span class="nota">(51 scenari ECMWF)</span>' : '') + '</td></tr>' +
           '<tr><th>Pioggia prevista</th><td>' + num(g.mm, 1) + ' mm</td></tr>') +
-      '<tr><th>Voto bel tempo</th><td>' + (g.giornata.voto ?? '–') + '/5</td></tr>' +
+      '<tr><th>Voto bel tempo</th><td>' + (g.giornata.voto ?? '–') + '/10</td></tr>' +
       (g.rel < 0 ? '' : '<tr><th>Affidabilità</th><td><span class="bollino ' + (g.affidabilita || '') + '"></span>' + (g.affidabilita || '–') +
         (ok(g.scarto) ? ' (massime tra famiglie entro ' + num(g.scarto, 1) + '°)' : '') + '</td></tr>') +
       '</tbody></table>';
@@ -469,7 +469,7 @@ MR.scheda = (function () {
     const carta = (classe, titolo, valore, sotto) => '<div class="' + classe + '"><span class="et">' + titolo + '</span><span class="val">' + valore + '</span>' +
       '<span class="sotto">' + sotto + '</span></div>';
     return '<div class="riepilogo">' +
-      carta('voto', 'Voto bel tempo', (ok(voto) ? voto : '–') + '<small>/5</small>', '8–20') +
+      carta('voto', 'Voto bel tempo', (ok(voto) ? voto : '–') + '<small>/10</small>', '8–20') +
       carta('temp', 'Temperatura', (ok(g.tmax) ? Math.round(g.tmax) : '–') + '<small>°C</small>', 'min ' + (ok(g.tmin) ? Math.round(g.tmin) + ' °C' : '–') + ' · media modelli') +
       carta('acqua', g.rel < 0 ? 'Pioggia caduta' : 'Pioggia', num(g.mm, 1) + '<small>mm</small>',
         g.rel < 0 ? 'ricostruita' : ok(g.prob1mm) ? pct(g.prob1mm) + ' prob. ≥ 1 mm' : 'nel giorno') +

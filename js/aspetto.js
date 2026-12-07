@@ -3,7 +3,7 @@
 // 2) "☆ Preferiti" in alto: mostra o nasconde la fila dei preferiti (sul telefono parte nascosta, per lasciare spazio alla mappa).
 // 3) Ricerca: ✕ per svuotare il campo; con le frecce il risultato scelto resta sempre in vista.
 // 4) Pannelli (scheda, preferiti, confronto, info): ✕ in alto a destra e tasto Esc chiudono come «‹ Torna».
-// 5) Tre disposizioni della pagina (Cartografia, Editoriale, Cockpit) con un clic o i tasti 1, 2, 3.
+// Dalla versione 37 la pagina ha una sola disposizione, Editoriale (scelta di Luca): niente più tasti 1, 2, 3.
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -115,42 +115,5 @@
     });
   }
 
-  // 5) Disposizione della pagina: Cartografia, Editoriale, Cockpit (un clic o i tasti 1, 2, 3).
-  //    Cambia solo l'aspetto: data-layout su <body> e sul contenitore .corpo; tutto il resto lo fa il foglio di stile.
-  //    La scelta si ricorda in questo browser (chiave a parte 'meteo_radar_layout': preferiti e confronto non si toccano).
-  function disposizione() {
-    const CHIAVE = 'meteo_radar_layout', TUTTE = ['cartografia', 'editoriale', 'cockpit'];
-    const box = $('layout-scelta'), corpo = document.querySelector('.corpo');
-    const bottoni = box ? [...box.querySelectorAll('[data-layout]')] : [];
-    let attuale = null;
-    function applica(v, salva) {
-      if (!TUTTE.includes(v)) v = 'cartografia';
-      const cambia = v !== attuale;
-      attuale = v;
-      document.body.dataset.layout = v;
-      if (corpo) corpo.dataset.layout = v;
-      bottoni.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.layout === v)));
-      if (salva) try { localStorage.setItem(CHIAVE, v); } catch (e) { /* memoria piena o spenta */ }
-      if (!cambia) return;
-      // la mappa e i grafici si rimisurano subito (Leaflet e i grafici ascoltano il «resize» della finestra)
-      const rimisura = () => window.dispatchEvent(new Event('resize'));
-      requestAnimationFrame(() => { rimisura(); setTimeout(rimisura, 260); });
-    }
-    let salvata = null;
-    try { salvata = localStorage.getItem(CHIAVE); } catch (e) { /* niente */ }
-    applica(salvata || 'cartografia', false);
-    bottoni.forEach(b => b.addEventListener('click', () => applica(b.dataset.layout, true)));
-    // tasti 1, 2, 3: non mentre si scrive in un campo, e non con Ctrl, Alt o Cmd (scorciatoie del browser)
-    document.addEventListener('keydown', e => {
-      if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
-      const i = ['1', '2', '3'].indexOf(e.key);
-      if (i < 0) return;
-      const t = e.target;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
-      e.preventDefault();
-      applica(TUTTE[i], true);
-    });
-  }
-
-  document.addEventListener('DOMContentLoaded', () => { disposizione(); pulsantiColore(); pulsantePreferiti(); svuotaRicerca(); chiudiPannelli(); });
+  document.addEventListener('DOMContentLoaded', () => { pulsantiColore(); pulsantePreferiti(); svuotaRicerca(); chiudiPannelli(); });
 })();

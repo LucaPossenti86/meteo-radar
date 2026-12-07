@@ -73,7 +73,7 @@ MR.confronto = (function () {
     const giorni = (colonne.find(c => c.m) || {}).m ? colonne.find(c => c.m).m.r.giorni.filter(g => g.rel >= 0 && g.rel <= 7) : [];
     h += '<div class="confronto-comandi"><span class="nota">' + colonne.length + ' posti su ' + MAX + '</span><span class="spazio"></span>' +
       '<button type="button" class="bottone-piccolo" id="confronto-svuota">Svuota il confronto</button></div>' +
-      '<p class="nota">Per ogni giorno: massima / minima in °C, probabilità di almeno 1 mm di pioggia nel giorno (%) e voto bel tempo (8–20, da 1 a 5). In evidenza arancione il posto col voto migliore di ogni giorno.</p>' +
+      '<p class="nota">Per ogni giorno: massima / minima in °C, probabilità di almeno 1 mm di pioggia nel giorno (%) e voto bel tempo (8–20, da 1 a 10). In evidenza arancione il posto col voto migliore di ogni giorno.</p>' +
       '<div class="tabella-scorre"><table class="confronto"><thead><tr><th></th>' +
       colonne.map((c, i) => '<th><button type="button" class="link" data-apri="' + i + '">' + esc(c.l.n) + '</button>' +
         '<div class="nota">' + (typeof c.l.q === 'number' ? Math.round(c.l.q) + ' m s.l.m.' : esc(c.l.r || '')) + '</div>' +
@@ -87,7 +87,7 @@ MR.confronto = (function () {
         celle.map((x, i) => !x ? '<td>–</td>' : '<td class="' + (voti[i] === migliore && migliore > 0 && voti.filter(v => v === migliore).length < voti.length ? 'meglio' : '') + '">' +
           MR.simboli.svg(x.giornata.simbolo, false, 26) + '<div class="temp"><b>' + gradi(x.tmax) + '</b> / ' + gradi(x.tmin) + '<span class="nota">C</span></div>' +
           '<div class="riga-dato">pioggia <b>' + (ok(x.prob1mm ?? x.giornata.prob) ? Math.round(x.prob1mm ?? x.giornata.prob) + ' %' : '–') + '</b></div>' +
-          '<div class="riga-dato voto-c">voto <b>' + x.giornata.voto + '/5</b></div></td>').join('') + '</tr>';
+          '<div class="riga-dato voto-c">voto <b>' + x.giornata.voto + '/10</b></div></td>').join('') + '</tr>';
     }
     h += '</tbody></table></div><p class="nota">Media per famiglie di modelli. Per i posti di cui hai aperto la scheda è la media di tutti i modelli.</p>';
     p.innerHTML = h;

@@ -17,17 +17,15 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/uplot@1.6.31/dist/uPlot.min.css" crossorigin="">
 <link rel="preload" href="css/font/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/stile.css?v=36">
+<link rel="stylesheet" href="css/stile.css?v=37">
 </head>
-<body>
-<!-- disposizione scelta l'ultima volta, subito (così la pagina non «salta» all'apertura) -->
-<script>try { document.body.dataset.layout = localStorage.getItem('meteo_radar_layout') || 'cartografia'; } catch (e) { document.body.dataset.layout = 'cartografia'; }</script>
+<body data-layout="editoriale">
 <!-- barra in alto: indietro, nome, percorso, ricerca, preferiti, confronto -->
 <header class="barra hud">
   <button type="button" id="indietro" class="quadrato" aria-label="Indietro">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
   </button>
-  <div class="marchio">Meteo Radar</div>
+  <div class="marchio"><span class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 20l6-10 4 6 2-3 6 7z"/></svg></span>Meteo Radar</div>
   <nav id="briciole" aria-label="Percorso"></nav>
   <div class="ricerca-box">
     <label class="ricerca">
@@ -43,14 +41,8 @@
     <button type="button" id="pref-apri" class="bottone-piccolo" title="Preferiti: come aggiungerli e gestirli" hidden><span aria-hidden="true">☆</span><span class="testo-pref"> Preferiti</span></button>
     <!-- con i preferiti: mostra o nasconde la loro fila -->
     <button type="button" id="pref-mostra" class="bottone-piccolo" aria-pressed="true" aria-controls="preferiti" title="Mostra o nascondi i preferiti"><span aria-hidden="true">☆</span><span class="testo-pref"> Preferiti</span></button>
-    <button type="button" id="confronto-apri" class="bottone-piccolo" title="Confronta da 2 a 4 posti">Confronto</button>
+    <button type="button" id="confronto-apri" class="bottone-piccolo scuro" title="Confronta da 2 a 4 posti"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg> Confronto</button>
     <button type="button" id="contatore" class="contatore" hidden></button>
-  </div>
-  <!-- disposizione della pagina: un clic o i tasti 1, 2, 3 (la sceglie js/aspetto.js, solo aspetto) -->
-  <div id="layout-scelta" class="segmenti layout-scelta" role="group" aria-label="Disposizione della pagina (tasti 1, 2, 3)">
-    <button type="button" data-layout="cartografia" title="Cartografia: mappa a tutto schermo (tasto 1)" aria-pressed="true"><kbd>1</kbd><span class="lay-testo">Cartografia</span></button>
-    <button type="button" data-layout="editoriale" title="Editoriale: mappa a sinistra, schede a destra (tasto 2)" aria-pressed="false"><kbd>2</kbd><span class="lay-testo">Editoriale</span></button>
-    <button type="button" data-layout="cockpit" title="Cockpit: giorni in alto, decisione a destra (tasto 3)" aria-pressed="false"><kbd>3</kbd><span class="lay-testo">Cockpit</span></button>
   </div>
 </header>
 
@@ -103,7 +95,7 @@
   <!-- elenco completo: si mostra qui e anche nel pannello Info -->
   <p class="nota fonti-elenco" id="fonti-complete">
     Dati meteo <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0) ·
-    Mappa © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Ricerca dei rifugi: Nominatim / OpenStreetMap (ODbL) ·
+    Mappa © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Rilievo da AWS Terrain Tiles (Mapzen, quote SRTM e altre fonti pubbliche) · Radar <a href="https://www.rainviewer.com/">RainViewer</a> · Satellite Esri World Imagery (Esri, Maxar, Earthstar Geographics) · Ricerca dei rifugi: Nominatim / OpenStreetMap (ODbL) ·
     Confini ISTAT via geoBoundaries (CC BY 3.0); altri paesi via geoBoundaries da IGN-F, swisstopo, BEV, BKG, IGN España, Eurostat, EuroGeographics, OpenStreetMap (ODbL) ·
     Luoghi e ricerca <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0) · Paesi Natural Earth · Stazioni IEM, Provincia di Bolzano (Open Data Hub) · Dati Meteotrentino (CC-BY 4.0) · Fonte: <a href="https://www.arpa.piemonte.it">Arpa Piemonte - www.arpa.piemonte.it</a> (CC BY 4.0, dati rielaborati) · Centro Funzionale Valle d'Aosta (CC BY 4.0) · Valanghe EAWS · Carattere Inter (SIL OFL 1.1) · Uso personale, non commerciale
   </p>
@@ -115,21 +107,21 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="https://unpkg.com/uplot@1.6.31/dist/uPlot.iife.min.js" crossorigin=""></script>
-<script src="dati/paesi.js?v=36"></script>
-<script src="dati/stazioni.js?v=36"></script>
-<script src="dati/stazioni_vicine.js?v=36"></script>
-<script src="dati/valanghe_IT.js?v=36"></script>
-<script src="js/simboli.js?v=36"></script>
-<script src="js/previsione.js?v=36"></script>
-<script src="js/meteo.js?v=36"></script>
-<script src="js/quota.js?v=36"></script>
-<script src="js/stazioni.js?v=36"></script>
-<script src="js/correzione.js?v=36"></script>
-<script src="js/scheda.js?v=36"></script>
-<script src="js/confronto.js?v=36"></script>
-<script src="js/ricerca.js?v=36"></script>
-<script src="js/preferiti.js?v=36"></script>
-<script src="js/mappa.js?v=36"></script>
-<script src="js/aspetto.js?v=36"></script>
+<script src="dati/paesi.js?v=37"></script>
+<script src="dati/stazioni.js?v=37"></script>
+<script src="dati/stazioni_vicine.js?v=37"></script>
+<script src="dati/valanghe_IT.js?v=37"></script>
+<script src="js/simboli.js?v=37"></script>
+<script src="js/previsione.js?v=37"></script>
+<script src="js/meteo.js?v=37"></script>
+<script src="js/quota.js?v=37"></script>
+<script src="js/stazioni.js?v=37"></script>
+<script src="js/correzione.js?v=37"></script>
+<script src="js/scheda.js?v=37"></script>
+<script src="js/confronto.js?v=37"></script>
+<script src="js/ricerca.js?v=37"></script>
+<script src="js/preferiti.js?v=37"></script>
+<script src="js/mappa.js?v=37"></script>
+<script src="js/aspetto.js?v=37"></script>
 </body>
 </html>

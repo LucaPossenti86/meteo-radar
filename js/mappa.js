@@ -5,7 +5,8 @@ window.MR = window.MR || {};
   const IMPORTANZA = { X: 0, R: 1, P: 2, G: 2.5, M: 3, C: 4, K: 5, S: 6 };
   const TIPI = { R: 'capoluogo di regione', P: 'capoluogo di provincia', M: 'meta', C: 'città', K: 'cima', S: 'passo', G: 'località', X: 'punto scelto' };
   // 3 "variabile" in grigio deciso: prima era quasi uguale a "nessun dato"
-  const COLORI_VOTO = { 5: '#F59E0B', 4: '#FCD34D', 3: '#B8C2CE', 2: '#93C5FD', 1: '#3B82F6' };
+  // voto da 1 a 10 (v37): caldo = bello, grigio = variabile, blu = brutto (stessi colori di prima, con i passi in mezzo)
+  const COLORI_VOTO = { 10: '#F59E0B', 9: '#FBBF24', 8: '#FCD34D', 7: '#FDE68A', 6: '#D9DEE5', 5: '#B8C2CE', 4: '#BFDBFE', 3: '#93C5FD', 2: '#60A5FA', 1: '#3B82F6' };
   // temperatura: la stessa scala dei segni e della scheda (js/simboli.js), qui a gradini per le regioni
   const SCALA_TEMP = MR.temperatura.SCALA;
   const SCALA_PIOGGIA = [[0, '#F8FAFC'], [30, '#BFDBFE'], [60, '#60A5FA'], [90, '#1D4ED8']];
@@ -39,6 +40,109 @@ window.MR = window.MR || {};
   const num = (v, d) => v.toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d });
   const gradi = v => (v === null || v === undefined) ? '–' : Math.round(v) + '°';
 
+  // ------------------------------------------------ sfondi in più (v37): Rilievo, Radar, Satellite
+  // Rilievo: ombreggiatura calcolata qui dalle quote vere (AWS Terrain Tiles, gratis e senza chiave),
+  //   messa sopra i colori delle regioni con «moltiplica», così valli e creste si vedono attraverso i colori.
+  // Radar: l'ultima immagine radar di RainViewer (si aggiorna ogni 10 minuti mentre è acceso).
+  // Satellite: Esri World Imagery al posto dello sfondo OpenStreetMap.
+  // Si accendono e spengono da soli (anche più di uno insieme); la scelta si ricorda in questo browser.
+  const Rilievo = L.GridLayer.extend({
+    createTile(c, fatto) {
+      const t = document.createElement('canvas'); t.width = t.height = 256;
+      const img = new Image(); img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const x = t.getContext('2d'); x.drawImage(img, 0, 0);
+          const d = x.getImageData(0, 0, 256, 256), p = d.data, h = new Float32Array(65536);
+          for (let i = 0; i < 65536; i++) h[i] = p[i * 4] * 256 + p[i * 4 + 1] + p[i * 4 + 2] / 256 - 32768;
+          const lat = this._map.unproject([(c.x + 0.5) * 256, (c.y + 0.5) * 256], c.z).lat;
+          const passo = 40075016.7 * Math.cos(lat * Math.PI / 180) / (256 * Math.pow(2, c.z)); // metri per pixel
+          const es = c.z < 7 ? 3 : c.z < 9 ? 2.2 : c.z < 11 ? 1.7 : 1.3;                  // rilievo un po' esagerato da lontano
+          const zen = 50 * Math.PI / 180, az = 315 * Math.PI / 180;                       // sole da nord-ovest, alto 40°
+          const q = (a, b) => h[Math.min(255, Math.max(0, b)) * 256 + Math.min(255, Math.max(0, a))];
+          for (let yy = 0; yy < 256; yy++) for (let xx = 0; xx < 256; xx++) {
+            const dx = (q(xx + 1, yy) - q(xx - 1, yy)) / (2 * passo) * es, dy = (q(xx, yy + 1) - q(xx, yy - 1)) / (2 * passo) * es;
+            const pend = Math.atan(Math.hypot(dx, dy)), esp = Math.atan2(dy, -dx);
+            const s = Math.max(0, Math.cos(zen) * Math.cos(pend) + Math.sin(zen) * Math.sin(pend) * Math.cos(az - Math.PI / 2 - esp));
+            const v = Math.min(255, 255 * (0.42 + 0.72 * s)), o = (yy * 256 + xx) * 4;
+            p[o] = v; p[o + 1] = v; p[o + 2] = Math.min(255, v + 4); p[o + 3] = 255;
+          }
+          x.putImageData(d, 0, 0);
+        } catch (e) { /* tessera non leggibile: resta vuota */ }
+        fatto(null, t);
+      };
+      img.onerror = () => fatto(null, t);
+      img.src = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/' + c.z + '/' + c.x + '/' + c.y + '.png';
+      return t;
+    },
+  });
+  function stratiMappa(sfondoOSM) {
+    const CHIAVE = 'meteo_radar_strati';
+    const pr = mappa.createPane('rilievo');
+    pr.style.zIndex = 450; pr.style.pointerEvents = 'none'; pr.style.mixBlendMode = 'multiply'; // sopra i colori delle regioni
+    const prd = mappa.createPane('radar');
+    prd.style.zIndex = 460; prd.style.pointerEvents = 'none';
+    const rilievo = new Rilievo({ pane: 'rilievo', maxNativeZoom: 13, maxZoom: 18, opacity: 0.9,
+      attribution: 'Rilievo <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>' });
+    const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 18, attribution: 'Satellite Esri, Maxar, Earthstar Geographics' });
+    let radar = null, oraRadar = '', giro = null;
+    const accesi = { rilievo: true, radar: false, satellite: false };
+    try { Object.assign(accesi, JSON.parse(localStorage.getItem(CHIAVE) || '{}')); } catch (e) { /* niente */ }
+
+    const box = document.createElement('div');
+    box.className = 'strati-mappa hud';
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', 'Sfondi della mappa');
+    const voci = [['radar', 'Radar', 'M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M12 12l6-6M5.6 18.4a9 9 0 1 1 12.8 0M8.5 15.5a5 5 0 1 1 7 0'],
+      ['satellite', 'Satellite', 'M3.7 10.7l3-3a1 1 0 0 1 1.4 0l2.6 2.6a1 1 0 0 1 0 1.4l-3 3a1 1 0 0 1 -1.4 0l-2.6-2.6a1 1 0 0 1 0-1.4zM6 8l3-3M8 10l1.5 1.5M14.5 17.5l3-3M15 21a6 6 0 0 0 6-6'],
+      ['rilievo', 'Rilievo', 'M3 20l6-10 4 6 2-3 6 7z']];
+    const bottoni = voci.map(([k, nome, d]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.strato = k; b.title = nome; // sul telefono si vede solo il disegno
+      b.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>' +
+        '<span>' + nome + '</span>' + (k === 'radar' ? '<span class="ora-radar"></span>' : '');
+      b.addEventListener('click', () => { accesi[k] = !accesi[k]; applica(); try { localStorage.setItem(CHIAVE, JSON.stringify(accesi)); } catch (e) { /* niente */ } });
+      box.appendChild(b);
+      return b;
+    });
+    document.querySelector('.corpo').appendChild(box);
+
+    async function caricaRadar() {
+      try {
+        const r = await fetch('https://api.rainviewer.com/public/weather-maps.json');
+        const j = await r.json();
+        const f = j.radar.past[j.radar.past.length - 1];
+        const url = j.host + f.path + '/256/{z}/{x}/{y}/2/1_1.png';
+        if (radar) radar.setUrl(url);
+        else radar = L.tileLayer(url, { pane: 'radar', opacity: 0.8, maxNativeZoom: 7, maxZoom: 18,
+          attribution: 'Radar <a href="https://www.rainviewer.com/">RainViewer</a>' });
+        const d = new Date(f.time * 1000);
+        oraRadar = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      } catch (e) { oraRadar = 'non disponibile'; }
+    }
+    async function applica() {
+      if (accesi.satellite) { mappa.removeLayer(sfondoOSM); satellite.addTo(mappa); }
+      else { mappa.removeLayer(satellite); sfondoOSM.addTo(mappa); }
+      if (accesi.rilievo) rilievo.addTo(mappa); else mappa.removeLayer(rilievo);
+      if (accesi.radar) {
+        if (!radar) await caricaRadar();
+        if (radar && accesi.radar) radar.addTo(mappa);
+        if (!giro) giro = setInterval(() => { if (accesi.radar) caricaRadar().then(segna); }, 10 * 60 * 1000);
+      } else {
+        if (radar) mappa.removeLayer(radar);
+        if (giro) { clearInterval(giro); giro = null; }
+      }
+      segna();
+    }
+    function segna() {
+      bottoni.forEach(b => b.setAttribute('aria-pressed', String(!!accesi[b.dataset.strato])));
+      const o = box.querySelector('.ora-radar');
+      if (o) o.textContent = accesi.radar && oraRadar ? oraRadar : '';
+    }
+    applica();
+  }
+
   // ------------------------------------------------ avvio
   function avvia() {
     mappa = L.map('mappa', { zoomControl: true, minZoom: 2, worldCopyJump: true, attributionControl: true, zoomSnap: 0.25 });
@@ -47,10 +151,11 @@ window.MR = window.MR || {};
     // e non 8 MB l'una come succede alle tessere "a scatola chiusa".
     // "Colora le regioni per" sta nel dock in basso, con giorni e fasce (stile «Tactical Glass», v30)
     divisore();
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const sfondoOSM = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       maxZoom: 14, className: 'sfondo', crossOrigin: true,
     }).addTo(mappa);
+    stratiMappa(sfondoOSM);
     // la vecchia memoria dello sfondo (fino alla versione 19) occupava GB: si butta subito
     if (window.caches) caches.delete('mr-sfondo').catch(() => null);
     setTimeout(() => MR.meteo.pulisciMemoria(), 8000);
@@ -215,8 +320,8 @@ window.MR = window.MR || {};
   // ------------------------------------------------ livello 2: paese
   // carica regioni e luoghi di un paese (una volta sola); ogni luogo sa di che paese è
   async function caricaDatiPaese(iso) {
-    await caricaScript('dati/regioni/' + iso + '.js?v=36');
-    await caricaScript('dati/luoghi/' + iso + '.js?v=36');
+    await caricaScript('dati/regioni/' + iso + '.js?v=37');
+    await caricaScript('dati/luoghi/' + iso + '.js?v=37');
     MR.luoghi[iso].forEach(l => { l.paese = iso; });
     MR.osservazioni.prepara(iso); // stazioni del paese, in sottofondo
   }
@@ -509,7 +614,7 @@ window.MR = window.MR || {};
       (nascosti > 0 ? ' ' + nascosti + ' simboli nascosti per non sovrapporsi: ingrandisci la mappa o usa l\'elenco qui sotto.' : '') + '</p>' +
       '<h3>Dove farà più bello</h3><ol class="classifica">' +
       righe.map(x => '<li><button type="button" data-r="' + esc(x.c.r) + '">' + MR.simboli.svg(x.s.simbolo, x.s.notte, 18) +
-        '<span>' + esc(x.c.r) + '</span><span class="dx">' + gradi(tempMostrata(x.s)) + ' · ' + x.s.voto + '/5</span></button></li>').join('') +
+        '<span>' + esc(x.c.r) + '</span><span class="dx">' + gradi(tempMostrata(x.s)) + ' · ' + x.s.voto + '/10</span></button></li>').join('') +
       '</ol><p class="nota">' + esc(fonteGiorno()) + ' ' + infoAggiornamento(capoluoghi()) + '</p>';
     $('pannello').querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => apriRegione(b.dataset.r)));
     legenda();
@@ -669,11 +774,11 @@ window.MR = window.MR || {};
     let voci;
     if (stato.colore === 'pioggia' && stato.rel < 0) voci = SCALA_MM.map(([v, c]) => [c, v === 0 ? 'meno di 1 mm' : 'da ' + v + ' mm']);
     else if (stato.colore === 'pioggia') voci = SCALA_PIOGGIA.map(([v, c]) => [c, 'probabilità da ' + v + '%']);
-    else voci = [5, 4, 3, 2, 1].map(v => [COLORI_VOTO[v], v + (v === 5 ? ' · bello' : v === 3 ? ' · variabile' : v === 1 ? ' · brutto' : '')]);
+    else voci = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(v => [COLORI_VOTO[v], v + (v === 10 ? ' · bello' : v === 5 ? ' · variabile' : v === 1 ? ' · brutto' : '')]);
     box.innerHTML = (stato.livello === 'regione' ? '<p class="nota">I colori sono quelli delle regioni intorno (dal loro capoluogo).</p>' : '') +
       '<div class="voci">' + voci.map(([c, t]) => '<span><i style="background:' + c + '"></i>' + esc(t) + '</span>').join('') +
       '<span><i class="vuota"></i>dati in arrivo</span></div>' +
-      (stato.colore === 'voto' ? '<p class="nota">Voto bel tempo: parte da 5 e scende con nuvole, pioggia e nebbia tra le 8 e le 20.</p>' : '');
+      (stato.colore === 'voto' ? '<p class="nota">Voto bel tempo da 1 a 10: parte da 10 e scende con nuvole, pioggia e nebbia tra le 8 e le 20.</p>' : '');
   }
 
   // ------------------------------------------------ barra in alto

@@ -301,18 +301,20 @@ MR.previsione = (function () {
       neve: o.neve, temporale: o.temporale, nebbia: o.nebbia, nuvole: o.C });
   }
 
-  // Voto bel tempo da 1 a 5: parte da 5, toglie per nuvole, pioggia e nebbia.
+  // Voto bel tempo da 1 a 10 (dalla v37, scelta di Luca; prima era da 1 a 5).
+  // Stessa regola di prima con passi doppi, più un gradino per il cielo appena velato:
+  // parte da 10, toglie per nuvole (1, 2 o 4), pioggia (2, 4 o 6) e nebbia (2).
   function voto(s) {
     if (s.tmedia === null) return null;
-    let v = 5;
+    let v = 10;
     const c = s.nuvole ?? 0;
-    if (c > 75) v -= 2; else if (c > 40) v -= 1;
+    if (c > 75) v -= 4; else if (c > 40) v -= 2; else if (c > 20) v -= 1;
     const conta = s.prob === null || s.prob >= 30;
-    if (conta && s.frazionePioggia > 0.5) v -= 3;
-    else if (conta && s.frazionePioggia > 0.25) v -= 2;
-    else if (conta && s.frazionePioggia > 0) v -= 1;
-    if (s.nebbia >= 0.5) v -= 1;
-    return Math.max(1, Math.min(5, v));
+    if (conta && s.frazionePioggia > 0.5) v -= 6;
+    else if (conta && s.frazionePioggia > 0.25) v -= 4;
+    else if (conta && s.frazionePioggia > 0) v -= 2;
+    if (s.nebbia >= 0.5) v -= 2;
+    return Math.max(1, Math.min(10, v));
   }
 
   return { riassumi, FASCE, GIORNATA, ariaLibera, aQuota, zeroDaLivelli, ventoFreddo, percentile, simboloOra };

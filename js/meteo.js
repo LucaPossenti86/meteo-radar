@@ -121,7 +121,7 @@ MR.meteo = (function () {
   }
 
   // ------------------------------------------------ richieste
-  function chiave(p) { return 'mappa1:' + p.la + ',' + p.lo + ',' + (p.q ?? '') + (p.e ? ':e' : ''); }
+  function chiave(p) { return 'mappa2:' + p.la + ',' + p.lo + ',' + (p.q ?? '') + (p.e ? ':e' : ''); }
 
   // Una richiesta qualsiasi a Open-Meteo (previsioni, ensemble, mare, quote): freno, contatore, errori.
   async function richiesta(url, parametri, stima, riprova) {

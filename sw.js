@@ -2,7 +2,7 @@
 // La pagina, i suoi file e lo sfondo della mappa già visto restano nel telefono.
 // I dati meteo NON passano di qui: stanno già nella memoria della pagina (IndexedDB) con l'ora.
 // Quando cambia ?v= in index.html, cambiare anche VERSIONE qui sotto.
-const VERSIONE = 36;
+const VERSIONE = 37;
 const CASSA = 'mr-pagina-' + VERSIONE;
 // Sfondo della mappa. Fino alla versione 19 le tessere si salvavano "a scatola chiusa" e il browser
 // ne contava ognuna come circa 8 MB (anche GB sul telefono): quella vecchia cassa si butta via.
@@ -59,7 +59,12 @@ self.addEventListener('fetch', e => {
     }));
     return;
   }
-  // la pagina: prima la rete (così si vede sempre l'ultima versione), senza rete quella salvata
+  // la pagina: prima la rete (così si vede sempre l'ultima versione), senza rete quella salvata.
+  // Solo la pagina dell'app (la cartella o index.html): le altre pagine della cartella (confronti/, mockup/)
+  // non devono finire salvate al posto dell'app (successo fino alla v36).
+  const scope = new URL(self.registration.scope);
+  const paginaApp = u.origin === scope.origin && (u.pathname === scope.pathname || u.pathname === scope.pathname + 'index.html');
+  if (r.mode === 'navigate' && !paginaApp) return;
   if (r.mode === 'navigate') {
     e.respondWith(fetch(r).then(ris => { const c = ris.clone(); caches.open(CASSA).then(x => x.put('index.html', c)); return ris; })
       .catch(() => caches.match('index.html', { cacheName: CASSA })));
