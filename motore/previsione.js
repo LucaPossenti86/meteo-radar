@@ -11,6 +11,9 @@ MR.previsione = (function () {
   ];
   const GIORNATA = { nome: 'Giornata intera', da: 8, a: 20, notte: false };
   const SOGLIA_PIOGGIA = 0.2; // mm in un'ora: "piove"
+  // Finestre di bel tempo (7/12/2026, calcolo nel motore deciso da Luca). Soglie di partenza, da sostituire con quelle di Luca
+  // (decisione aperta n. 5 del piano): si possono cambiare da fuori, MR.previsione.SOGLIE_FINESTRA.vento = 40, ecc.
+  const SOGLIE_FINESTRA = { pioggia: 20, temporali: 20, vento: 30, visibilita: 5000 };
 
   // Nome breve -> dato di Open-Meteo. Ogni modello contribuisce solo ai dati che ha.
   const DATI = {
@@ -222,6 +225,43 @@ MR.previsione = (function () {
     return r;
   }
 
+  // Un'ora "buona" per stare fuori: probabilità di pioggia sotto soglia (ensemble se c'è, altrimenti modelli; senza probabilità
+  // si guarda la quantità, meno di 0,2 mm), quota di famiglie con temporale sotto soglia, vento medio sotto soglia (nei posti
+  // esposti è già il vento in quota), visibilità sopra soglia. Un dato che manca non esclude l'ora.
+  // Restituisce {buona, motivi: ['pioggia', 'temporali', 'vento', 'visibilita'] che non vanno}.
+  function oraBuona(o, soglie) {
+    const s = soglie || SOGLIE_FINESTRA, motivi = [];
+    const prob = ok(o.eP) ? o.eP : o.PP;
+    if (ok(prob) ? prob >= s.pioggia : (ok(o.P) && o.P >= SOGLIA_PIOGGIA)) motivi.push('pioggia');
+    if (ok(o.temporale) && o.temporale * 100 >= s.temporali) motivi.push('temporali');
+    if (ok(o.V) && o.V >= s.vento) motivi.push('vento');
+    if (ok(o.VIS) && o.VIS < s.visibilita) motivi.push('visibilita');
+    return { buona: motivi.length === 0, motivi };
+  }
+  // Finestre di un giorno: tratti di ore buone consecutive {da, a (esclusa), ore}, ore locali 0–24.
+  // migliore = la più lunga che tocca le ore di luce larghe (5–21), a parità la prima; dopo = cosa la chiude.
+  // Temporali: temporaliDa = prima ora con rischio sopra soglia, temporaliPicco = ora col rischio più alto (null se mai).
+  function finestreGiorno(ora, idx, soglie) {
+    const s = soglie || SOGLIE_FINESTRA;
+    const giudizi = idx.map(i => oraBuona(ora[i], s));
+    const finestre = [];
+    let da = -1;
+    for (let h = 0; h <= giudizi.length; h++) {
+      if (h < giudizi.length && giudizi[h].buona) { if (da < 0) da = h; }
+      else if (da >= 0) { finestre.push({ da, a: h, ore: h - da }); da = -1; }
+    }
+    const diGiorno = finestre.filter(f => f.a > 5 && f.da < 21);
+    const migliore = (diGiorno.length ? diGiorno : finestre).reduce((b, f) => (!b || f.ore > b.ore ? f : b), null);
+    const dopo = migliore && migliore.a < giudizi.length ? giudizi[migliore.a].motivi : [];
+    const rischio = idx.map(i => ok(ora[i].temporale) ? ora[i].temporale * 100 : null);
+    const primo = rischio.findIndex(x => ok(x) && x >= s.temporali);
+    const max = massimo(rischio);
+    return {
+      finestre, finestraMigliore: migliore, finestraDopo: dopo, oreBuone: giudizi.filter(g => g.buona).length,
+      temporaliDa: primo >= 0 ? primo : null, temporaliPicco: ok(max) && max >= s.temporali ? rischio.indexOf(max) : null,
+    };
+  }
+
   // Valori del giorno per la scheda (vento, percepita, neve, zero termico, temporali, ...).
   function dettaglioGiorno(ora, idx) {
     const col = k => idx.map(i => ora[i][k]);
@@ -240,6 +280,7 @@ MR.previsione = (function () {
       probTemporale: (() => { const v = col('temporale').filter(ok); return v.length ? Math.max(...v) * 100 : null; })(),
       rigelo: T.some(x => ok(x) && x > 0.5) && T.some(x => ok(x) && x < -0.5),
       gelo: T.some(ok) && T.filter(ok).every(x => x < 0),
+      ...finestreGiorno(ora, idx),
     };
   }
 
@@ -317,5 +358,5 @@ MR.previsione = (function () {
     return Math.max(1, Math.min(10, v));
   }
 
-  return { riassumi, FASCE, GIORNATA, ariaLibera, aQuota, zeroDaLivelli, ventoFreddo, percentile, simboloOra };
+  return { riassumi, oraBuona, finestreGiorno, SOGLIE_FINESTRA, FASCE, GIORNATA, ariaLibera, aQuota, zeroDaLivelli, ventoFreddo, percentile, simboloOra };
 })();

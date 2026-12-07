@@ -1,0 +1,881 @@
+// Meteo-Radar · interfaccia (7/12/2026). Pianifica (home) e scheda, collegate al motore (window.MR).
+// Disegna soltanto: tutti i calcoli stanno nel motore. Direzione visuale C, token --mr- in tokens.css.
+// Regole: mai "vai / non andare"; i livelli di attenzione hanno sempre forma + parola + colore; fonti e ora sempre visibili.
+(function () {
+'use strict';
+const $ = s => document.querySelector(s);
+const ok = x => x !== null && x !== undefined && !Number.isNaN(x);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ic = (n, s = 24, c = '') => `<svg class="${c}" width="${s}" height="${s}" aria-hidden="true"><use href="#${n}"/></svg>`;
+const mig = x => ok(x) ? String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '.').replace('-', '−') : '–';
+const n0 = x => ok(x) ? String(Math.round(x)).replace('-', '−') : '–';
+const n1 = x => ok(x) ? (Math.round(x * 10) / 10).toString().replace('.', ',').replace('-', '−') : '–';
+const hh = h => String(h).padStart(2, '0');
+const ora = t => { const d = new Date(t); return hh(d.getHours()) + ':' + hh(d.getMinutes()); };
+const LVTXT = { nota: '○ da notare', att: '△ attenzione', all: '■ allarme' };
+const LVSYM = { nota: '○', att: '△', all: '■' };
+const DAL_MOTORE = { nota: 'nota', attenzione: 'att', allarme: 'all' };
+const badge = (l, t) => l ? `<span class="badge l-${l}">${t ? LVSYM[l] + ' ' + t : LVTXT[l]}</span>` : '';
+const vm = v => ok(v) ? `<span class="vm" role="img" aria-label="voto ${v} su 10">${[...Array(10)].map((_, i) => `<i class="${i < v ? 'f' : ''}"></i>`).join('')}</span>` : '';
+const ROSAL = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'], ROSA = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+const dirS = d => ok(d) ? ROSA[Math.round(d / 45) % 8] : '', dirL = d => ok(d) ? ROSAL[Math.round(d / 45) % 8] : '';
+// la freccia punta dove va il vento (da cui viene + 180°): l'icona disegnata punta in basso, cioè verso sud
+const freccia = (d, s = 14) => ok(d) ? `<svg class="arrow" width="${s}" height="${s}" style="transform:rotate(${d}deg)" aria-hidden="true"><use href="#i-freccia"/></svg>` : '';
+const GIORNI = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'], GIORNI_L = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+const dataDi = s => new Date(s + 'T12:00:00');
+const giornoBreve = s => { const d = dataDi(s); return GIORNI[d.getDay()] + ' ' + d.getDate(); };
+const giornoLungo = s => { const d = dataDi(s); return GIORNI_L[d.getDay()] + ' ' + d.getDate() + ' ' + MESI[d.getMonth()]; };
+const maiusc = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+
+// simboli del motore → disegni (di notte luna al posto del sole)
+function glifo(simbolo, notte) {
+  switch (simbolo) {
+    case 'sereno': return notte ? 'luna' : 'sole';
+    case 'poco-nuvoloso': return notte ? 'velatonotte' : 'velato';
+    case 'nuvoloso': case 'coperto': case 'nebbia': case 'rovesci': case 'pioggia': case 'neve': case 'temporale': return simbolo;
+    default: return 'nd';
+  }
+}
+const nomeModello = n => n.replace(/^(\w+?)_seamless$/, (m, f) => ({ icon: 'ICON', meteofrance: 'Météo-France', knmi: 'HARMONIE', gfs: 'GFS', ukmo: 'UKMO', gem: 'GEM' }[f] || f) + ' (unione)');
+const nomeSimbolo = s => (MR.simboli.nomi[s] || 'nessun dato');
+const gl = (simbolo, s = 24, notte = false) => `<span title="${esc(nomeSimbolo(simbolo))}">${ic('g-' + glifo(simbolo, notte), s)}</span>`;
+
+// soglie dei singoli valori orari (le stesse del motore per il giorno)
+const lvV = v => !ok(v) ? '' : v >= 70 ? 'all' : v >= 50 ? 'att' : v >= 30 ? 'nota' : '';
+const lvTS = v => !ok(v) ? '' : v >= 40 ? 'att' : v >= 20 ? 'nota' : '';
+const lvTA = v => !ok(v) ? '' : v < -25 ? 'all' : v < -15 ? 'att' : '';
+const lvVIS = v => !ok(v) ? '' : v < 1000 ? 'att' : v < 5000 ? 'nota' : '';
+
+const ICONA_TIPO = { K: 'i-cima', S: 'i-passo', M: 'i-cima' };
+const iconaLuogo = (l, tipo) => {
+  const t = (tipo || '').toLowerCase();
+  if (/rifugio|bivacco/.test(t) || l.s === 'rifugio') return 'i-rifugio';
+  if (/passo|sella/.test(t)) return 'i-passo';
+  if (/cima|cresta|ghiacciaio/.test(t)) return 'i-cima';
+  return ICONA_TIPO[l.t] || 'i-paese';
+};
+const contour = () => `<svg class="contour" viewBox="0 0 560 200" preserveAspectRatio="xMaxYMin slice" aria-hidden="true"><use href="#contour-g"/></svg>`;
+const annuncia = t => { const el = $('#live'); if (el) el.textContent = t; };
+
+// ------------------------------------------------ luogo nell'indirizzo (#scheda/…)
+const CAMPI = ['n', 'la', 'lo', 'q', 'e', 'r', 'p', 't', 's', 'paese', 'k']; // k: tipo trovato dalla ricerca (cima, rifugio…), solo interfaccia
+const compatto = l => { const o = {}; CAMPI.forEach(k => { if (l[k] !== undefined && l[k] !== null && l[k] !== '') o[k] = l[k]; }); return o; };
+const inB64 = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const daB64 = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+const linkScheda = l => '#scheda/' + inB64(JSON.stringify(compatto(l)));
+function luogoDaCodice(c) {
+  try {
+    const x = JSON.parse(daB64(c));
+    if (typeof x.la !== 'number' || typeof x.lo !== 'number' || !x.n) return null;
+    // se è un luogo degli elenchi, si usa proprio quello (stesso oggetto per la memoria del motore)
+    for (const lista of Object.values(MR.luoghi || {})) {
+      const l = lista.find(y => y.n === x.n && y.r === x.r && Math.abs(y.la - x.la) < 1e-4 && Math.abs(y.lo - x.lo) < 1e-4);
+      if (l) return l;
+    }
+    return x;
+  } catch (e) { return null; }
+}
+
+// ------------------------------------------------ aperte di recente (solo interfaccia, in questo browser)
+const CHIAVE_RECENTI = 'mr_ui_recenti';
+const recenti = () => { try { return JSON.parse(localStorage.getItem(CHIAVE_RECENTI) || '[]'); } catch (e) { return []; } };
+function ricorda(l, tipo) {
+  const c = compatto(l), id = c.n + '|' + c.la + ',' + c.lo;
+  const prima = recenti(), vecchio = prima.find(x => x.id === id);
+  const a = prima.filter(x => x.id !== id);
+  a.unshift({ id, l: c, tipo: tipo || (vecchio && vecchio.tipo) || c.k || '', ora: Date.now() });
+  try { localStorage.setItem(CHIAVE_RECENTI, JSON.stringify(a.slice(0, 8))); } catch (e) { /* pieno */ }
+}
+const fa = t => { const m = Math.round((Date.now() - t) / 60000); if (m < 60) return m <= 1 ? 'adesso' : m + ' min fa'; const h = Math.round(m / 60); if (h < 24) return h + ' h fa'; const g = Math.round(h / 24); return g === 1 ? 'ieri' : g + ' giorni fa'; };
+
+// ------------------------------------------------ navigazione e quota
+const NAV = [['home', 'Pianifica', '<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>'], ['mappa', 'Mappa', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>'],
+  ['confronto', 'Confronto', '<path d="M4 5h6v14H4zM14 5h6v14h-6z"/>'], ['preferiti', 'Preferiti', '<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.9l-5.4 2.9 1.1-6-4.5-4.2 6.1-.8z"/>']];
+const PRONTE = new Set(['home', 'mappa', 'confronto', 'preferiti']);
+function disegnaNav(cur) {
+  const h = NAV.map(([k, t, d]) => `<a href="#${k}" ${cur === k ? 'aria-current="page"' : ''} class="${PRONTE.has(k) ? '' : 'soon'}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">${d}</g></svg>${t}</a>`).join('');
+  $('#nav').innerHTML = h; $('#tab').innerHTML = h;
+}
+function disegnaQuota() {
+  const el = $('#quota'); if (!el || !MR.meteo) return;
+  const c = MR.meteo.contatore(), L = MR.meteo.LIMITI;
+  el.innerHTML = `<div>Quota Open-Meteo, oggi</div><div class="meter"><i style="width:${Math.min(100, c.giorno / 100).toFixed(1)}%"></i></div><span class="num">${mig(c.giorno)}</span> di 10.000 chiamate<br>questa ora <span class="num">${mig(c.ora)}</span> di 5.000 · minuto <span class="num">${mig(c.minuto)}</span> di 600<br><span title="Il motore si ferma prima dei limiti veri">ci si ferma a ${mig(L.giorno)} al giorno</span>`;
+}
+
+// ------------------------------------------------ PIANIFICA (home)
+let cercaTimer = null, cercaUltima = '', cercaRis = [], cercaSel = -1;
+function vHome() {
+  const oggi = new Date();
+  const pref = MR.preferiti.tutti();
+  const rec = recenti();
+  let h = `<div class="homehead">${contour()}<p class="cap" style="position:relative;margin:0 0 6px">${maiusc(GIORNI_L[oggi.getDay()])} ${oggi.getDate()} ${MESI[oggi.getMonth()]}</p><h1>Dove vale la pena andare nei prossimi giorni?</h1>
+  <div class="search">${ic('i-cerca', 20)}<input id="q" type="search" placeholder="Cerca una cima, un rifugio, un passo o un paese" aria-label="Cerca un posto" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="drop" aria-autocomplete="list"><div class="drop" id="drop" role="listbox" aria-label="Risultati"></div></div></div>
+  <div class="cols"><section><div class="sech"><h2>Le tue mete</h2><span class="stamp" id="prefStamp"></span></div>`;
+  if (!pref.length) {
+    h += `<div class="empty">${ic('i-stella', 36)}<h2>Nessuna meta salvata</h2><p>Apri la scheda di un posto e premi <b>Aggiungi ai preferiti</b>: qui vedrai il voto e il vento dei prossimi quattro giorni per tutte le tue mete.</p></div>`;
+  } else {
+    const head = [0, 1, 2, 3].map(r => r === 0 ? 'Oggi' : r === 1 ? 'Domani' : '');
+    h += `<div class="scroll"><table class="mx"><thead><tr><th>Meta</th>${head.map((t, i) => `<th id="ph${i}">${t || '…'}</th>`).join('')}</tr></thead><tbody>
+    ${pref.map((p, i) => `<tr data-href="${linkScheda(p.luogo)}" tabindex="0" aria-label="Apri la scheda di ${esc(p.nome)}"><td><div style="display:flex;gap:8px;align-items:flex-start">${ic(iconaLuogo(p.luogo), 20)}<div><div class="nm">${esc(p.nome)}</div><div class="cap">${[ok(p.luogo.q) ? `<span class="num" style="white-space:nowrap">${mig(p.luogo.q)} m</span>` : '', esc(p.luogo.r || '')].filter(Boolean).join(' · ')}</div></div></div></td>${[0, 1, 2, 3].map(r => `<td class="load" id="pc${i}_${r}"><div class="skel" style="width:70%"></div></td>`).join('')}</tr>`).join('')}
+    </tbody></table></div>
+    <div class="legend"><span>Numero e tacche: voto bel tempo 1–10</span><span>Riquadro scuro: giorno migliore per la meta</span><span>Vento: il più forte tra le 8 e le 20, km/h, con la provenienza (nei posti esposti è quello in quota)</span></div>`;
+  }
+  h += `</section><aside><h2>Aperte di recente</h2>${rec.length ? rec.slice(0, 5).map(r => `<a class="rec" href="${linkScheda(r.tipo && !r.l.k && (r.l.t === 'G' || r.l.t === 'X' || !r.l.t) ? Object.assign({}, r.l, { k: r.tipo.split(' · ')[0] }) : r.l)}">${ic(iconaLuogo(r.l, r.tipo), 22)}<div><div class="nm" style="font-weight:600">${esc(r.l.n)}</div><div class="cap">${[ok(r.l.q) ? mig(r.l.q) + ' m' : '', esc(r.l.r || '')].filter(Boolean).join(' · ')}</div></div><span class="cap">${fa(r.ora)}</span></a>`).join('') : '<p class="cap">Le schede che apri compaiono qui.</p>'}
+  <div class="note"><b>Come si aggiorna.</b> Le mete qui usano dati leggeri (circa 4,5 chiamate per meta, vento compreso, 8 per i posti esposti). La scheda completa (19 modelli, scenari, stazioni) si scarica solo quando la apri e costa circa 55 chiamate della quota gratuita. Tutto resta valido un'ora.</div></aside></div>
+  <p class="cap" style="margin-top:28px">Fonti: dati meteo Open-Meteo.com (CC BY 4.0) · ricerca GeoNames e Open-Meteo · OpenStreetMap solo a richiesta.</p>`;
+  $('#view').innerHTML = h;
+  collegaRicerca();
+  $('#view').querySelectorAll('tr[data-href]').forEach(tr => {
+    tr.addEventListener('click', () => { location.hash = tr.dataset.href; });
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.hash = tr.dataset.href; } });
+  });
+  if (pref.length) caricaMete(pref);
+}
+async function caricaMete(pref) {
+  const vista = vistaAttuale;
+  let intestato = false, errori = 0;
+  // uno alla volta: la quota al minuto resta tranquilla e le righe compaiono man mano
+  for (let i = 0; i < pref.length; i++) {
+    let m;
+    try { m = await MR.preferiti.meteoDi(pref[i].luogo); } catch (e) { m = null; }
+    if (vista !== vistaAttuale) return; // si è cambiata pagina
+    disegnaQuota();
+    const giorni = m && m.media ? m.media.filter(g => g.rel >= 0 && g.rel <= 3) : [];
+    if (!giorni.length) { errori++; for (let r = 0; r < 4; r++) { const c = $('#pc' + i + '_' + r); if (c) { c.className = ''; c.innerHTML = r === 0 ? '<span class="cap">dati non arrivati</span>' : ''; } } continue; }
+    if (!intestato) { giorni.forEach(g => { const th = $('#ph' + g.rel); if (th && g.rel >= 2) th.textContent = maiusc(giornoBreve(g.data)); }); intestato = true; }
+    const migliore = giorni.reduce((b, g) => ((g.giornata.voto || 0) > (b.giornata.voto || 0) ? g : b), giorni[0]);
+    const tutti = giorni.every(g => g.giornata.voto === migliore.giornata.voto);
+    giorni.forEach(g => {
+      const c = $('#pc' + i + '_' + g.rel); if (!c) return;
+      c.className = !tutti && g === migliore ? 'bestd' : '';
+      c.innerHTML = cellaMeta(g, m);
+    });
+  }
+  const st = $('#prefStamp');
+  if (st) st.innerHTML = `<i></i>media dei modelli, aggiornata alle ${ora(Date.now())}${errori ? ` · ${errori} ${errori === 1 ? 'meta senza dati' : 'mete senza dati'}` : ''}`;
+}
+function cellaMeta(g, m) {
+  const voto = g.giornata.voto;
+  // temporali: la fascia (mattina o pomeriggio) con più famiglie di modelli che li vedono
+  const ts = Math.max(0, ...g.fasce.filter(f => !f.notte).map(f => ok(f.temporale) ? f.temporale * 100 : 0));
+  const lts = lvTS(ts);
+  const v = g.vento;
+  const corr = m && m.corretti && m.corretti[g.data];
+  return `<div class="dc"><span class="vt num">${ok(voto) ? voto : '–'}</span>${vm(voto)}
+  <span class="w">${gl(g.giornata.simbolo, 16)} ${n0(corr && ok(corr.tmax) ? corr.tmax : g.tmax)}° / ${n0(corr && ok(corr.tmin) ? corr.tmin : g.tmin)}°</span>
+  ${v && ok(v.vMax) ? `<span class="w" style="grid-column:1/-1">${freccia(v.dir, 12)}${lvV(v.vMax) ? `<span class="lv l-${lvV(v.vMax)}">${LVSYM[lvV(v.vMax)] === '○' ? '' : LVSYM[lvV(v.vMax)]}${n0(v.vMax)}</span>` : n0(v.vMax)} km/h ${dirS(v.dir)}</span>` : '<span class="w" style="grid-column:1/-1">vento non arrivato</span>'}
+  ${lts ? `<span class="badge l-${lts}" style="grid-column:1/-1">${LVSYM[lts]} temporali ${lts === 'att' ? 'probabili' : 'possibili'}</span>` : '<span class="cap" style="grid-column:1/-1">temporali poco probabili</span>'}</div>`;
+}
+
+// ricerca mentre si scrive (combobox accessibile)
+function collegaRicerca() {
+  const q = $('#q'), drop = $('#drop');
+  if (!q) return;
+  const chiudi = () => { drop.classList.remove('on'); q.setAttribute('aria-expanded', 'false'); cercaSel = -1; };
+  const apri = () => { drop.classList.add('on'); q.setAttribute('aria-expanded', 'true'); };
+  const disegna = (lista, testo, attesa) => {
+    cercaRis = lista; cercaSel = -1;
+    if (!testo) { chiudi(); return; }
+    let h = lista.map((x, i) => `<button role="option" id="opt${i}" data-i="${i}" aria-selected="false">${ic(iconaLuogo(x.l, x.tipo), 22)}<span><span style="font-weight:600">${esc(x.l.n)}</span><br><span class="cap">${[ok(x.l.q) ? mig(x.l.q) + ' m' : '', esc(x.dove || x.l.r || '')].filter(Boolean).join(' · ')}</span></span><span class="tp">${esc(x.tipo || '')}</span></button>`).join('');
+    if (attesa) h += `<div class="msg">Cerco anche all'estero…</div>`;
+    else if (!lista.length) h += `<div class="msg">Nessun posto trovato con “${esc(testo)}”.</div>`;
+    if (!attesa && testo.trim().length >= 3) h += `<button class="osm" data-osm="1">Non c'è? Cerca anche su OpenStreetMap (rifugi, bivacchi, cime minori)</button>`;
+    drop.innerHTML = h; apri();
+  };
+  const scegli = i => { const x = cercaRis[i]; if (!x) return; ricorda(x.l, x.tipo); chiudi(); location.hash = linkScheda(x.l.t === 'G' || x.l.t === 'X' || !x.l.t ? Object.assign({}, x.l, { k: (x.tipo || '').split(' · ')[0] }) : x.l); };
+  q.addEventListener('input', () => {
+    const t = q.value; cercaUltima = t;
+    clearTimeout(cercaTimer);
+    if (t.trim().length < 2) { chiudi(); return; }
+    cercaTimer = setTimeout(async () => {
+      // prima i risultati locali (subito), poi quelli completi
+      try { await MR.ricerca.caricaIndice(); } catch (e) { /* senza indice */ }
+      if (cercaUltima !== t) return;
+      disegna(MR.ricerca.cercaLocale(t), t, t.trim().length >= 3);
+      const lista = await MR.ricerca.cerca(t);
+      if (cercaUltima === t) disegna(lista, t, false);
+    }, 220);
+  });
+  q.addEventListener('keydown', e => {
+    const n = drop.querySelectorAll('[role=option]').length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!n) return; e.preventDefault();
+      cercaSel = (cercaSel + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+      drop.querySelectorAll('[role=option]').forEach((b, i) => b.setAttribute('aria-selected', i === cercaSel));
+      q.setAttribute('aria-activedescendant', 'opt' + cercaSel);
+      drop.querySelector('#opt' + cercaSel).scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') { e.preventDefault(); scegli(cercaSel >= 0 ? cercaSel : 0); }
+    else if (e.key === 'Escape') chiudi();
+  });
+  drop.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.osm) {
+      b.textContent = 'Cerco su OpenStreetMap…'; b.disabled = true;
+      try { const lista = await MR.ricerca.aggiungiOsm(q.value, cercaRis); disegna(lista, q.value, false); drop.querySelector('[data-osm]')?.remove(); }
+      catch (err) { b.textContent = 'OpenStreetMap non risponde: riprova tra poco'; b.disabled = false; }
+      return;
+    }
+    scegli(+b.dataset.i);
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('.search')) chiudi(); });
+}
+
+// ------------------------------------------------ SCHEDA
+const S = { l: null, v: null, rel: 0, errore: null, caricando: false, codice: '' };
+async function vScheda(codice) {
+  const l = luogoDaCodice(codice);
+  if (!l) { $('#view').innerHTML = `<div class="err"><h2>Posto non riconosciuto</h2><p>L'indirizzo della scheda non è valido. <a href="#home">Torna a Pianifica</a> e cerca il posto.</p></div>`; return; }
+  if (S.codice !== codice) { S.l = l; S.v = null; S.rel = 0; S.errore = null; S.codice = codice; }
+  if (S.v) { disegnaScheda(); return; }
+  S.caricando = true; S.errore = null; disegnaScheda();
+  const vista = vistaAttuale;
+  try {
+    const v = await MR.scheda.scarica(l);
+    if (vista !== vistaAttuale) return;
+    S.v = v;
+    ricorda(l);
+  } catch (e) {
+    if (vista !== vistaAttuale) return;
+    S.errore = e;
+  }
+  S.caricando = false; disegnaQuota(); disegnaScheda();
+}
+function intestazione(d) {
+  const l = S.l, pref = MR.preferiti.contiene(l), conf = MR.confronto.contiene(l);
+  const quota = d ? d.quota : l.q;
+  const tipo = l.k || (d ? d.tipo : '');
+  const vecchio = d && d.vecchio;
+  let stamp = '';
+  if (d) stamp = `<span class="stamp ${vecchio ? 'old' : ''}" style="margin-left:4px"><i></i>${vecchio ? 'dati delle ' + ora(d.scaricata) : 'aggiornata alle ' + ora(d.scaricata)} · ${d.modelli.quanti} modelli in ${d.modelli.famiglie} famiglie${d.modelli.ensemble ? ' · ' + d.modelli.ensemble + ' scenari ECMWF' : ''}</span>`;
+  else if (S.caricando) stamp = `<span class="stamp"><span class="spin" style="width:10px;height:10px"></span>scarico i dati…</span>`;
+  return `<header class="head">${contour()}<div class="crumb"><a href="#home">Pianifica</a>${l.r ? ' › ' + esc(l.r) : ''}</div>
+  <div class="hrow"><div><h1>${esc(l.n)}</h1>
+  <div class="meta">${ok(quota) ? `<span class="pill num">${mig(quota)} m</span>` : ''}${tipo ? `<span class="pill">${esc(tipo)}${l.e ? ' · posto esposto' : ''}</span>` : ''}${stamp}</div></div>
+  <div class="acts"><button class="btn ${pref ? 'on' : ''}" id="bPref" aria-pressed="${pref}">${ic(pref ? 'i-stellap' : 'i-stella', 18)}${pref ? 'Nei preferiti' : 'Aggiungi ai preferiti'}</button><button class="btn ${conf ? 'on' : ''}" id="bConf" aria-pressed="${conf}">${ic('i-conf', 18)}${conf ? 'Nel confronto' : 'Confronta'}</button></div></div>
+  ${d ? oggiTesta(d) : ''}</header>`;
+}
+function oggiTesta(d) {
+  const g = d.giorno, c = d.corretto;
+  const aff = g.affidabilita ? maiusc(g.affidabilita) : '–';
+  return `<div class="today"><div class="hero">${gl(g.giornata.simbolo, 52)}<span class="t num">${n0(c && !c.uguale ? c.tmax : g.tmax)}°<small> / ${n0(c && !c.uguale ? c.tmin : g.tmin)}°</small></span></div>
+  <div class="kv"><span class="cap">Voto bel tempo</span><b class="num">${ok(d.voto) ? d.voto : '–'}<span style="color:var(--mr-ink-3);font-size:15px">/10</span> ${vm(d.voto)}</b></div>
+  ${c && !c.uguale ? `<div class="kv"><span class="cap">Massima corretta · media modelli</span><b class="num">${n0(c.tmax)}° · ${n0(g.tmax)}°</b></div>` : `<div class="kv"><span class="cap">Massima · minima</span><b class="num">${n0(g.tmax)}° · ${n0(g.tmin)}°</b></div>`}
+  <div class="kv"><span class="cap">Affidabilità</span><b>${aff}${ok(g.scarto) ? ` <span class="cap num">famiglie entro ${n1(g.scarto)}°</span>` : ''}</b></div></div>`;
+}
+function striscia(d) {
+  return `<div class="days" id="days" role="group" aria-label="Scegli il giorno">${d.giorni.map(x => (x.rel === 0 ? '<span class="dsep" aria-hidden="true"></span>' : '') +
+    `<button class="day ${x.rel < 0 ? 'past' : ''}" data-day="${x.rel}" aria-pressed="${x.rel === S.rel}"><span class="k">${x.rel < 0 ? 'passato' : x.rel === 0 ? 'oggi' : x.rel <= MR.scheda.ULTIMO_DETTAGLIATO ? 'ora per ora' : 'giornaliero'}</span><span>${giornoBreve(x.data)}</span>${gl(x.simbolo, 24)}<b class="num">${ok(x.voto) ? x.voto : '–'}</b></button>`).join('')}</div>`;
+}
+const FONTI = d => `Fonti: dati meteo <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0), media per famiglie di ${d ? d.modelli.quanti + ' modelli' : 'modelli'}${d && d.pagella && d.pagella.riferimento && d.pagella.riferimento.tipo === 'stazione' ? ' · correzione con ' + esc(d.pagella.riferimento.nome || 'stazione vicina') : ''}${d && d.montagna ? ' · valanghe <a href="https://avalanches.org">EAWS</a>' : ''} · ricerca GeoNames.`;
+
+function disegnaScheda() {
+  let h = '';
+  if (S.errore) {
+    const quota = S.errore instanceof MR.meteo.ErroreQuota;
+    h = intestazione(null) + `<div class="err" role="alert"><h2>${quota ? 'Quota gratuita quasi finita' : 'Dati non arrivati'}</h2><p>${esc(S.errore.message || S.errore)}</p><p>${quota ? 'Il motore si ferma prima dei limiti di Open-Meteo per non farti bloccare.' : 'Controlla la connessione: se la scheda era già stata aperta, si vedono gli ultimi dati salvati.'}</p><button class="btn pri" id="bRiprova">Riprova</button></div>`;
+    $('#view').innerHTML = h; collegaScheda(); return;
+  }
+  if (!S.v) {
+    h = intestazione(null) + `<section class="sec" style="margin-top:22px"><div class="loadline"><span class="spin"></span>Scarico 19 modelli, scenari e storico… circa 55 chiamate della quota gratuita.</div><div class="syn" style="margin-top:16px">${'<div class="f"><div class="skel" style="width:45%"></div><div class="skel" style="height:26px;width:65%"></div><div class="skel"></div></div>'.repeat(6)}</div><div class="skel" style="height:260px;margin-top:24px"></div></section>`;
+    $('#view').innerHTML = h; collegaScheda(); return;
+  }
+  const d = MR.scheda.giorno(S.l, S.v, S.rel);
+  S.rel = d.giorno.rel;
+  h = intestazione(d) + striscia(d);
+  if (d.vecchio) h = `<div class="banner l-nota" role="status">${ic('i-info', 20)}<div><b>Senza rete.</b> Stai vedendo i dati salvati alle ${ora(d.scaricata)}${d.motivo ? '' : ''}. Riapri la scheda quando torna la connessione.</div></div>` + h;
+  if (d.errori.length) h += `<div class="banner l-nota" role="status" style="margin-top:14px">${ic('i-info', 20)}<div><b>Alcuni dati non sono arrivati</b> (${esc(d.errori.map(x => x.split(':')[0]).join(', '))}). La scheda si riscarica da sola tra 2 minuti: riaprila più tardi.</div></div>`;
+  const g = d.giorno;
+  if (g.rel < 0) h += passato(d);
+  else if (g.rel > MR.scheda.ULTIMO_DETTAGLIATO) h += giornaliero(d);
+  else h += dettagliato(d);
+  h += `<section class="sec"><h2>Dettaglio per esperti</h2>${esperto(d)}<p class="cap" style="margin-top:18px">${FONTI(d)}</p></section>`;
+  $('#view').innerHTML = h;
+  collegaScheda(d);
+}
+const riga = (d, k) => d.gita.find(x => x.k === k);
+function fat(n, v, s, th, l, extra) { return `<div class="f"><div class="n"><span>${n}</span>${badge(l)}</div><div class="v num ${v === null ? 'muted' : ''}">${v === null ? '–' : v}</div><div class="s">${s || ''}</div><div class="th">${th || ''}</div>${extra || ''}</div>`; }
+function tileFinestra(d) {
+  const g = d.giorno, r = riga(d, 'finestra');
+  if (!r) return fat('Finestra di bel tempo', null, 'non calcolata per questo giorno', '', '');
+  const m = g.finestraMigliore, altre = (g.finestre || []).filter(f => f !== m && (!m || f.da !== m.da));
+  const s = !m ? 'nessuna ora sotto tutte le soglie' : m.ore === 24 ? 'nessuna soglia superata' : (g.finestraDopo.length ? r.nota.replace(/^[^,]*,\s*/, '') : 'fino a fine giornata') + (altre.length ? ' · anche ' + altre.map(f => hh(f.da) + '–' + hh(f.a)).join(', ') : '');
+  const so = MR.previsione.SOGLIE_FINESTRA;
+  return fat('Finestra di bel tempo', !m ? 'Nessuna' : m.ore === 24 ? 'Tutto il giorno' : `${hh(m.da)}–${hh(m.a)}`, s,
+    `pioggia e temporali sotto ${so.pioggia}%, vento sotto ${so.vento} km/h, visibilità oltre ${so.visibilita / 1000} km`, !m ? 'nota' : '');
+}
+function tileTemporali(d) {
+  const g = d.giorno, r = riga(d, 'temporali');
+  if (!ok(g.probTemporale)) return fat('Temporali', null, 'dato non disponibile', '', '');
+  const lv = r ? DAL_MOTORE[r.livello] || '' : '';
+  const s = ok(g.temporaliDa) ? `rischio dalle ${hh(g.temporaliDa)}:00${ok(g.temporaliPicco) && g.temporaliPicco !== g.temporaliDa ? ', più alto verso le ' + hh(g.temporaliPicco) + ':00' : ''}` : (r ? maiusc(r.valori.giudizio) : '');
+  const cape = ok(g.capeMax) && g.capeMax > 1000 ? ` · CAPE ${mig(g.capeMax)}` : '';
+  return fat('Temporali', `${n0(g.probTemporale)}<small>%</small>`, s + cape, 'famiglie di modelli che li vedono · soglie 20% e 40%', lv);
+}
+function tileVento(d) {
+  const g = d.giorno, r = riga(d, 'vento'), l = S.l;
+  if (!r) return fat('Vento', null, 'dato non disponibile', '', '');
+  const lv = l.e ? lvV(g.vMax) : (DAL_MOTORE[r.livello] || lvV(g.rMax) || '');
+  return fat(l.e ? 'Vento in quota' : 'Vento', `${n0(g.vMax)}<small> km/h</small>`,
+    `${r.valori.dir ? 'da ' + dirL(ROSA.indexOf(r.valori.dir) * 45) : ''}${l.e ? ' · raffiche in quota non disponibili' : ok(g.rMax) ? ' · raffiche ' + n0(g.rMax) + ' km/h' : ''}`,
+    (l.e ? 'stima alla quota del posto (aria libera)' : 'a 10 m dal suolo') + ' · soglie 30/50/70', lv);
+}
+function tileZero(d) {
+  const g = d.giorno, q = d.quota;
+  if (!ok(g.ztMin)) return fat('Zero termico', null, 'dato non disponibile', '', '');
+  const s = !ok(q) ? '' : g.ztMin > q ? (ok(g.tmin) && g.tmin < 0 ? 'sopra il posto, ma al suolo di notte si gela (aria fredda che ristagna)' : 'sempre sopra il posto: niente gelo notturno') : g.ztMax < q ? 'sempre sotto il posto: si gela tutto il giorno' : 'scende sotto il posto: rigelo';
+  return fat('Zero termico', `${mig(g.ztMin)}–${mig(g.ztMax)}<small> m</small>`, s, 'ICON e GFS, ora per ora', '');
+}
+function tilePercepita(d) {
+  const g = d.giorno, r = riga(d, 'percepita');
+  if (!ok(g.taMin)) return fat('Temperatura percepita', null, 'dato non disponibile', '', '');
+  const diff = ok(g.tmax) && ok(g.taMax) ? Math.round(g.tmax - g.taMax) : null;
+  return fat('Temperatura percepita', `${n0(g.taMin)}° / ${n0(g.taMax)}°`, r && r.nota ? r.nota : diff > 1 ? `vento e umidità la fanno sembrare ${diff}° più fredda` : 'vicina a quella vera',
+    'stima ±2–3° · soglie −15° e −25°', r ? DAL_MOTORE[r.livello] || '' : '');
+}
+function tilePioggia(d) {
+  const g = d.giorno, p = ok(g.prob1mm) ? g.prob1mm : g.giornata.prob;
+  return fat('Pioggia', `${n1(g.mm)}<small> mm</small>`, ok(p) ? `probabilità di almeno 1 mm: ${n0(p)}%` : '', ok(g.prob1mm) ? 'ensemble ECMWF, 51 scenari' : 'media dei modelli', '');
+}
+function dettagliato(d) {
+  const g = d.giorno;
+  const nomeGiorno = g.rel === 0 ? 'Oggi, ' + giornoLungo(g.data) : maiusc(giornoLungo(g.data));
+  let h = `<section class="sec" style="margin-top:22px"><div class="sech"><h2>Sintesi per la gita</h2><span class="cap">${nomeGiorno} · fattori e soglie, la decisione resta tua</span></div>
+  <div class="synwrap"><div class="syn">${tileFinestra(d)}${tileTemporali(d)}${tileVento(d)}${tileZero(d)}${tilePercepita(d)}${d.montagna ? `<div class="f" id="tVal"><div class="n"><span>Valanghe</span></div><div class="skel" style="height:26px;width:60%"></div><div class="s cap">bollettino in arrivo…</div></div>` : tilePioggia(d)}</div>
+  ${profilo(d)}</div>
+  ${d.montagna ? `<div class="disc">${ic('i-info', 20)}<span>Non sostituisce il bollettino valanghe, i bollettini meteo di montagna e la valutazione sul posto. Questi sono fattori e soglie: la decisione resta tua.</span></div>` : ''}</section>`;
+  const luce = d.luce;
+  h += `<section class="sec"><div class="sech"><h2>Ora per ora</h2><span class="cap">${S.l.e ? 'alla quota del posto (aria libera)' : 'al suolo'} · media per famiglie di modelli · passa sopra un'ora per il dettaglio</span></div>${timeline(d)}
+  <div class="legend"><span><i class="sw" style="background:var(--mr-window)"></i>finestra di bel tempo</span><span><svg width="22" height="10" aria-hidden="true"><path d="M1 5h20" stroke="var(--mr-data-temp)" stroke-width="2"/></svg> temperatura</span><span><svg width="22" height="10" aria-hidden="true"><path d="M1 5h20" stroke="var(--mr-data-feel)" stroke-width="2" stroke-dasharray="4 3"/></svg> percepita</span><span><i class="sw" style="background:var(--mr-night)"></i>buio${luce ? ` · alba ${luce.alba}, tramonto ${luce.tramonto}` : ''}</span><span>○ △ ■ soglia superata</span></div></section>`;
+  return h;
+}
+function profilo(d) {
+  const g = d.giorno;
+  if (!ok(g.ztMin) || !ok(d.quota)) return '<div></div>';
+  return `<figure class="prof" style="margin:0"><div class="cap" style="font-weight:500;color:var(--mr-ink-2)">Profilo di quota</div><div class="fig" id="prof"></div><figcaption class="cap">Zero termico del giorno rispetto alla quota del posto</figcaption></figure>`;
+}
+function disegnaProfilo(d) {
+  const el = $('#prof'); if (!el) return;
+  const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
+  const g = d.giorno, q = d.quota, zMin = g.ztMin, zMax = g.ztMax;
+  const lo = Math.max(0, Math.floor((Math.min(q, zMin) - 600) / 500) * 500), hi = Math.ceil((Math.max(q, zMax) + 400) / 500) * 500;
+  const y = m => 8 + (H - 16) * (1 - (m - lo) / (hi - lo)), ax = 44, passo = hi - lo > 3000 ? 1000 : 500;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Zero termico tra ${mig(zMin)} e ${mig(zMax)} metri; il posto è a ${mig(q)} metri">`;
+  for (let m = lo; m <= hi; m += passo) s += `<line x1="${ax}" x2="${W}" y1="${y(m)}" y2="${y(m)}" stroke="var(--mr-line-soft)"/><text x="${ax - 6}" y="${y(m) + 4}" text-anchor="end" font-size="11" fill="var(--mr-ink-3)">${mig(m)}</text>`;
+  // sagoma generica: serve solo a dare l'idea del pendio, il punto nero è il posto
+  const xp = ax + (W - ax) * .62;
+  s += `<path d="M${ax} ${H - 8} L${ax + (W - ax) * .25} ${y(lo + (q - lo) * .45)} L${ax + (W - ax) * .45} ${y(lo + (q - lo) * .7)} L${xp} ${y(q)} L${ax + (W - ax) * .85} ${y(lo + (q - lo) * .75)} L${W} ${y(lo + (q - lo) * .6)} L${W} ${H - 8}Z" fill="var(--mr-sunken)" stroke="var(--mr-ink-3)" stroke-width="1.2" stroke-linejoin="round"/>`;
+  const hb = Math.max(2, y(zMin) - y(zMax));
+  s += `<rect x="${ax}" y="${y(zMax)}" width="${W - ax}" height="${hb}" fill="var(--mr-accent-tint)" opacity=".85"/><line x1="${ax}" x2="${W}" y1="${y(zMin)}" y2="${y(zMin)}" stroke="var(--mr-accent)" stroke-width="2" stroke-dasharray="5 3"/><text x="${ax + 6}" y="${Math.max(14, y(zMax) - 5)}" font-size="12" font-weight="600" fill="var(--mr-accent-ink)">0 °C ${mig(zMin)}–${mig(zMax)} m</text>`;
+  s += `<circle cx="${xp}" cy="${y(q)}" r="5" fill="var(--mr-ink)" stroke="var(--mr-surface)" stroke-width="1.5"/><text x="${xp}" y="${y(q) - 10}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--mr-ink-2)">posto ${mig(q)} m</text>`;
+  el.innerHTML = s + '</svg>';
+}
+let curOre = null, curFin = null;
+function timeline(d) {
+  const O = d.ore, N = O.length, g = d.giorno;
+  curOre = O; curFin = g.finestre || [];
+  const now = d.adesso && g.rel === 0 ? O.findIndex(o => o.tempo === d.adesso.tempo) : -1;
+  const lv = (l, t) => l ? `<span class="lv l-${l}">${LVSYM[l] === '○' ? '' : LVSYM[l]}${t}</span>` : `<span>${t}</span>`;
+  const na = '<span class="na">–</span>';
+  const row = (lab, sub, f, alto) => `<div class="lab">${lab}${sub ? `<small>${sub}</small>` : ''}</div>${O.map((o, i) => `<div class="c" ${alto ? `style="height:${alto}px"` : ''}>${f(o, i)}</div>`).join('')}`;
+  let bg = O.map((o, i) => o.notte ? `<div class="bgc n" style="left:calc(var(--mr-col-label) + ${i}*var(--mr-col));width:var(--mr-col)"></div>` : '').join('');
+  if (now >= 0) bg += `<div class="bgc now" style="left:calc(var(--mr-col-label) + ${now}*var(--mr-col));width:var(--mr-col)"></div>`;
+  const wseg = curFin.map(w => `<div class="wseg ${w.ore < 3 ? 'ww' : ''}" style="left:calc(${w.da}*var(--mr-col) + 3px);width:calc(${w.ore}*var(--mr-col) - 6px)" title="Finestra ${hh(w.da)}–${hh(w.a)}">${w.ore >= 3 ? 'Finestra ' + hh(w.da) + '–' + hh(w.a) : ''}</div>`).join('');
+  const esposto = S.l.e, raff = !esposto && O.some(o => ok(o.R));
+  return `<div class="tlw"><div class="tl" id="tl" tabindex="0" aria-label="Tabella ora per ora, scorre in orizzontale"><div class="tlg" id="tlg" style="grid-template-columns:var(--mr-col-label) repeat(${N},var(--mr-col))">${bg}<div class="hov" id="hov"></div>
+  <div class="lab">Ora</div>${O.map((o, i) => `<div class="c hr ${i === now ? 'now' : ''}">${hh(o.h)}</div>`).join('')}
+  <div class="lab">Finestra<small>bel tempo</small></div><div class="full" style="height:34px">${wseg || '<span class="cap" style="position:absolute;left:10px;top:8px">nessuna ora sotto tutte le soglie</span>'}</div>
+  ${row('Cielo', '', o => gl(o.simbolo, 26, o.notte), 40)}
+  <div class="lab">Temperatura<small>°C, vera e percepita</small></div><div class="full"><div class="chart" id="cT" style="height:120px"></div></div>
+  ${row('Temperatura', '°C', o => ok(o.T) ? `<span class="val">${n0(ok(o.Tc) ? o.Tc : o.T)}</span>` : na)}
+  ${row('Percepita', '°C', o => ok(o.TA) ? lv(lvTA(o.TA), n0(o.TA)) : na)}
+  <div class="lab">Pioggia<small>probabilità %</small></div><div class="full"><div class="chart" id="cP" style="height:56px"></div></div>
+  ${row('Pioggia', 'mm', o => ok(o.P) ? (o.P >= 0.1 ? `<span>${n1(o.P)}</span>` : '<span class="na">0</span>') : na)}
+  ${row('Temporali', '%', o => ok(o.TS) ? lv(lvTS(o.TS), n0(o.TS)) : na)}
+  ${row(esposto ? 'Vento in quota' : 'Vento', 'km/h', o => ok(o.V) ? `${lv(lvV(o.V), n0(o.V))}${freccia(o.DIR, 12)}` : na, 44)}
+  ${raff ? row('Raffiche', 'km/h', o => ok(o.R) ? lv(lvV(o.R), n0(o.R)) : na) : ''}
+  ${row('Zero termico', 'm', o => ok(o.ZT) ? `<span class="cap num">${mig(o.ZT)}</span>` : na)}
+  ${row('Nuvole', '%', o => ok(o.C) ? n0(o.C) : na)}
+  ${row('Visibilità', 'km', o => ok(o.VIS) ? lv(lvVIS(o.VIS), o.VIS >= 10000 ? n0(o.VIS / 1000) : n1(o.VIS / 1000)) : na)}
+  </div></div><div class="tip" id="tip" role="status"></div></div>`;
+}
+function disegnaGrafici() {
+  const O = curOre, cT = $('#cT'), cP = $('#cP'); if (!O || !cT) return;
+  const N = O.length, Wd = cT.clientWidth, Ht = cT.clientHeight, col = Wd / N;
+  const T = O.map(o => ok(o.Tc) ? o.Tc : o.T), TA = O.map(o => o.TA);
+  const tutti = T.concat(TA).filter(ok); if (!tutti.length) return;
+  const lo = Math.floor(Math.min(...tutti) / 5) * 5 - 1, hi = Math.ceil(Math.max(...tutti) / 5) * 5 + 1, y = v => 8 + (Ht - 16) * (1 - (v - lo) / (hi - lo)), x = h => col * h + col / 2;
+  const Tv = T.filter(ok), TAv = TA.filter(ok);
+  let s = `<svg width="${Wd}" height="${Ht}" role="img" aria-label="Temperatura da ${n0(Math.min(...Tv))} a ${n0(Math.max(...Tv))} gradi${TAv.length ? ', percepita da ' + n0(Math.min(...TAv)) + ' a ' + n0(Math.max(...TAv)) : ''}">`;
+  for (let v = Math.ceil(lo / 5) * 5; v <= hi; v += 5) s += `<line x1="0" x2="${Wd}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? 'var(--mr-ink-3)' : 'var(--mr-line-soft)'}" ${v === 0 ? 'stroke-dasharray="2 3"' : ''}/><text x="4" y="${y(v) - 3}" font-size="11" fill="var(--mr-ink-3)">${n0(v)}°</text>`;
+  const path = a => { let p = '', su = false; a.forEach((v, h) => { if (!ok(v)) { su = false; return; } p += (su ? 'L' : 'M') + x(h).toFixed(1) + ' ' + y(v).toFixed(1); su = true; }); return p; };
+  s += `<path d="${path(TA)}" fill="none" stroke="var(--mr-data-feel)" stroke-width="2" stroke-dasharray="5 4"/><path d="${path(T)}" fill="none" stroke="var(--mr-data-temp)" stroke-width="2"/>`;
+  const iM = T.indexOf(Math.max(...Tv));
+  s += `<circle cx="${x(iM)}" cy="${y(T[iM])}" r="4" fill="var(--mr-data-temp)" stroke="var(--mr-surface)" stroke-width="2"/><text x="${Math.min(Wd - 30, Math.max(30, x(iM)))}" y="${y(T[iM]) - 9}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--mr-ink)">max ${n0(T[iM])}°</text>`;
+  if (TAv.length) { const im = TA.indexOf(Math.min(...TAv)); s += `<circle cx="${x(im)}" cy="${y(TA[im])}" r="4" fill="var(--mr-data-feel)" stroke="var(--mr-surface)" stroke-width="2"/><text x="${x(im) > Wd - 120 ? x(im) - 6 : x(im) + 6}" y="${Math.min(Ht - 4, y(TA[im]) + 18)}" text-anchor="${x(im) > Wd - 120 ? 'end' : 'start'}" font-size="12" font-weight="600" fill="var(--mr-accent-ink)">percepita ${n0(TA[im])}°</text>`; }
+  cT.innerHTML = s + '</svg>';
+  const Hp = cP.clientHeight, yp = v => Hp - 4 - (Hp - 18) * v / 100, P = O.map(o => o.prob);
+  const pv = P.filter(ok);
+  let p = `<svg width="${Wd}" height="${Hp}" role="img" aria-label="${pv.length ? 'Probabilità di pioggia massima ' + n0(Math.max(...pv)) + ' per cento' : 'Probabilità di pioggia non disponibile'}"><line x1="0" x2="${Wd}" y1="${Hp - 4}" y2="${Hp - 4}" stroke="var(--mr-line)"/>`;
+  P.forEach((v, h) => { if (!ok(v) || v < 1) return; const bx = col * h + col * .22, bw = col * .56, top = yp(v), bh = Hp - 4 - top; p += `<path d="M${bx} ${Hp - 4}V${top + Math.min(4, bh)}q0-4 4-4h${bw - 8}q4 0 4 4V${Hp - 4}z" fill="var(--mr-data-rain)"/>`; if (v >= 30) p += `<text x="${bx + bw / 2}" y="${top - 3}" text-anchor="middle" font-size="11" fill="var(--mr-ink-2)">${n0(v)}</text>`; });
+  cP.innerHTML = p + '</svg>';
+}
+function sopra(e) {
+  const tl = $('#tl'), g = $('#tlg'), hov = $('#hov'), tip = $('#tip'); if (!tl || !curOre) return;
+  const lab = g.querySelector('.lab').offsetWidth, N = curOre.length, col = (g.offsetWidth - lab) / N;
+  const rect = tl.getBoundingClientRect(), rx = e.clientX - rect.left + tl.scrollLeft - lab, i = Math.floor(rx / col);
+  if (rx < 0 || i < 0 || i >= N || e.clientX - rect.left < lab) { hov.style.display = 'none'; tip.style.display = 'none'; return; }
+  const o = curOre[i]; hov.style.display = 'block'; hov.style.left = (lab + i * col) + 'px';
+  const fx = { pioggia: 'pioggia', temporali: 'temporali', vento: 'vento', visibilita: 'visibilità' };
+  tip.innerHTML = `<b>${hh(o.h)}:00 · ${esc(nomeSimbolo(o.simbolo))}</b>${o.F ? ' · <span style="color:#9fd3b0">in finestra</span>' : o.FX && o.FX.length ? ' · fuori per ' + o.FX.map(x => fx[x]).join(', ') : ''}<dl>
+  <dt>Temperatura</dt><dd>${n0(ok(o.Tc) ? o.Tc : o.T)}°</dd><dt>Percepita</dt><dd>${n0(o.TA)}°</dd><dt>Pioggia</dt><dd>${ok(o.prob) ? n0(o.prob) + '% · ' : ''}${n1(o.P)} mm</dd><dt>Temporali</dt><dd>${n0(o.TS)}%</dd>
+  <dt>${S.l.e ? 'Vento in quota' : 'Vento'}</dt><dd>${n0(o.V)} km/h ${dirS(o.DIR)}</dd>${ok(o.R) && !S.l.e ? `<dt>Raffiche</dt><dd>${n0(o.R)} km/h</dd>` : ''}<dt>Zero termico</dt><dd>${mig(o.ZT)} m</dd><dt>Visibilità</dt><dd>${ok(o.VIS) ? n1(o.VIS / 1000) + ' km' : '–'}</dd></dl>`;
+  tip.style.display = 'block';
+  const wr = $('.tlw').getBoundingClientRect(); let lx = e.clientX - wr.left + 16; if (lx + 230 > wr.width) lx = e.clientX - wr.left - 246;
+  tip.style.left = Math.max(0, lx) + 'px'; tip.style.top = Math.max(0, e.clientY - wr.top - 40) + 'px';
+}
+function giornaliero(d) {
+  const g = d.giorno, p = ok(g.prob1mm) ? g.prob1mm : g.giornata.prob;
+  const aff = g.affidabilita, lvA = aff === 'bassa' ? 'nota' : '';
+  return `<section class="sec" style="margin-top:22px"><div class="sech"><h2>${maiusc(giornoLungo(g.data))} · previsione del giorno</h2><span class="cap">oltre dopodomani l'ora esatta è poco sicura: solo valori giornalieri</span></div>
+  <div class="syn">${fat('Temperatura', `${n0(g.tmax)}° / ${n0(g.tmin)}°`, S.l.e ? 'alla quota del posto' : 'al suolo', 'media per famiglie', '')}
+  ${fat('Pioggia di almeno 1 mm', ok(p) ? `${n0(p)}<small>%</small>` : null, `${n1(g.mm)} mm in media`, ok(g.prob1mm) ? 'ensemble ECMWF, 51 scenari' : 'media dei modelli', '')}
+  ${fat('Affidabilità', aff ? maiusc(aff) : null, ok(g.scarto) ? `le famiglie differiscono di ${n1(g.scarto)}°` : '', 'alta sotto 1,5°, bassa sopra 3°', lvA)}
+  ${tileTemporali(d)}${tileVento(d)}${tileZero(d)}</div></section>`;
+}
+function passato(d) {
+  const g = d.giorno;
+  return `<section class="sec" style="margin-top:22px"><div class="sech"><h2>${maiusc(giornoLungo(g.data))} · com'è andata</h2><span class="cap">misure della stazione dove c'è, altrimenti ricostruzione del servizio</span></div>
+  <div class="scroll"><table class="t"><thead><tr><th></th><th>Min</th><th>Max</th><th>Pioggia</th></tr></thead><tbody><tr><td>Ricostruito ${S.l.e ? 'alla quota del posto' : 'al posto'}</td><td>${n0(g.tmin)}°</td><td>${n0(g.tmax)}°</td><td>${n1(g.mm)} mm</td></tr><tr id="rStaz"><td colspan="4" class="cap">Cerco una stazione vicina…</td></tr></tbody></table></div></section>`;
+}
+function esperto(d) {
+  const g = d.giorno, F = d.famiglie.filter(f => ok(f.min));
+  const lo = Math.floor(Math.min(...F.map(f => f.min), 0)) - 1, hi = Math.ceil(Math.max(...F.map(f => f.max), 1)) + 1, pc = v => (v - lo) / (hi - lo) * 100;
+  const ep = d.errori_provati, c = d.corretto;
+  let corr = 'Nessuna correzione: si mostra la media dei modelli.';
+  if (c) corr = `${c.daStazione ? 'Corretta con la stazione' : 'Minima e massima corrette con le misure di'} <b>${esc(c.stazione)}</b>: massima ${n0(c.tmax)}°, minima ${n0(c.tmin)}° (media dei modelli ${n0(g.tmax)}° / ${n0(g.tmin)}°).`;
+  if (ep && ep.min) corr += ` Negli ultimi ${ep.giorni} giorni, con ${ep.anticipo} ${ep.anticipo === 1 ? 'giorno' : 'giorni'} di anticipo, l'errore medio sulla massima è stato ${n1(ep.max.corretta)}° con la correzione e ${n1(ep.max.semplice)}° con la media semplice.`;
+  else if (ep && ep.ora) corr += ` Errore medio ora per ora: ${n1(ep.ora.corretta)}° con la correzione, ${n1(ep.ora.semplice)}° con la media semplice.`;
+  const altri = d.gita.filter(r => !['finestra', 'vento', 'percepita', 'temporali', 'zero'].includes(r.k));
+  const st = d.storico;
+  return `<details open><summary><h3>Affidabilità e modelli</h3><span class="r">${g.affidabilita || '–'}${ok(g.scarto) ? ' · famiglie entro ' + n1(g.scarto) + '°' : ''}</span></summary><div class="dbody"><div class="scroll"><table class="t"><thead><tr><th>Famiglia</th><th>Modelli</th><th>Min</th><th style="width:40%;text-align:left">Escursione del giorno</th><th>Max</th></tr></thead><tbody>${F.map(f => `<tr><td>${esc(f.nome)}</td><td>${f.modelli}</td><td>${n0(f.min)}°</td><td><div class="rng"><i style="left:${pc(f.min)}%;width:${Math.max(1, pc(f.max) - pc(f.min))}%"></i></div></td><td>${n0(f.max)}°</td></tr>`).join('')}</tbody></table></div>
+  <p class="cap">${d.modelli.quanti} modelli in ${d.modelli.famiglie} famiglie${d.modelli.ensemble ? ' · ensemble ECMWF ' + d.modelli.ensemble + ' scenari' : ''}: ${esc(d.modelli.nomi.map(nomeModello).join(', '))}.</p></div></details>
+  <details><summary><h3>Temperatura corretta</h3><span class="r">${c && !c.uguale ? 'corretta ' + n0(c.tmax) + '° · media ' + n0(g.tmax) + '°' : c ? 'uguale alla media' : 'non disponibile'}</span></summary><div class="dbody"><p style="margin:0">${corr}</p></div></details>
+  ${altri.length ? `<details><summary><h3>Altri valori del giorno</h3><span class="r">${altri.length} voci</span></summary><div class="dbody scroll"><table class="t"><tbody>${altri.map(r => `<tr><td>${esc(r.nome)}</td><td style="text-align:left">${valoreGita(r)}</td><td style="text-align:left;white-space:normal">${r.livello ? badge(DAL_MOTORE[r.livello]) + ' ' : ''}<span class="cap">${esc(r.nota)}</span></td></tr>`).join('')}</tbody></table></div></details>` : ''}
+  ${d.montagna ? `<details id="dVal"><summary><h3>Valanghe</h3><span class="r" id="rVal">in arrivo…</span></summary><div class="dbody" id="bVal"></div></details>` : ''}
+  <details id="dStaz"><summary><h3>Stazione vicina</h3><span class="r" id="rStazS">in arrivo…</span></summary><div class="dbody" id="bStaz"></div></details>
+  ${st ? `<details><summary><h3>Com'è andata</h3><span class="r">ultimi 3, 7, 14, 30 giorni</span></summary><div class="dbody scroll"><table class="t"><thead><tr><th>Periodo</th><th>Giorni di pioggia</th><th>mm</th><th>Ore di sole</th><th>Min media</th><th>Max media</th><th>Raffica max</th></tr></thead><tbody>${st.periodi.map(p => `<tr><td>${p.giorni} giorni</td><td>${p.giorniPioggia}</td><td>${n0(p.mm)}</td><td>${n0(p.oreSole)}</td><td>${n0(p.mediaMin)}°</td><td>${n0(p.mediaMax)}°</td><td>${ok(p.rafficaMax) ? n0(p.rafficaMax) + ' km/h' : '–'}</td></tr>`).join('')}</tbody></table><p class="cap">Ricostruzione del servizio (non misure), al posto.</p></div></details>` : ''}`;
+}
+function valoreGita(r) {
+  const v = r.valori;
+  switch (r.k) {
+    case 'neve': return [v.frescaCm > 0.5 ? n0(v.frescaCm) + ' cm fresca' : '', ok(v.quotaNeve) ? 'quota neve ' + mig(v.quotaNeve) + ' m' : '', ok(v.mantoCm) ? 'al suolo ' + n0(v.mantoCm) + ' cm' : ''].filter(Boolean).join(' · ') || '–';
+    case 'rigelo': return 'sì';
+    case 'gelo': return 'tutto il giorno';
+    case 'visibilita': return ok(v.metri) ? (v.metri >= 10000 ? 'oltre 10 km' : n1(v.metri / 1000) + ' km') : '–';
+    case 'sole': return n1(v.ore) + ' ore' + (v.luce ? ` · alba ${v.luce.alba}, tramonto ${v.luce.tramonto}` : '');
+    case 'uv': return n0(v.max);
+    case 'mare': return 'onde fino a ' + n1(v.ondeMax) + ' m' + (ok(v.acqua) ? ' · acqua ' + n0(v.acqua) + '°' : '');
+    default: return '';
+  }
+}
+async function caricaValanghe(d) {
+  if (!d.montagna) return;
+  const vista = vistaAttuale, rel = S.rel;
+  let vl, errore = null;
+  try { vl = await MR.scheda.valanghePosto(S.l, S.v, d.giorno); } catch (e) { errore = e; }
+  if (vista !== vistaAttuale || rel !== S.rel) return;
+  const t = $('#tVal'), r = $('#rVal'), b = $('#bVal');
+  const link = '<a href="https://avalanches.org">bollettino ufficiale EAWS</a>';
+  let v = null, s = '', th = link, lv = '', rr = '', bb = '';
+  if (errore) { v = 'Non arrivato'; s = 'Bollettino EAWS non raggiungibile.'; th = 'riapri la scheda più tardi · ' + link; rr = 'non arrivato'; bb = 'Il bollettino EAWS non ha risposto. ' + link; }
+  else if (!vl) { const fuori = d.giorno.rel !== 0 && d.giorno.rel !== 1; v = fuori ? 'Solo oggi e domani' : 'Zona non nota'; s = fuori ? 'il bollettino EAWS copre solo oggi e domani' : 'questo punto non è collegato a una zona valanghe: cerca la cima o il paese più vicino'; rr = 'non disponibile'; bb = s + '. ' + link; }
+  else if (vl.link && !vl.zona) { v = 'Fuori Italia'; s = 'il motore legge solo le zone italiane'; rr = 'solo collegamento'; bb = 'Consulta il ' + link + '.'; }
+  else if (!vl.grado) { v = 'Non emesso'; s = 'nessun bollettino oggi per la zona ' + esc(vl.zona); rr = 'non emesso'; bb = 'Zona ' + esc(vl.zona) + ': nessun grado pubblicato. ' + link; }
+  else { v = `${vl.grado}<small> ${esc(vl.nome)}</small>`; s = 'grado massimo della zona ' + esc(vl.zona); lv = vl.grado >= 4 ? 'all' : vl.grado === 3 ? 'att' : vl.grado === 2 ? 'nota' : ''; rr = 'grado ' + vl.grado + ' · ' + vl.nome; bb = `Zona ${esc(vl.zona)}: grado massimo ${vl.grado} (${esc(vl.nome)}). Il motore legge solo il grado massimo: problemi valanghivi, quote ed esposizioni sono nel ${link}.`; }
+  if (t) t.outerHTML = fat('Valanghe', v, s, th, lv).replace('<div class="f">', '<div class="f" id="tVal">');
+  if (r) r.textContent = rr;
+  if (b) b.innerHTML = `<p style="margin:0">${bb}</p>`;
+}
+async function caricaStazione(d) {
+  const vista = vistaAttuale, rel = S.rel;
+  let st, errore = null;
+  try { st = await MR.scheda.stazione(S.l, S.v); } catch (e) { errore = e; }
+  if (vista !== vistaAttuale || rel !== S.rel) return;
+  const r = $('#rStazS'), b = $('#bStaz'), rp = $('#rStaz');
+  if (errore || !st) {
+    const t = errore ? 'Misure della stazione non arrivate.' : 'Nessuna stazione adatta vicino a questo posto.';
+    if (r) r.textContent = errore ? 'non arrivata' : 'nessuna';
+    if (b) b.innerHTML = `<p style="margin:0">${t}</p>`;
+    if (rp) rp.innerHTML = `<td colspan="4" class="cap">${t}</td>`;
+    return;
+  }
+  if (r) r.textContent = st.stazione + ' · ' + n0(st.km) + ' km';
+  if (b) b.innerHTML = `<div class="scroll"><table class="t"><thead><tr><th>Giorno</th><th>Min misurata</th><th>Max misurata</th><th>Pioggia misurata</th><th>Min ricostruita</th><th>Max ricostruita</th></tr></thead><tbody>${st.giorni.map(x => `<tr><td>${giornoBreve(x.data)}</td><td>${n0(x.misurata.tmin)}°</td><td>${n0(x.misurata.tmax)}°</td><td>${ok(x.misurata.mm) ? n1(x.misurata.mm) + ' mm' : '–'}</td><td>${n0(x.ricostruita.tmin)}°</td><td>${n0(x.ricostruita.tmax)}°</td></tr>`).join('')}</tbody></table></div>
+  <p class="cap">${esc(st.stazione)}${ok(st.quota) ? ', ' + mig(st.quota) + ' m' : ''}, a ${n0(st.km)} km${st.descrizione ? ' · ' + esc(st.descrizione) : ''}. ${st.usataPerCorreggere ? 'Usata per correggere la previsione' : 'Non corregge la previsione'}: ${esc(st.motivo)}.</p>`;
+  if (rp) { const x = st.giorni.find(y => y.data === d.giorno.data); rp.innerHTML = x ? `<td>Misurato a ${esc(st.stazione)}${ok(st.quota) ? ' (' + mig(st.quota) + ' m)' : ''}</td><td>${n0(x.misurata.tmin)}°</td><td>${n0(x.misurata.tmax)}°</td><td>${ok(x.misurata.mm) ? n1(x.misurata.mm) + ' mm' : '–'}</td>` : `<td colspan="4" class="cap">Nessuna misura di ${esc(st.stazione)} per questo giorno.</td>`; }
+}
+function collegaScheda(d) {
+  const bp = $('#bPref'), bc = $('#bConf'), br = $('#bRiprova');
+  if (bp) bp.onclick = () => { MR.preferiti.cambia(S.l); const on = MR.preferiti.contiene(S.l); bp.outerHTML = `<button class="btn ${on ? 'on' : ''}" id="bPref" aria-pressed="${on}">${ic(on ? 'i-stellap' : 'i-stella', 18)}${on ? 'Nei preferiti' : 'Aggiungi ai preferiti'}</button>`; annuncia(on ? 'Aggiunto ai preferiti' : 'Tolto dai preferiti'); collegaScheda(d); };
+  if (bc) bc.onclick = () => { MR.confronto.cambia(S.l); const on = MR.confronto.contiene(S.l); bc.outerHTML = `<button class="btn ${on ? 'on' : ''}" id="bConf" aria-pressed="${on}">${ic('i-conf', 18)}${on ? 'Nel confronto' : 'Confronta'}</button>`; annuncia(on ? 'Aggiunto al confronto' : 'Tolto dal confronto'); collegaScheda(d); };
+  if (br) br.onclick = () => { S.v = null; vScheda(S.codice); };
+  if (!d) return;
+  const days = $('#days');
+  if (days) {
+    days.onclick = e => { const b = e.target.closest('[data-day]'); if (!b) return; S.rel = +b.dataset.day; const sl = days.scrollLeft; disegnaScheda(); const nd = $('#days'); if (nd) nd.scrollLeft = sl; $('[data-day="' + S.rel + '"]')?.focus({ preventScroll: true }); };
+    if (!collegaScheda.giaScorso) { const sel = days.querySelector('[aria-pressed=true]'); if (sel) days.scrollLeft = Math.max(0, sel.offsetLeft - days.offsetLeft - 120); }
+  }
+  const tl = $('#tl');
+  if (tl) {
+    tl.addEventListener('mousemove', sopra);
+    tl.addEventListener('mouseleave', () => { $('#hov').style.display = 'none'; $('#tip').style.display = 'none'; });
+    const now = tl.querySelector('.hr.now');
+    if (now) tl.scrollLeft = Math.max(0, now.offsetLeft - 220);
+    else if (tl.clientWidth < tl.scrollWidth) { // senza "adesso": dall'inizio della finestra migliore o dalle 7
+      const col = (tl.scrollWidth - tl.querySelector('.lab').offsetWidth) / d.ore.length, m = d.giorno.finestraMigliore;
+      tl.scrollLeft = Math.max(0, (m && m.ore < 24 ? m.da : 7) * col - col / 2);
+    }
+  }
+  requestAnimationFrame(() => { disegnaGrafici(); disegnaProfilo(d); });
+  caricaValanghe(d);
+  caricaStazione(d);
+}
+
+// ------------------------------------------------ PREFERITI
+const P = { modifica: null, tolto: null, dialogo: null, meteo: new Map() };
+function vPreferiti() {
+  const L = MR.preferiti.tutti();
+  let h = `<div class="sech"><div><p class="cap" style="margin:0 0 4px">${L.length} ${L.length === 1 ? 'posto' : 'posti'} · salvati in questo browser</p><h1>Preferiti</h1></div><div class="acts">${L.length ? '<button class="btn" data-dlg="link">Porta sul telefono</button><button class="btn" data-dlg="esporta">Esporta</button>' : ''}<button class="btn" data-dlg="importa">Importa</button></div></div>`;
+  if (!L.length) h += `<div class="empty">${ic('i-stella', 40)}<h2>Nessun preferito</h2><p>Apri la scheda di una cima, di un rifugio o di un paese e premi <b>Aggiungi ai preferiti</b>. Li ritrovi qui e in Pianifica, con il meteo di oggi e domani.</p><div class="acts" style="justify-content:center"><a class="btn pri" href="#home">Cerca un posto</a><button class="btn" data-dlg="importa">Importa da un file</button></div></div>`;
+  else {
+    if (MR.preferiti.daRicordare()) h += `<div class="banner l-nota">${ic('i-info', 20)}<div style="flex:1"><b>Nessuna copia recente.</b> I preferiti vivono solo in questo browser: se cancelli i dati di navigazione spariscono.</div><button class="btn" data-dlg="esporta" style="min-height:36px;padding:4px 12px">Esporta ora</button></div>`;
+    h += `<ol class="pfl">${L.map((p, i) => {
+      const l = p.luogo;
+      return `<li class="pf"><div class="ord"><button class="ib" data-mvp="${esc(p.id)}" data-d="-1" aria-label="Sposta su ${esc(p.nome)}" ${i === 0 ? 'disabled' : ''}>▲</button><button class="ib" data-mvp="${esc(p.id)}" data-d="1" aria-label="Sposta giù ${esc(p.nome)}" ${i === L.length - 1 ? 'disabled' : ''}>▼</button></div>
+      <div class="pfn">${ic(iconaLuogo(l), 22)}<div style="flex:1">${P.modifica === p.id ? `<form data-ren="${esc(p.id)}" class="renf"><input id="rin" value="${esc(p.nome)}" maxlength="60" aria-label="Nuovo nome"><button class="btn pri" style="min-height:40px">Salva</button><button type="button" class="btn" data-canc="1" style="min-height:40px">Annulla</button></form>`
+        : `<a class="nm" href="${linkScheda(l)}">${esc(p.nome)}</a>${p.nome !== l.n ? `<div class="cap">${esc(l.n)}</div>` : ''}<div class="cap">${[ok(l.q) ? `<span class="num">${mig(l.q)} m</span>` : '', esc(l.r || '')].filter(Boolean).join(' · ')}</div>`}</div></div>
+      <div class="pfd" id="pfm${i}">${[0, 1].map(d => `<div class="mini"><span class="cap">${d ? 'Domani' : 'Oggi'}</span><div class="skel" style="width:48px;height:22px"></div></div>`).join('')}</div>
+      <div class="pfa"><button class="btn" data-ren1="${esc(p.id)}">Rinomina</button><button class="btn" data-del="${esc(p.id)}" aria-label="Togli ${esc(p.nome)}">Togli</button></div></li>`;
+    }).join('')}</ol>
+    <p class="cap">Oggi e domani: voto e temperature (corrette con una stazione dove c'è). I nomi che scegli valgono solo per te; sotto resta il nome originale.</p>`;
+  }
+  if (P.tolto) h += `<div class="toast" role="status">Tolto <b>${esc(P.tolto.nome)}</b> dai preferiti.<button data-undo="1">Annulla</button></div>`;
+  if (P.dialogo) h += dialogoPreferiti();
+  $('#view').innerHTML = h;
+  collegaPreferiti(L);
+  if (L.length) meteoPreferiti(L);
+}
+async function meteoPreferiti(L) {
+  const vista = vistaAttuale;
+  for (let i = 0; i < L.length; i++) {
+    let m = P.meteo.get(L[i].id);
+    if (!m || Date.now() - m.t > 30 * 60000) {
+      try { m = { t: Date.now(), d: await MR.preferiti.meteoDi(L[i].luogo) }; P.meteo.set(L[i].id, m); } catch (e) { m = null; }
+    }
+    if (vista !== vistaAttuale) return;
+    disegnaQuota();
+    const el = $('#pfm' + i); if (!el) continue;
+    const giorni = m && m.d.media ? m.d.media.filter(g => g.rel === 0 || g.rel === 1) : [];
+    if (!giorni.length) { el.innerHTML = '<span class="cap">dati non arrivati</span>'; continue; }
+    el.innerHTML = giorni.map(g => {
+      const ts = Math.max(0, ...g.fasce.filter(f => !f.notte).map(f => ok(f.temporale) ? f.temporale * 100 : 0)), lts = lvTS(ts);
+      const c = m.d.corretti && m.d.corretti[g.data];
+      return `<div class="mini"><span class="cap">${g.rel ? 'Domani' : 'Oggi'}</span><div style="display:flex;gap:6px;align-items:center">${gl(g.giornata.simbolo, 24)}<b class="num" style="font-size:20px">${ok(g.giornata.voto) ? g.giornata.voto : '–'}</b><span class="cap num">${n0(c && ok(c.tmax) ? c.tmax : g.tmax)}° / ${n0(c && ok(c.tmin) ? c.tmin : g.tmin)}°</span></div>${lts ? `<span class="badge l-${lts}" style="font-size:12px;padding:0 6px">${LVSYM[lts]} temporali</span>` : '<span class="cap">temporali poco probabili</span>'}</div>`;
+    }).join('');
+  }
+}
+function dialogoPreferiti() {
+  const k = P.dialogo;
+  let body = '', azioni = '';
+  if (k === 'link') {
+    const link = MR.preferiti.link(location.origin + location.pathname);
+    body = `<h2>Porta i preferiti sul telefono</h2><p>Apri questo link sul telefono: aggiunge i tuoi preferiti a quelli che hai già là, senza doppioni.</p><div class="codebox" id="cbx">${esc(link)}</div><p class="cap">Il link contiene solo nomi e coordinate dei posti. Funziona quando l'interfaccia è pubblicata (GitHub Pages): l'indirizzo localhost vale solo su questo PC.</p>`;
+    azioni = '<button class="btn pri" data-copy="1">Copia</button>';
+  } else if (k === 'esporta') {
+    body = `<h2>Esporta i preferiti</h2><p>Scarica il file e conservalo: con Importa lo ritrovi su qualsiasi browser.</p><div class="codebox" id="cbx">${esc(MR.preferiti.esporta())}</div>`;
+    azioni = '<button class="btn pri" data-scarica="1">Scarica il file</button><button class="btn" data-copy="1">Copia</button>';
+  } else if (k === 'importa') {
+    body = `<h2>Importa i preferiti</h2><p>Scegli il file esportato (meteo-radar-preferiti.json) oppure incolla il suo testo. I posti che hai già non si duplicano.</p><input type="file" id="impf" accept=".json,application/json" style="margin-bottom:10px"><textarea id="imp" rows="5" aria-label="Testo da importare"></textarea><p class="cap" id="impm" role="status"></p>`;
+    azioni = '<button class="btn pri" data-imp="1">Importa</button>';
+  } else if (k === 'dalink') {
+    const n = P.daLink.length;
+    body = `<h2>Aggiungere ${n} ${n === 1 ? 'preferito' : 'preferiti'}?</h2><p>Questo link contiene: ${esc(P.daLink.map(x => x.nome).join(', '))}. Si aggiungono a quelli che hai già, senza doppioni.</p>`;
+    azioni = '<button class="btn pri" data-unisci="1">Aggiungi</button>';
+  }
+  return `<div class="ovl" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgt">${body.replace('<h2>', '<h2 id="dlgt">')}<div class="acts" style="justify-content:flex-end;margin-top:14px">${azioni}<button class="btn" data-close="1">Chiudi</button></div></div></div>`;
+}
+let tostTimer = null;
+function collegaPreferiti(L) {
+  const v = $('#view');
+  v.onclick = async e => {
+    const b = e.target.closest('button,[data-close]'); if (!b) return;
+    const d = b.dataset;
+    if (d.close !== undefined && (e.target === b)) { P.dialogo = null; vPreferiti(); return; }
+    if (d.dlg) { P.dialogo = d.dlg; vPreferiti(); $('.dlg button')?.focus(); return; }
+    if (d.mvp) { MR.preferiti.sposta(d.mvp, +d.d); vPreferiti(); $(`[data-mvp="${CSS.escape(d.mvp)}"][data-d="${d.d}"]`)?.focus(); return; }
+    if (d.ren1) { P.modifica = d.ren1; vPreferiti(); const i = $('#rin'); if (i) { i.focus(); i.select(); } return; }
+    if (d.canc) { P.modifica = null; vPreferiti(); return; }
+    if (d.del) {
+      const all = MR.preferiti.tutti(), i = all.findIndex(x => x.id === d.del), p = all[i];
+      P.tolto = { id: p.id, nome: p.nome, l: compatto(p.luogo), pos: i };
+      MR.preferiti.togli(d.del); vPreferiti(); annuncia('Tolto ' + p.nome + ' dai preferiti');
+      clearTimeout(tostTimer); tostTimer = setTimeout(() => { if (P.tolto && location.hash === '#preferiti') { P.tolto = null; vPreferiti(); } else P.tolto = null; }, 8000);
+      return;
+    }
+    if (d.undo && P.tolto) {
+      const t = P.tolto; P.tolto = null;
+      MR.preferiti.unisci([{ id: t.id, nome: t.nome, l: t.l }]);
+      const n = MR.preferiti.tutti().length; for (let k = n - 1; k > t.pos; k--) MR.preferiti.sposta(t.id, -1);
+      vPreferiti(); annuncia('Ripristinato ' + t.nome); return;
+    }
+    if (d.copy) { try { await navigator.clipboard.writeText($('#cbx').textContent); b.textContent = 'Copiato'; } catch (err) { const r = document.createRange(); r.selectNodeContents($('#cbx')); getSelection().removeAllRanges(); getSelection().addRange(r); b.textContent = 'Selezionato: premi Ctrl+C'; } return; }
+    if (d.scarica) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([MR.preferiti.esporta()], { type: 'application/json' })); a.download = 'meteo-radar-preferiti.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); b.textContent = 'Scaricato'; return; }
+    if (d.imp) {
+      const m = $('#impm');
+      try { const n = MR.preferiti.importa($('#imp').value); m.textContent = n ? `Aggiunti ${n} posti.` : 'Nessun posto nuovo: li avevi già tutti.'; setTimeout(() => { P.dialogo = null; vPreferiti(); }, 1200); }
+      catch (err) { m.textContent = 'Il testo non è un file di preferiti di Meteo-Radar.'; }
+      return;
+    }
+    if (d.unisci) { const n = MR.preferiti.unisci(P.daLink); P.daLink = null; P.dialogo = null; history.replaceState(null, '', '#preferiti'); vPreferiti(); annuncia(`Aggiunti ${n} posti`); }
+  };
+  const f = $('form[data-ren]');
+  if (f) {
+    f.onsubmit = e => { e.preventDefault(); MR.preferiti.rinomina(f.dataset.ren, $('#rin').value); P.modifica = null; vPreferiti(); };
+    f.onkeydown = e => { if (e.key === 'Escape') { P.modifica = null; vPreferiti(); } };
+  }
+  const fi = $('#impf');
+  if (fi) fi.onchange = async () => { const file = fi.files[0]; if (file) $('#imp').value = await file.text(); };
+  if (P.dialogo) document.onkeydown = e => { if (e.key === 'Escape' && P.dialogo) { P.dialogo = null; vPreferiti(); } };
+}
+
+// ------------------------------------------------ CONFRONTO
+const C = { aggiungi: false };
+async function vConfronto() {
+  const posti = MR.confronto.luoghi(), vista = vistaAttuale;
+  const testa = `<div class="sech"><div><p class="cap" style="margin:0 0 4px">${posti.length} ${posti.length === 1 ? 'meta' : 'mete'} su ${MR.confronto.MAX} · oggi e 7 giorni</p><h1>Confronto mete</h1></div><span class="stamp" id="cStamp"></span></div>`;
+  if (posti.length < 2) {
+    $('#view').innerHTML = testa + `<div class="empty">${ic('i-conf', 40)}<h2>${posti.length ? 'Aggiungi almeno un\'altra meta' : 'Nessuna meta da confrontare'}</h2><p>${posti.length ? `Hai già <b>${esc(posti[0].n)}</b>. ` : ''}Cerca una meta qui sotto, oppure premi <b>Confronta</b> nella sua scheda. Si confrontano fino a ${MR.confronto.MAX} mete.</p>${cercaAggiungi()}</div>`;
+    collegaConfronto(); return;
+  }
+  $('#view').innerHTML = testa + `<div class="loadline"><span class="spin"></span>Scarico la vista leggera di ${posti.length} mete (circa 4,5 chiamate ciascuna, 8 per i posti esposti)…</div>`;
+  let t, extra;
+  try {
+    t = await MR.confronto.tabella();
+    extra = await MR.meteo.perPunti(t.posti, null, { vento: true }); // già in memoria: nessuna chiamata in più
+  } catch (e) {
+    if (vista !== vistaAttuale) return;
+    $('#view').innerHTML = testa + `<div class="err" role="alert"><h2>Dati non arrivati</h2><p>${esc(e.message || e)}</p><button class="btn pri" onclick="location.reload()">Riprova</button></div>`; return;
+  }
+  if (vista !== vistaAttuale) return;
+  disegnaQuota();
+  const P2 = t.posti, D = t.giorni;
+  const temporali = (l, data) => { const m = extra.get(l), g = m && m.r.giorni.find(x => x.data === data); return g ? Math.max(0, ...g.fasce.filter(f => !f.notte).map(f => ok(f.temporale) ? f.temporale * 100 : 0)) : null; };
+  const vinti = P2.map((_, j) => D.filter(g => g.celle[j] && g.celle[j].migliore).length);
+  const top = Math.max(...vinti), jb = vinti.indexOf(top);
+  const pari = vinti.filter(v => v === top).length > 1;
+  let h = testa;
+  if (t.errori.length) h += `<div class="banner l-nota">${ic('i-info', 20)}<div>${esc(t.errori[0])}</div></div>`;
+  h += top > 0 ? `<p class="verdict">${pari ? 'Più mete hanno' : `<b>${esc(P2[jb].n)}</b> ha`} il voto più alto in <b>${top} ${top === 1 ? 'giorno' : 'giorni'} su ${D.length}</b>.<span class="cap"> Il riquadro scuro segna la meta migliore di ogni giorno (anche più di una, se hanno lo stesso voto); se sono tutte pari non si segna nessuna. La decisione resta tua.</span></p>` : '';
+  h += `<div id="caddbar" class="caddbar">${C.aggiungi ? cercaAggiungi() : ''}</div><div class="cmpw"><table class="cmp"><thead><tr><th class="dcol">Giorno</th>${P2.map((l, j) => `<th><div class="mh">${ic(iconaLuogo(l), 20)}<div><div class="nm">${esc(l.n)}</div><div class="cap">${[ok(l.q) ? `<span class="num">${mig(l.q)} m</span>` : '', esc(l.r || '')].filter(Boolean).join(' · ')}</div></div><button class="x" data-rm="${j}" aria-label="Togli ${esc(l.n)} dal confronto">×</button></div><a class="cap" href="${linkScheda(l)}">Apri la scheda completa</a></th>`).join('')}
+  ${P2.length < MR.confronto.MAX ? `<th class="addc"><button class="btn" data-addopen="1" aria-expanded="${!!C.aggiungi}" aria-controls="caddbar">+ Aggiungi meta</button></th>` : ''}</tr></thead><tbody>
+  ${D.map(g => `<tr class="${g.rel === 3 ? 'sepd' : ''}"><th class="dcol"><b>${g.rel === 0 ? 'Oggi' : g.rel === 1 ? 'Domani' : maiusc(giornoBreve(g.data))}</b><div class="cap">${g.rel <= 2 ? 'ora per ora' : 'giornaliero'}</div></th>${g.celle.map((c, j) => {
+    if (!c) return '<td><span class="cap">dati non arrivati</span></td>';
+    const ts = temporali(P2[j], g.data), lts = lvTS(ts), lv = lvV(c.vento);
+    return `<td class="${c.migliore ? 'bestd' : ''}"><div class="cc">${gl(c.simbolo, 30)}<div><div class="num" style="display:flex;gap:6px;align-items:center"><b style="font-size:22px">${ok(c.voto) ? c.voto : '–'}</b>${vm(c.voto)}</div><div class="num cap">${n0(c.tmax)}° / ${n0(c.tmin)}°${ok(c.prob) ? ' · pioggia ' + n0(c.prob) + '%' : ''}</div></div></div>
+    <div class="ccm">${lts ? `<span class="badge l-${lts}">${LVSYM[lts]} temporali ${lts === 'att' ? 'probabili' : 'possibili'}</span>` : '<span class="cap">temporali poco probabili</span>'}${ok(c.vento) ? `<span class="w cap">${freccia(c.dir, 12)}${lv ? `<span class="lv l-${lv}">${LVSYM[lv] === '○' ? '' : LVSYM[lv]}${n0(c.vento)}</span>` : n0(c.vento)} km/h ${dirS(c.dir)}${c.ventoInQuota ? ' in quota' : ''}</span>` : ''}</div>${c.migliore ? '<div class="bl">migliore</div>' : ''}</td>`;
+  }).join('')}${P2.length < MR.confronto.MAX ? '<td class="addc"></td>' : ''}</tr>`).join('')}</tbody></table></div>
+  <div class="legend"><span>Numero e tacche: voto bel tempo 8–20</span><span>Temperature massima / minima alla quota della meta</span><span>Pioggia: probabilità di almeno 1 mm</span><span>Vento: il più forte tra le 8 e le 20, km/h, con la provenienza</span></div>
+  <div class="note">Il confronto usa la vista leggera (circa 4,5 chiamate per meta, vento compreso; 8 per i posti esposti), valida un'ora. La scheda completa di una meta si scarica solo quando la apri.</div>
+  <p class="cap" style="margin-top:18px">Fonti: dati meteo Open-Meteo.com (CC BY 4.0), media dei modelli per la vista d'insieme.</p>`;
+  $('#view').innerHTML = h;
+  const ag = MR.luoghiDati.aggiornamento(P2), st = $('#cStamp');
+  if (st) { st.classList.toggle('old', !!(ag && ag.vecchio)); st.innerHTML = `<i></i>vista leggera, ${ag && ag.vecchio ? 'dati delle ' : 'aggiornata alle '}${ora(ag ? ag.ora : Date.now())}`; }
+  collegaConfronto(P2);
+}
+function cercaAggiungi() {
+  return C.aggiungi ? `<div class="search" style="max-width:420px;text-align:left">${ic('i-cerca', 18)}<input id="cq" type="search" placeholder="Cerca una meta" aria-label="Cerca una meta da aggiungere" autocomplete="off" style="font-size:16px;min-height:44px;padding:9px 12px 9px 40px"><div class="drop" id="cdrop" role="listbox"></div></div>`
+    : `<button class="btn" data-addopen="1">+ Aggiungi meta</button>`;
+}
+function collegaConfronto(P2) {
+  const v = $('#view');
+  v.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.addopen) { C.aggiungi = true; const bar = $('#caddbar'); if (bar) { bar.innerHTML = cercaAggiungi(); b.setAttribute('aria-expanded', 'true'); } else { b.parentElement.innerHTML = cercaAggiungi(); } collegaCercaConfronto(); $('#cq').focus(); return; }
+    if (b.dataset.rm !== undefined && P2) { MR.confronto.cambia(P2[+b.dataset.rm]); annuncia('Tolto ' + P2[+b.dataset.rm].n); vConfronto(); return; }
+    if (b.dataset.cadd !== undefined) { const x = C.ris[+b.dataset.cadd]; if (x) { MR.confronto.cambia(x.l); annuncia('Aggiunto ' + x.l.n); C.aggiungi = false; vConfronto(); } }
+  };
+  if (C.aggiungi) collegaCercaConfronto();
+}
+function collegaCercaConfronto() {
+  const q = $('#cq'), drop = $('#cdrop'); if (!q) return;
+  let timer = null, ultima = '';
+  q.oninput = () => {
+    const t = q.value; ultima = t; clearTimeout(timer);
+    if (t.trim().length < 2) { drop.classList.remove('on'); return; }
+    timer = setTimeout(async () => {
+      const lista = await MR.ricerca.cerca(t); if (ultima !== t) return;
+      C.ris = lista.slice(0, 8);
+      drop.innerHTML = C.ris.length ? C.ris.map((x, i) => `<button role="option" data-cadd="${i}">${ic(iconaLuogo(x.l, x.tipo), 18)}<span><b>${esc(x.l.n)}</b><br><span class="cap">${[ok(x.l.q) ? mig(x.l.q) + ' m' : '', esc(x.dove || x.l.r || '')].filter(Boolean).join(' · ')}</span></span><span class="cap">aggiungi</span></button>`).join('') : `<div class="msg">Nessun posto trovato.</div>`;
+      drop.classList.add('on');
+    }, 250);
+  };
+  q.onkeydown = e => { if (e.key === 'Escape') { C.aggiungi = false; vConfronto(); } if (e.key === 'Enter') { e.preventDefault(); drop.querySelector('[data-cadd]')?.click(); } };
+}
+
+// ------------------------------------------------ MAPPA
+const M = { rel: 0, fascia: -1, per: 'voto', sel: null, ordine: 0, forme: null };
+const RAMP = ['#e2edf1', '#b9d3de', '#7fadc2', '#3f7f9c', '#1d5d78'];
+const SCALE = {
+  voto: ['Voto bel tempo', '1–10', ['1–2', '3–4', '5–6', '7–8', '9–10'], v => Math.min(4, Math.max(0, Math.floor((v - 1) / 2)))],
+  temperatura: ['Temperatura', '°C', ['< 0', '0–9', '10–19', '20–29', '≥ 30'], v => v < 0 ? 0 : v < 10 ? 1 : v < 20 ? 2 : v < 30 ? 3 : 4],
+  pioggia: ['Pioggia', '%', ['< 10', '10–29', '30–49', '50–69', '≥ 70'], v => v < 10 ? 0 : v < 30 ? 1 : v < 50 ? 2 : v < 70 ? 3 : 4],
+  pioggiaMm: ['Pioggia caduta', 'mm', ['0', '< 3', '3–7', '8–14', '≥ 15'], v => v < 0.5 ? 0 : v < 3 ? 1 : v < 8 ? 2 : v < 15 ? 3 : 4],
+};
+const FASCE_M = [[-1, 'Giornata 8–20'], [0, 'Notte'], [1, 'Mattina'], [2, 'Pomeriggio'], [3, 'Sera']];
+function formeRegioni() {
+  if (M.forme) return M.forme;
+  const fc = MR.regioni.IT.features, nomi = new Set(MR.luoghiDati.regioniInquadratura('IT'));
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  const k = Math.cos(42 * Math.PI / 180);
+  fc.forEach(f => { if (!nomi.has(f.properties.nome)) return; const g = f.geometry, pol = g.type === 'Polygon' ? [g.coordinates] : g.coordinates; pol.forEach(p => p[0].forEach(([lo, la]) => { x0 = Math.min(x0, lo * k); x1 = Math.max(x1, lo * k); y0 = Math.min(y0, la); y1 = Math.max(y1, la); })); });
+  const W = 600, s = W / (x1 - x0), H = Math.round((y1 - y0) * s);
+  const X = lo => ((lo * k - x0) * s).toFixed(1), Y = la => ((y1 - la) * s).toFixed(1);
+  const r = fc.filter(f => nomi.has(f.properties.nome)).map(f => {
+    const g = f.geometry, pol = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+    let d = '', best = null, area = 0;
+    pol.forEach(p => {
+      const an = p[0]; if (an.length < 4) return;
+      let a = 0, cx = 0, cy = 0;
+      for (let i = 0, j = an.length - 1; i < an.length; j = i++) { const c = an[j][0] * an[i][1] - an[i][0] * an[j][1]; a += c; cx += (an[j][0] + an[i][0]) * c; cy += (an[j][1] + an[i][1]) * c; }
+      if (Math.abs(a) > area) { area = Math.abs(a); best = [cx / (3 * a), cy / (3 * a)]; }
+      const passo = an.length > 400 ? 3 : 1; // alleggerisce i contorni lunghi
+      d += 'M' + an.filter((_, i) => i % passo === 0).map(([lo, la]) => X(lo) + ' ' + Y(la)).join('L') + 'Z';
+    });
+    return { n: f.properties.nome, d, x: +X(best[0]), y: +Y(best[1]), c: f.properties.capoluogo };
+  });
+  // piccoli aggiustamenti per regioni strette: il cerchio non deve uscire troppo
+  M.forme = { w: W, h: H, r };
+  return M.forme;
+}
+async function vMappa() {
+  const vista = vistaAttuale, F = formeRegioni();
+  const passato = M.rel < 0, perEff = M.per === 'pioggia' && passato ? 'pioggiaMm' : M.per;
+  if (M.rel > MR.scheda.ULTIMO_DETTAGLIATO || passato) M.fascia = M.rel > MR.scheda.ULTIMO_DETTAGLIATO ? -1 : M.fascia;
+  const giorni = MR.luoghiDati.giorniDisponibili().filter(g => g.rel >= -1 && g.rel <= 7);
+  const chips = (giorni.length ? giorni : [{ rel: 0, etichetta: 'Oggi' }]).map(g => `<button class="mchip" data-mg="${g.rel}" aria-pressed="${g.rel === M.rel}">${esc(g.etichetta)}</button>`).join('');
+  const testa = `<div class="sech" style="margin-bottom:6px"><div><p class="cap" style="margin:0 0 4px">Italia · ${F.r.length} regioni · valori del capoluogo</p><h1>Dove farà più bello</h1></div><span class="stamp" id="mStamp"></span></div>
+  <div class="mctl"><div class="days mdays" role="group" aria-label="Giorno">${chips}</div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px"><span class="seg" role="group" aria-label="Fascia">${FASCE_M.map(([f, t]) => `<button data-mf="${f}" aria-pressed="${f === M.fascia}" ${M.rel > MR.scheda.ULTIMO_DETTAGLIATO && f >= 0 ? 'disabled title="fasce solo fino a dopodomani"' : ''}>${t}</button>`).join('')}</span>
+  <span class="seg" role="group" aria-label="Valore">${['voto', 'temperatura', 'pioggia'].map(k => `<button data-mv="${k}" aria-pressed="${k === M.per}">${SCALE[k][0].split(' ')[0]}</button>`).join('')}</span></div></div>`;
+  if (!$('#mapw')) $('#view').innerHTML = testa + `<div class="loadline"><span class="spin"></span>Scarico i ${F.r.length} capoluoghi (vista leggera, circa 3,5 chiamate ciascuno, valida un'ora)…</div>`;
+  let cl, val;
+  try {
+    cl = await MR.luoghiDati.classificaPaese('IT', M.rel, M.fascia, t => annuncia(t));
+    val = await MR.luoghiDati.valoriRegioni('IT', M.rel, M.fascia, M.per);
+  } catch (e) {
+    if (vista !== vistaAttuale) return;
+    $('#view').innerHTML = testa + `<div class="err" role="alert"><h2>Dati non arrivati</h2><p>${esc(e.message || e)}</p><button class="btn pri" onclick="location.reload()">Riprova</button></div>`; return;
+  }
+  if (vista !== vistaAttuale) return;
+  disegnaQuota();
+  if (!giorni.length && MR.luoghiDati.giorniDisponibili().length) return vMappa(); // ora i giorni si conoscono
+  const sc = SCALE[perEff];
+  const perReg = {}; cl.forEach(x => { perReg[x.regione] = x; });
+  if (!M.sel || !perReg[M.sel]) M.sel = cl.length ? cl[0].regione : F.r[0].n;
+  const sel = perReg[M.sel];
+  const fmt = v => !ok(v) ? '–' : M.per === 'temperatura' ? n0(v) : M.per === 'pioggia' && passato ? n1(v) : n0(v);
+  const telefono = $('.stage').clientWidth < 760, cr = telefono ? 21 : 14, cf = telefono ? 19 : 13;
+  const svg = `<svg viewBox="-20 -20 ${F.w + 40} ${F.h + 40}" role="img" aria-label="Mappa delle regioni italiane colorata per ${sc[0].toLowerCase()}">${F.r.map(r => { const v = val[r.n]; return `<path class="rg ${r.n === M.sel ? 'sel' : ''}" data-reg="${esc(r.n)}" d="${r.d}" fill="${ok(v) ? RAMP[sc[3](v)] : 'var(--mr-sunken)'}" tabindex="0" aria-label="${esc(r.n)}: ${sc[0]} ${fmt(v)} ${sc[1]}"/>`; }).join('')}
+  ${F.r.map(r => { const v = val[r.n], b = ok(v) ? sc[3](v) : 0; return `<g pointer-events="none"><circle cx="${r.x}" cy="${r.y}" r="${cr}" fill="var(--mr-surface)" stroke="${b >= 3 ? 'var(--mr-surface)' : 'var(--mr-ink-3)'}" stroke-width="1"/><text x="${r.x}" y="${r.y + cf * .35}" text-anchor="middle" font-size="${cf}" font-weight="700" fill="var(--mr-ink)">${fmt(v)}</text></g>`; }).join('')}</svg>`;
+  const vs = sel && sel.v;
+  let h = testa + `<div class="mapgrid"><figure class="mapfig"><div class="mapw" id="mapw">${svg}<div class="tip" id="mtip"></div></div>
+  <figcaption class="mleg"><span class="cap">${sc[0]} (${sc[1]})${M.per === 'pioggia' && !passato ? ': probabilità che piova' : ''}</span><span class="ramp">${RAMP.map((c, i) => `<span><i style="background:${c}"></i>${sc[2][i]}</span>`).join('')}</span><span class="cap">Il numero nel cerchio è il valore: il colore lo ripete, non lo sostituisce.</span></figcaption></figure>
+  <aside><section class="regp"><div class="sech" style="margin-bottom:6px"><h2 style="margin:0">${esc(M.sel)}</h2>${sel ? `<span class="cap">capoluogo ${esc(sel.luogo.n)}</span>` : ''}</div>
+  ${vs ? `<div class="kvrow"><div class="kv"><span class="cap">Voto</span><b class="num">${ok(vs.s.voto) ? vs.s.voto : '–'} ${vm(vs.s.voto)}</b></div><div class="kv"><span class="cap">${M.fascia < 0 || M.rel > 2 ? 'Massima' : 'Media'}</span><b class="num">${n0(vs.temp)}°</b></div><div class="kv"><span class="cap">Pioggia</span><b class="num">${passato ? n1(vs.s.mm) + ' mm' : ok(vs.s.prob) ? n0(vs.s.prob) + '%' : n1(vs.s.mm) + ' mm'}</b></div></div>` : '<p class="cap">Dati del capoluogo non arrivati.</p>'}
+  <div class="seg" role="group" aria-label="Ordina" style="margin:12px 0 4px"><button data-mo="0" aria-pressed="${!M.ordine}">Per importanza</button><button data-mo="1" aria-pressed="${!!M.ordine}">Dal voto più alto</button></div>
+  <div id="mLuoghi"><div class="loadline" style="padding:10px 0"><span class="spin"></span>Luoghi della regione…</div></div></section>
+  <section style="margin-top:24px"><h2>Classifica</h2><p class="cap" style="margin:-6px 0 8px">Voto del capoluogo; a parità vince la temperatura.</p><ol class="rank">${cl.slice(0, 8).map((x, i) => `<li><button data-reg="${esc(x.regione)}" class="rkb ${x.regione === M.sel ? 'on' : ''}"><span class="cap num">${i + 1}</span><span class="rn">${esc(x.regione)}</span><span>${vm(x.v.s.voto)}</span><b class="num">${ok(x.v.s.voto) ? x.v.s.voto : '–'}</b></button></li>`).join('')}</ol></section></aside></div>
+  <p class="cap" style="margin-top:18px">Fonti: dati meteo Open-Meteo.com (CC BY 4.0), vista leggera con 7 modelli · confini regionali ISTAT.</p>`;
+  const sx = $('.mdays') ? $('.mdays').scrollLeft : 0;
+  $('#view').innerHTML = h;
+  if ($('.mdays')) $('.mdays').scrollLeft = sx;
+  const ag = MR.luoghiDati.aggiornamento(cl.map(x => x.luogo)), st = $('#mStamp');
+  if (st && ag) st.innerHTML = `<span class="stamp ${ag.vecchio ? 'old' : ''}"><i></i>vista d'insieme, ${ag.vecchio ? 'dati delle ' : 'aggiornata alle '}${ora(ag.ora)}</span>`;
+  collegaMappa();
+  luoghiRegione();
+}
+async function luoghiRegione() {
+  const vista = vistaAttuale, reg = M.sel, el = () => $('#mLuoghi');
+  // i primi 10 per importanza: abbastanza per scegliere, senza consumare la quota
+  const quali = MR.luoghiDati.luoghiRegione('IT', reg).slice(0, 10);
+  let lista;
+  try { lista = await MR.luoghiDati.classificaRegione('IT', reg, M.rel, M.fascia, quali); } catch (e) { if (el()) el().innerHTML = `<p class="cap">${esc(e.message || e)}</p>`; return; }
+  if (vista !== vistaAttuale || reg !== M.sel || !el()) return;
+  disegnaQuota();
+  const conV = new Map(lista.map(x => [x.luogo, x.v]));
+  let righe = quali.map(l => ({ l, v: conV.get(l) }));
+  if (M.ordine) righe.sort((a, b) => ((b.v && b.v.s.voto) || 0) - ((a.v && a.v.s.voto) || 0));
+  el().innerHTML = righe.map(({ l, v }) => `<a class="rec" href="${linkScheda(l)}" style="grid-template-columns:28px minmax(0,1fr) auto">${ic(iconaLuogo(l), 20)}<div><div class="nm" style="font-weight:600">${esc(l.n)}</div><div class="cap">${esc(MR.luoghiDati.TIPI[l.t] || '')}${ok(l.q) ? ' · ' + mig(l.q) + ' m' : ''}</div></div><span class="num" style="display:flex;gap:8px;align-items:center">${v ? `${gl(v.s.simbolo, 22, M.fascia === 0)}<b>${ok(v.s.voto) ? v.s.voto : '–'}</b>` : '<span class="cap">–</span>'}</span></a>`).join('') || '<p class="cap">Nessun luogo in elenco per questa regione.</p>';
+}
+function collegaMappa() {
+  const v = $('#view');
+  v.onclick = e => {
+    const b = e.target.closest('button,path.rg'); if (!b) return;
+    const d = b.dataset;
+    if (d.mg !== undefined) { M.rel = +d.mg; if (M.rel > MR.scheda.ULTIMO_DETTAGLIATO) M.fascia = -1; vMappa(); }
+    else if (d.mf !== undefined) { M.fascia = +d.mf; vMappa(); }
+    else if (d.mv) { M.per = d.mv; vMappa(); }
+    else if (d.mo !== undefined) { M.ordine = +d.mo; v.querySelectorAll('[data-mo]').forEach(x => x.setAttribute('aria-pressed', x.dataset.mo === d.mo)); luoghiRegione(); }
+    else if (d.reg) { M.sel = d.reg; vMappa(); }
+  };
+  v.onkeydown = e => { const p = e.target.closest && e.target.closest('path.rg'); if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); M.sel = p.dataset.reg; vMappa(); } };
+  const w = $('#mapw');
+  if (w) {
+    w.onmousemove = e => {
+      const p = e.target.closest && e.target.closest('path.rg'), t = $('#mtip'); if (!t) return;
+      if (!p) { t.style.display = 'none'; return; }
+      const r = MR.luoghiDati.valore(MR.luoghiDati.capoluoghi('IT').find(c => c.r === p.dataset.reg), M.rel, M.fascia), wr = w.getBoundingClientRect();
+      t.innerHTML = `<b>${esc(p.dataset.reg)}</b>${r ? `<dl><dt>Voto</dt><dd>${r.s.voto}/10</dd><dt>Temperatura</dt><dd>${n0(r.temp)}°</dd><dt>Pioggia</dt><dd>${M.rel < 0 ? n1(r.s.mm) + ' mm' : ok(r.s.prob) ? n0(r.s.prob) + '%' : n1(r.s.mm) + ' mm'}</dd><dt>Cielo</dt><dd>${esc(nomeSimbolo(r.s.simbolo))}</dd></dl>` : '<br>dati non arrivati'}`;
+      t.style.display = 'block'; let x = e.clientX - wr.left + 14; if (x + 200 > wr.width) x = e.clientX - wr.left - 214; t.style.left = Math.max(0, x) + 'px'; t.style.top = Math.max(0, e.clientY - wr.top - 30) + 'px';
+    };
+    w.onmouseleave = () => { const t = $('#mtip'); if (t) t.style.display = 'none'; };
+  }
+}
+
+// ------------------------------------------------ router
+let vistaAttuale = 0;
+function instrada() {
+  vistaAttuale++;
+  const h = location.hash.replace(/^#/, '') || 'home';
+  const [vista, codice] = h.split('/');
+  disegnaNav(vista === 'scheda' ? 'home' : vista);
+  document.onkeydown = null;
+  if (vista === 'scheda' && codice) vScheda(codice);
+  else if (vista.startsWith('preferiti=')) { P.daLink = MR.preferiti.daLink(location.hash); P.dialogo = P.daLink.length ? 'dalink' : null; disegnaNav('preferiti'); vPreferiti(); }
+  else if (vista === 'preferiti') vPreferiti();
+  else if (vista === 'confronto') vConfronto();
+  else if (vista === 'mappa') vMappa();
+  else vHome();
+  if (vista !== 'scheda') window.scrollTo(0, 0);
+  disegnaQuota();
+}
+let ridisegno = null;
+window.addEventListener('resize', () => { clearTimeout(ridisegno); ridisegno = setTimeout(() => { if (location.hash === '#mappa' && $('#mapw')) vMappa(); if (S.v && location.hash.startsWith('#scheda')) { disegnaGrafici(); disegnaProfilo(MR.scheda.giorno(S.l, S.v, S.rel)); } }, 150); });
+window.addEventListener('hashchange', instrada);
+// con <base href="../"> un link "#…" porterebbe alla cartella sopra: i collegamenti interni cambiano solo l'ancora di questa pagina
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+  e.preventDefault();
+  location.hash = a.getAttribute('href');
+});
+document.addEventListener('mr-stato', e => annuncia(e.detail));
+
+(async () => {
+  disegnaNav('home');
+  try { await MR.avvia('IT'); }
+  catch (e) { $('#view').innerHTML = `<div class="err" role="alert"><h2>Avvio non riuscito</h2><p>${esc(e.message || e)}</p><p>Apri la pagina dal server locale (vedi LEGGIMI-INTERFACCIA.md), non con doppio clic sul file.</p></div>`; return; }
+  instrada();
+})();
+})();

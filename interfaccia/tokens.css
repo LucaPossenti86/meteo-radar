@@ -1,0 +1,65 @@
+/* Meteo-Radar · design token v1.0 (7/12/2026)
+   Direzione C: funzionale, tecnica, alta leggibilità, carattere alpino-cartografico. Solo tema chiaro.
+   Regola d'oro: il colore porta solo i livelli di attenzione (sempre con forma + testo), la selezione e pochi dati. */
+:root{
+  color-scheme:light;
+
+  /* Carta e inchiostro */
+  --mr-paper:#f8f8f4;          /* sfondo app: carta topografica */
+  --mr-surface:#ffffff;        /* pannelli, tabelle, timeline */
+  --mr-sunken:#f0f1ec;         /* righe alternate, giorni passati, notte */
+  --mr-ink:#161b1f;            /* testo principale, temperatura */
+  --mr-ink-2:#3a4349;          /* testo secondario forte */
+  --mr-ink-3:#5b646a;          /* didascalie, unità, fonti (AA su paper: 5.6:1) */
+  --mr-line:#d0d4cd;           /* bordi di struttura */
+  --mr-line-soft:#e5e7e1;      /* separatori interni, griglia dei grafici */
+  --mr-contour:#e3e6df;        /* curve di livello decorative */
+
+  /* Accento: blu lago (selezione, link, pioggia) */
+  --mr-accent:#1d5d78;
+  --mr-accent-ink:#164a60;
+  --mr-accent-tint:#e2edf1;
+
+  /* Dati */
+  --mr-data-temp:#161b1f;      /* linea temperatura */
+  --mr-data-feel:#1d5d78;      /* linea percepita, tratteggiata */
+  --mr-data-rain:#4f8aa6;      /* barre probabilità pioggia */
+  --mr-data-zero:#7c8b94;      /* zero termico */
+  --mr-window:#2f6b45;         /* finestra di bel tempo: barra etichettata */
+  --mr-window-tint:#e4efe7;
+  --mr-night:#eef0ea;          /* ore di buio nella timeline */
+
+  /* Livelli di attenzione: forma + testo + colore, mai solo colore */
+  --mr-nota:#6f5400;      --mr-nota-bg:#f6edc8;   /* ○ da notare  */
+  --mr-att:#a34400;       --mr-att-bg:#fbe2cf;    /* △ attenzione */
+  --mr-all:#a81e18;       --mr-all-bg:#f7d5d2;    /* ■ allarme    */
+
+  /* Funzioni da implementare nel motore (solo in fase di progetto) */
+  --mr-todo:#6a3a9c;      --mr-todo-bg:#f2ebf8;
+
+  /* Tipografia */
+  --mr-font-text:"Barlow",system-ui,sans-serif;
+  --mr-font-num:"Barlow Semi Condensed","Barlow",system-ui,sans-serif;
+  --mr-fs-cap:13px;   /* didascalie, fonti, unità (minimo assoluto) */
+  --mr-fs-sm:14px;    /* tabelle, timeline */
+  --mr-fs-md:16px;    /* testo */
+  --mr-fs-lg:20px;    /* titoli di sezione */
+  --mr-fs-xl:28px;    /* valori della sintesi */
+  --mr-fs-2xl:clamp(30px,4.2vw,44px); /* nome del posto */
+  --mr-fs-hero:clamp(40px,6vw,60px);  /* temperatura del giorno */
+  --mr-lh-tight:1.1; --mr-lh:1.5;
+
+  /* Spazi (base 4) */
+  --mr-s1:4px; --mr-s2:8px; --mr-s3:12px; --mr-s4:16px; --mr-s5:24px; --mr-s6:32px; --mr-s7:48px;
+
+  /* Forme */
+  --mr-r-sm:4px; --mr-r:8px; --mr-r-lg:12px;
+  --mr-shadow-pop:0 10px 30px rgba(22,27,31,.16),0 2px 6px rgba(22,27,31,.08);
+  --mr-focus:0 0 0 3px var(--mr-paper),0 0 0 5px var(--mr-accent);
+
+  /* Movimento */
+  --mr-t-fast:120ms; --mr-t:200ms; --mr-ease:cubic-bezier(.2,.7,.2,1);
+
+  /* Timeline */
+  --mr-col:48px; --mr-col-label:128px;
+}
