@@ -62,6 +62,17 @@ In alternativa, da un terminale nella cartella `meteo-radar 2`: `python -m http.
 - I temporali nelle "tue mete" vengono dalla fascia (mattina o pomeriggio) con più modelli che li vedono:
   dal 20% "possibili", dal 40% "probabili".
 
+- **Migliorie del 7/12 sera** (senza toccare il motore):
+  - umidità relativa nella tabella "ora per ora" (riga e dettaglio al passaggio del mouse; il dato c'era già nel motore, campo UR);
+  - soglie personali della finestra di bel tempo: "Cambia soglie" nel riquadro della scheda (pioggia, temporali, vento,
+    visibilità; salvate nel browser, chiave mr-soglie-finestra). L'interfaccia cambia MR.previsione.SOGLIE_FINESTRA e ricalcola
+    le finestre dei giorni dai dati orari (MR.previsione.finestreGiorno), quindi vale anche per le schede già in memoria;
+  - icone nuove (monte del logo + onde radar su petrolio): icona-192/512, maskable, apple-touch, favicon.svg e 32 px;
+    sorgente in icone/sorgente/ (node rendi.js con Playwright);
+  - accessibilità: link "Salta al contenuto", fuoco sul contenuto e titolo della pagina a ogni cambio di vista, tabelle che
+    scorrono raggiungibili da tastiera, regioni della mappa come pulsanti, Play con nome coerente al testo, dialogo soglie
+    con fuoco intrappolato ed Esc, mappa Radar più bassa sul telefono per vedere il cursore del tempo.
+
 ## Verifiche fatte
 - Prove automatiche in un browser senza rete, con dati Open-Meteo simulati: desktop 1280 px e telefono 390 px,
   ricerca, scheda (oggi, domani, giornaliero, passato), preferiti, errore di rete. Nessun errore di script.
@@ -78,3 +89,6 @@ In alternativa, da un terminale nella cartella `meteo-radar 2`: `python -m http.
 - Prove automatiche del 7/12 su Preferiti, Confronto e Mappa con dati simulati (1280 e 390 px): rinomina, togli e annulla,
   i tre dialoghi, aggiungi meta, cambio giorno/fascia/valore sulla mappa, clic su regione. Nessun errore di script.
   I dati simulati sono uguali dappertutto: colori e classifiche vanno guardati con dati veri.
+- Accessibilità 7/12 sera: axe-core 4.14 (WCAG 2.2 AA + buone pratiche) su Pianifica, Scheda, dialogo soglie, Confronto,
+  Preferiti, Mappa e Radar a 1280 e 390 px con dati simulati: 0 problemi dopo le correzioni (prima: 6 tipi). Prova solo
+  tastiera sulla scheda: ordine logico, anello di fuoco su ogni elemento. Non provati: lettori di schermo veri (NVDA, VoiceOver).

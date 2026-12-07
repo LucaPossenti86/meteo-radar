@@ -1,0 +1,10 @@
+const { chromium } = require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright');
+const svg=require(__dirname + '/icona.js'), fs=require('fs');
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const p=await b.newPage();
+ const fai=async(nome,S,o)=>{await p.setViewportSize({width:S,height:S});await p.setContent(`<html><body style="margin:0;background:transparent">${svg(S,o)}</body></html>`);await p.screenshot({path:'' + __dirname + '/../' + nome,omitBackground:true,clip:{x:0,y:0,width:S,height:S}});};
+ await fai('icona-512.png',512,{}); await fai('icona-192.png',192,{});
+ await fai('icona-maskable-512.png',512,{tondo:false,scala:.78});
+ await fai('apple-touch-icon.png',180,{tondo:false,scala:.9});
+ await fai('favicon-32.png',32,{favicon:true,tondo:true});
+ fs.writeFileSync(__dirname + '/../favicon.svg',svg(32,{favicon:true}));
+ await b.close();})();

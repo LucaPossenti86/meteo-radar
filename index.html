@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meteo-Radar</title>
 <meta name="theme-color" content="#1d5d78">
+<link rel="icon" href="icone/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icone/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icone/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -15,13 +16,14 @@
 <link rel="stylesheet" href="interfaccia/app.css">
 </head>
 <body>
+<a class="salta" href="#view" onclick="event.preventDefault();document.getElementById('view').focus()">Salta al contenuto</a>
 <div class="stage"><div class="app">
-<aside class="side">
+<aside class="side" aria-label="Barra laterale">
  <div class="logo"><svg width="28" height="22" viewBox="0 0 28 22" aria-hidden="true"><path d="M1 21 10 6l4 6 4-7 9 16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7.5 16h13" stroke="currentColor" stroke-width="1.2"/></svg>Meteo-Radar</div>
  <nav class="nav" id="nav" aria-label="Principale"></nav>
  <div class="quota" id="quota"></div>
 </aside>
-<main id="view"><div class="boot"><div class="loadline"><span class="spin"></span>Avvio…</div></div></main>
+<main id="view" tabindex="-1"><div class="boot"><div class="loadline"><span class="spin"></span>Avvio…</div></div></main>
 <nav class="tabbar" id="tab" aria-label="Principale"></nav>
 </div></div>
 <div id="live" class="cap" role="status" aria-live="polite" style="position:absolute;left:-9999px"></div>

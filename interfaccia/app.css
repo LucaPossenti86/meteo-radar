@@ -315,4 +315,16 @@ table.t thead th{font-weight:600;color:var(--mr-ink-2);border-bottom:1px solid v
 .rpref{background:none;border:0}.rpref svg{display:block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .leaflet-tooltip.rpref-et{background:rgba(255,255,255,.92);border:1px solid var(--mr-line);box-shadow:none;padding:1px 6px;font:500 12px/1.3 var(--mr-font, inherit);color:var(--mr-ink)}
 .leaflet-tooltip.rpref-et::before{display:none}
-@container app (max-width:760px){.rmappa{height:56vh;min-height:300px}.rora b{font-size:20px}.rleg{grid-template-columns:1fr}}
+@container app (max-width:760px){.rmappa{height:44vh;min-height:280px}.rora b{font-size:20px}.rleg{grid-template-columns:1fr}}
+/* --- dialogo soglie della finestra di bel tempo --- */
+.sfld{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--mr-line-soft)}
+.sfld label{font-weight:600}.sfld label .cap{display:block;font-weight:400}
+.sfld .sin{display:flex;align-items:center;gap:6px;grid-row:span 2}
+.sfld input{width:5.5em;min-height:44px;border:1.5px solid var(--mr-ink-3);border-radius:var(--mr-r);padding:6px 8px;font:600 16px var(--mr-font-num);text-align:right;background:var(--mr-surface);color:var(--mr-ink)}
+.sfld input[aria-invalid=true]{border-color:var(--mr-all);border-width:2px}
+.f .lnk{margin-top:6px;align-self:flex-start;min-height:32px}
+/* --- accessibilità (7/12/2026) --- */
+.salta{position:absolute;left:8px;top:-60px;z-index:1000;background:var(--mr-ink);color:var(--mr-paper);padding:10px 16px;border-radius:var(--mr-r);font-weight:600;text-decoration:none}
+.salta:focus{top:8px}
+#view:focus{outline:none}
+.scroll:focus-visible{box-shadow:var(--mr-focus)}

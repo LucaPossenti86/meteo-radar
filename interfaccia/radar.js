@@ -280,9 +280,9 @@ function disegnaStato() {
 
 // ------------------------------------------------ Play
 function vai(i) { R.i = Math.max(0, Math.min(R.fotogrammi.length - 1, i)); mostra(); }
-function ferma() { R.play = false; clearTimeout(R.timer); const b = $('#rPlay'); if (b) { b.innerHTML = '▶ Play'; b.setAttribute('aria-label', 'Avvia l\'animazione'); } }
+function ferma() { R.play = false; clearTimeout(R.timer); const b = $('#rPlay'); if (b) { b.innerHTML = '<span aria-hidden="true">▶</span> Play'; b.title = 'Avvia l\'animazione'; } }
 function avvia() {
-  R.play = true; const b = $('#rPlay'); b.innerHTML = '❚❚ Pausa'; b.setAttribute('aria-label', 'Ferma l\'animazione');
+  R.play = true; const b = $('#rPlay'); b.innerHTML = '<span aria-hidden="true">❚❚</span> Pausa'; b.title = 'Ferma l\'animazione';
   if (R.i >= R.fotogrammi.length - 1) vai(0);
   const passo = () => {
     if (!R.play || !R.mappa) return;
@@ -385,7 +385,7 @@ async function apri(contenitore) {
   <div class="rmapw"><div id="rMappa" class="rmappa" role="region" aria-label="Mappa animata di pioggia, nuvole e fulmini"></div>
    <div class="rora" aria-live="polite"><div id="rOra"></div><span id="rTipo" class="rtipo"></span></div></div>
   <div class="rtl">
-   <div class="rctl"><button class="btn" id="rIndietro" aria-label="Un passo indietro">‹</button><button class="btn pri" id="rPlay" aria-label="Avvia l'animazione">▶ Play</button><button class="btn" id="rAvanti" aria-label="Un passo avanti">›</button><button class="btn" id="rAdesso">Adesso</button>
+   <div class="rctl"><button class="btn" id="rIndietro" aria-label="Un passo indietro">‹</button><button class="btn pri" id="rPlay" title="Avvia l'animazione"><span aria-hidden="true">▶</span> Play</button><button class="btn" id="rAvanti" aria-label="Un passo avanti">›</button><button class="btn" id="rAdesso">Adesso</button>
     <label class="rsel">Velocità <select id="rVel">${VELOCITA_SCELTE.map(([t, v]) => `<option value="${v}"${v === R.velocita ? ' selected' : ''}>${t}</option>`).join('')}</select></label><span class="cap" id="rNota" role="status"></span></div>
    <div class="rslw"><input type="range" id="rSlider" min="0" max="${R.fotogrammi.length - 1}" step="1" value="${R.i}" aria-label="Ora mostrata">${scalaTempo()}<div class="rcarichi" id="rCarichi" aria-hidden="true" title="Ore con le immagini già scaricate"></div></div>
   </div>
