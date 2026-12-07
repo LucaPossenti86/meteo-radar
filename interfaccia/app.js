@@ -99,6 +99,7 @@ function disegnaNav(cur) {
   $('#nav').innerHTML = h; $('#tab').innerHTML = h;
 }
 window.disegnaQuotaMR = () => disegnaQuota();
+window.linkSchedaMR = l => linkScheda(l);
 function disegnaQuota() {
   const el = $('#quota'); if (!el || !MR.meteo) return;
   const c = MR.meteo.contatore(), L = MR.meteo.LIMITI;

@@ -11,5 +11,7 @@
 !/icone/
 # raccolta giornaliera dei dati delle stazioni (GitHub Actions)
 !/.github/
+# codice del ponte per il radar della Protezione Civile (Cloudflare Worker), senza segreti
+!/ponte-radar/
 # le liste delle mete servono solo agli strumenti sul PC
 /dati/*.txt

@@ -304,4 +304,15 @@ table.t thead th{font-weight:600;color:var(--mr-ink-2);border-bottom:1px solid v
 .leaflet-mrNuvole-pane{filter:invert(1) grayscale(1) contrast(1.5) brightness(1.1);mix-blend-mode:multiply;opacity:.6}
 .leaflet-mrPioggia-pane{opacity:.85}
 .rbase{filter:grayscale(1) contrast(.8) brightness(1.12)}
+.rbarrasu{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:10px 0 12px}.rbarrasu .rlivelli{margin:0}
+.rsel{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mr-ink-2)}
+.rsel select{min-height:40px;border:1px solid var(--mr-line);border-radius:var(--mr-r);background:var(--mr-surface);padding:4px 8px;font:inherit;color:var(--mr-ink);max-width:16em}
+.rtipo{display:inline-flex;align-items:center;gap:6px}.rtipo .spin{width:12px;height:12px}
+.rcarichi{position:absolute;left:0;right:0;top:14px;height:4px;z-index:1;pointer-events:none}
+.rcarichi i{position:absolute;top:0;width:2px;height:4px;background:var(--mr-ink-2);transform:translateX(-1px)}
+.rfonte{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.rfonte .mchip{min-height:34px;padding:4px 12px;font-size:13px}
+.lnk.forte{font-weight:600}
+.rpref{background:none;border:0}.rpref svg{display:block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.leaflet-tooltip.rpref-et{background:rgba(255,255,255,.92);border:1px solid var(--mr-line);box-shadow:none;padding:1px 6px;font:500 12px/1.3 var(--mr-font, inherit);color:var(--mr-ink)}
+.leaflet-tooltip.rpref-et::before{display:none}
 @container app (max-width:760px){.rmappa{height:56vh;min-height:300px}.rora b{font-size:20px}.rleg{grid-template-columns:1fr}}
