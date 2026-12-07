@@ -165,7 +165,7 @@ table.t thead th{font-weight:600;color:var(--mr-ink-2);border-bottom:1px solid v
 @container app (max-width:760px){
  .app{grid-template-columns:1fr}
  .side{display:none}
- .tabbar{display:grid;grid-template-columns:repeat(4,1fr);position:sticky;bottom:0;background:var(--mr-surface);border-top:1px solid var(--mr-line);z-index:40}
+ .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:sticky;bottom:0;background:var(--mr-surface);border-top:1px solid var(--mr-line);z-index:40}
  .tabbar a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 10px;font-size:12px;text-decoration:none;color:var(--mr-ink-3);min-height:58px}
  .tabbar a[aria-current=page]{color:var(--mr-accent-ink);font-weight:600}
  .tabbar .sep,.tabbar .sys{display:none}
@@ -274,3 +274,34 @@ table.t thead th{font-weight:600;color:var(--mr-ink-2);border-bottom:1px solid v
 @container app (max-width:760px){.cmp{min-width:0}.cmp td,.cmp thead th:not(.dcol){min-width:168px}.cmp .dcol{min-width:72px;padding:10px 8px}}
 @container app (max-width:820px){.mapgrid{grid-template-columns:1fr}.pf{grid-template-columns:36px minmax(0,1fr) auto}.pfd{grid-column:2/-1}.pfa{grid-column:2/-1}}
 .caddbar:not(:empty){margin:0 0 12px;position:relative;z-index:30}
+
+/* --- vista Radar --- */
+.rlivelli{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px}
+.rmapw{position:relative;border:1px solid var(--mr-line);border-radius:var(--mr-r);overflow:hidden;background:var(--mr-sunken)}
+.rmappa{height:min(64vh,620px);min-height:340px;background:#e9ece8}
+.rora{position:absolute;left:12px;top:12px;z-index:800;background:var(--mr-surface);border:1px solid var(--mr-line);border-radius:var(--mr-r);padding:8px 12px;box-shadow:var(--mr-shadow-pop);display:flex;gap:10px;align-items:center;pointer-events:none}
+.rora b{font:600 24px/1 var(--mr-font-num)}.rora .rg{font-weight:500;color:var(--mr-ink-2)}
+.rtipo{font-size:13px;font-weight:600;border-radius:4px;padding:2px 8px;border:1.5px solid currentColor}
+.rtipo.mis{color:var(--mr-ink)}.rtipo.prev{color:var(--mr-accent-ink);border-style:dashed;background:var(--mr-accent-tint)}
+.rtl{margin-top:12px}
+.rctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rctl .btn{min-width:48px;justify-content:center}
+#rPlay{min-width:118px}
+.rslw{position:relative;margin:10px 0 0;padding-bottom:26px}
+.rslw input[type=range]{width:100%;margin:0;position:relative;z-index:2;accent-color:var(--mr-ink);height:32px;background:transparent}
+.rscala{position:absolute;left:0;right:0;top:12px;height:8px;z-index:1}
+.rscala .rpass,.rscala .rfut{position:absolute;top:0;height:8px;border-radius:4px}
+.rscala .rpass{left:0;background:var(--mr-line)}
+.rscala .rfut{right:0;background:repeating-linear-gradient(135deg,var(--mr-accent-tint) 0 5px,var(--mr-surface) 5px 9px);border:1px dashed var(--mr-accent)}
+.rgiorno{position:absolute;top:24px;font-size:12px;color:var(--mr-ink-3);transform:translateX(2px);white-space:nowrap;border-left:1px solid var(--mr-line);padding-left:4px}
+.radesso{position:absolute;top:-16px;font-size:12px;font-weight:600;transform:translateX(-50%);color:var(--mr-ink)}
+.rleg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 28px;margin-top:8px;font-size:14px}
+.rleg ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;color:var(--mr-ink-2)}
+.rleg .sw{display:inline-block;width:34px;height:12px;border-radius:2px;margin-right:8px;vertical-align:-1px}.rleg .sw.sm{width:16px;margin:0 3px 0 0}
+.rleg .tri{color:#f08c28;-webkit-text-stroke:1px #8a3b00;margin-right:8px}
+.rscalap{grid-column:1/-1}.rbarra{display:flex;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--mr-ink-2)}.rbarra span{display:flex;flex-direction:column;gap:2px;min-width:42px}.rbarra i{display:block;height:12px}
+.lnk{border:0;background:none;padding:0;color:var(--mr-accent-ink);text-decoration:underline;font:inherit;cursor:pointer}
+.leaflet-mrNuvole-pane{filter:invert(1) grayscale(1) contrast(1.5) brightness(1.1);mix-blend-mode:multiply;opacity:.6}
+.leaflet-mrPioggia-pane{opacity:.85}
+.rbase{filter:grayscale(1) contrast(.8) brightness(1.12)}
+@container app (max-width:760px){.rmappa{height:56vh;min-height:300px}.rora b{font-size:20px}.rleg{grid-template-columns:1fr}}
