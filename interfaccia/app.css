@@ -136,7 +136,7 @@ table.t thead th{font-weight:600;color:var(--mr-ink-2);border-bottom:1px solid v
 /* home */
 .homehead{position:relative;z-index:5;padding:8px 0 26px} /* niente overflow:hidden: tagliava l'elenco della ricerca (7/12) */
 .homehead .contour{position:absolute;right:0;top:-20px;width:min(620px,80%);height:220px;color:var(--mr-contour);pointer-events:none}
-.homehead h1{position:relative;max-width:22ch}
+.homehead h1{position:relative;max-width:26ch}
 .homehead .search{max-width:620px;margin-top:18px}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px}
 .mx{width:100%;border-collapse:separate;border-spacing:0;background:var(--mr-surface);border:1px solid var(--mr-line);border-radius:var(--mr-r);overflow:hidden;font-size:var(--mr-fs-sm)}
@@ -327,3 +327,6 @@ table.t thead th{font-weight:600;color:var(--mr-ink-2);border-bottom:1px solid v
 .salta:focus{top:8px}
 #view:focus{outline:none}
 .scroll:focus-visible{box-shadow:var(--mr-focus)}
+/* motivo del voto (7/12/2026 sera) */
+.kv .motivi,.cap.motivi{font-size:12px;line-height:1.3;max-width:26ch}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}

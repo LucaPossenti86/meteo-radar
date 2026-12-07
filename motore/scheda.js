@@ -121,6 +121,7 @@ MR.scheda = (function () {
       storico: ris.storico ? ris.storico.daily : null,
       mare: ris.mare ? ris.mare.hourly : null,
     };
+    ricalcolaFinestre(v);
     // se qualche parte non è arrivata, la scheda si riscarica dopo 2 minuti invece che dopo un'ora
     if (errori.length) v.ora = Date.now() - MR.meteo.VALIDITA_MS + 2 * 60 * 1000;
     MR.meteo.scriviMemoria(chiave(l), v);
@@ -215,6 +216,17 @@ MR.scheda = (function () {
     }
     return h => h + 0.5 < su || h + 0.5 > giu;
   }
+  // Finestre di bel tempo solo tra alba e tramonto (7/12/2026 sera): ricalcola le finestre di ogni giorno che le ha,
+  // con le soglie attuali (MR.previsione.SOGLIE_FINESTRA). Si chiama dopo lo scarico e quando cambiano le soglie.
+  function ricalcolaFinestre(v) {
+    if (!v || !v.r || !v.r.giorni || !v.r.ore || !v.r.tempi) return v;
+    for (const g of v.r.giorni) {
+      if (!g.finestre) continue;
+      const idx = indiciGiorno(v, g.data);
+      if (idx.length) Object.assign(g, MR.previsione.finestreGiorno(v.r.ore, idx, null, (h => !eBuio(v, g)(h))));
+    }
+    return v;
+  }
   function alba(v, g) {
     if (!v.storico || !v.storico.sunrise) return null;
     const i = v.storico.time.indexOf(g.data);
@@ -230,6 +242,8 @@ MR.scheda = (function () {
     const prob = ok(o.eP) ? o.eP : o.PP;
     const buio = g ? eBuio(v, g)(h) : false;
     const giudizio = MR.previsione.oraBuona(o);
+    // dal 7/12/2026 sera le ore di buio non sono "in finestra" (la finestra va dall'alba al tramonto)
+    if (buio && giudizio.buona) { giudizio.buona = false; giudizio.motivi = ['buio']; }
     return {
       tempo: v.r.tempi[i], h, simbolo: MR.previsione.simboloOra(o, prob), notte: buio,
       T: o.T, Tc: conStazione(v) && v.corretta.T ? v.corretta.T[i] : null, TA: o.TA, P: o.P, prob,
@@ -260,7 +274,7 @@ MR.scheda = (function () {
     // finestra di bel tempo (7/12/2026): solo da oggi in poi e solo nei giorni con l'ora per ora
     if (g.rel >= 0 && g.rel <= ULTIMO_DETTAGLIATO && g.finestre) {
       const hh = x => String(x).padStart(2, '0');
-      const NOMI_MOTIVI = { pioggia: 'pioggia', temporali: 'temporali', vento: 'vento', visibilita: 'visibilità scarsa' };
+      const NOMI_MOTIVI = { pioggia: 'pioggia', temporali: 'temporali', vento: 'vento', visibilita: 'visibilità scarsa', buio: 'buio' };
       const m = g.finestraMigliore;
       riga('finestra', 'Finestra di bel tempo', { finestre: g.finestre, migliore: m, dopo: g.finestraDopo, oreBuone: g.oreBuone, soglie: MR.previsione.SOGLIE_FINESTRA },
         !m ? 'nessuna ora sotto tutte le soglie' : (m.ore === 24 ? 'tutto il giorno' : hh(m.da) + '–' + hh(m.a) + (g.finestraDopo.length ? ', poi ' + g.finestraDopo.map(x => NOMI_MOTIVI[x]).join(' e ') : '')),
@@ -281,7 +295,7 @@ MR.scheda = (function () {
       riga('percepita', 'Temperatura percepita', { min: g.taMin, max: g.taMax, colVentoInQuota: !!l.e }, nota, lv);
     }
     if (g.rel >= 0 && ok(g.probTemporale)) {
-      const lv = g.probTemporale >= 40 ? ['probabili', 'attenzione'] : g.probTemporale >= 20 ? ['possibili', 'nota'] : ['poco probabili', ''];
+      const lv = g.probTemporale >= 60 ? ['molto probabili', 'allarme'] : g.probTemporale >= 40 ? ['probabili', 'attenzione'] : g.probTemporale >= 20 ? ['possibili', 'nota'] : ['poco probabili', ''];
       riga('temporali', 'Temporali', { prob: g.probTemporale, giudizio: lv[0], cape: g.capeMax, fulmini: ok(g.fulMax) && g.fulMax > 0, da: g.temporaliDa, picco: g.temporaliPicco },
         [ok(g.temporaliDa) ? 'rischio dalle ' + String(g.temporaliDa).padStart(2, '0') + ':00' + (ok(g.temporaliPicco) && g.temporaliPicco !== g.temporaliDa ? ', più alto verso le ' + String(g.temporaliPicco).padStart(2, '0') + ':00' : '') : '',
           ok(g.capeMax) && g.capeMax > 1000 ? 'molta energia in aria (CAPE ' + Math.round(g.capeMax) + '): possibili temporali forti' : '',
@@ -394,14 +408,14 @@ MR.scheda = (function () {
       fasce: dettagliato ? g.fasce.map(f => Object.assign({}, f, { corretta: fasciaCorretta(v, g, f.nome) })) : [],
       adesso: adesso[0] || null, prossime12: adesso,
       ore: orePerOra(v, g), gita: gita(l, v, g), luce: alba(v, g),
-      giorni: r.giorni.map(x => ({ rel: x.rel, data: x.data, tmin: x.tmin, tmax: x.tmax, mm: x.mm, prob1mm: x.prob1mm, simbolo: x.giornata.simbolo, voto: x.giornata.voto, affidabilita: x.affidabilita, scarto: x.scarto })),
+      giorni: r.giorni.map(x => ({ rel: x.rel, data: x.data, tmin: x.tmin, tmax: x.tmax, mm: x.mm, prob1mm: x.prob1mm, simbolo: x.giornata.simbolo, voto: x.giornata.voto, motivi: x.giornata.motivi, affidabilita: x.affidabilita, scarto: x.scarto })),
       famiglie: famiglie(g), modelli: modelliInUso(v), storico: storico(v), mare: !!v.mare,
       pagella: v.corretta ? v.corretta.pagella : null,
     };
   }
 
   return {
-    scarica, giorno, valanghe, valanghePosto, stazione, storico, gita, orePerOra, prossimeOre, ora, indiceAdesso, indiciGiorno,
+    scarica, ricalcolaFinestre, giorno, valanghe, valanghePosto, stazione, storico, gita, orePerOra, prossimeOre, ora, indiceAdesso, indiciGiorno,
     eBuio, alba, eMontagna, conStazione, estremiVeri, valoreCorretto, erroriProvati, fasciaCorretta, famiglie, modelliInUso, orarioPosto,
     modelliPer, MODELLI_TUTTI, RAPPRESENTANTI, QUOTA_MODELLI, NOMI_MODELLI, NOMI_VALANGHE, ULTIMO_DETTAGLIATO, TIPI,
   };

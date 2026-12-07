@@ -20,7 +20,7 @@ MR.meteo = (function () {
   // Posti normali: vento a 10 m. Posti esposti: vento in quota a 850/700/600 hPa, portato alla quota del posto con le
   // quote standard dei livelli (circa 1.500, 3.000 e 4.200 m: stima, la scheda usa le quote vere), direzione a 700 hPa.
   // Raffiche solo nei posti normali: in quota i modelli non le danno, e quelle a 10 m del punto di griglia (prova del 7/12/2026)
-  // erano più deboli del vento in quota, quindi fuorvianti: nei posti esposti rMax resta null. Solo confronto e preferiti, non la mappa.
+  // erano più deboli del vento in quota, quindi fuorvianti: nei posti esposti rMax resta null. Confronto, preferiti e (dal 7/12/2026 sera) mappa.
   const MODELLI_VENTO = [['icon_seamless', 'ICON'], ['ecmwf_ifs025', 'ECMWF']];
   const MODELLI_VENTO_ESPOSTI = [['icon_seamless', 'ICON'], ['gfs_seamless', 'GFS']];
   const DATI_VENTO = ['wind_speed_10m', 'wind_gusts_10m', 'wind_direction_10m'];
@@ -274,9 +274,24 @@ MR.meteo = (function () {
     return risultati;
   }
   // Aggiunge a ogni giorno del riassunto il campo vento ({vMax, rMax, dir, inQuota} oppure null). Non tocca l'oggetto in memoria.
+  // Dal 7/12/2026 sera il voto della giornata (8–20) tiene conto anche del vento: vento massimo, raffiche (solo posti normali)
+  // e percepita minima stimata dalla minima delle 8–20 col vento più forte (stima prudente: la vista leggera non ha la percepita).
+  // Le fasce (mattina, pomeriggio…) restano senza vento: il riassunto del vento è per giorno.
   function conVento(v, giorni) {
     if (!v || !v.r) return v;
-    const r = Object.assign({}, v.r, { giorni: v.r.giorni.map(g => Object.assign({}, g, { vento: (giorni && giorni[g.data]) || null })) });
+    const r = Object.assign({}, v.r, { giorni: v.r.giorni.map(g => {
+      const vento = (giorni && giorni[g.data]) || null;
+      const x = Object.assign({}, g, { vento });
+      if (vento && g.giornata && g.giornata.vMax === undefined) {
+        const s = Object.assign({}, g.giornata, { vMax: vento.vMax, rMax: vento.inQuota ? null : vento.rMax });
+        const tmin = s.tminFascia ?? s.tmin;
+        s.taMin = MR.previsione.ventoFreddo(tmin, vento.vMax);
+        const vv = MR.previsione.valuta(s);
+        s.voto = vv.voto; s.motivi = vv.motivi;
+        x.giornata = s;
+      }
+      return x;
+    }) });
     return Object.assign({}, v, { r });
   }
 
