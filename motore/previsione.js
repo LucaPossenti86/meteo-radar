@@ -199,9 +199,9 @@ MR.previsione = (function () {
         affidabilita: scarto === null ? null : scarto < 1.5 ? 'alta' : scarto <= 3 ? 'media' : 'bassa',
         mm: idx.reduce((x, i) => x + (ora[i].P || 0), 0),
       };
-      giorno.giornata = fascia(ora, idx, GIORNATA, rel < 0);
+      giorno.giornata = fascia(ora, idx, GIORNATA, rel < 0, !!punto.e);
       giorno.giornata.tmin = giorno.tmin; giorno.giornata.tmax = giorno.tmax;
-      giorno.fasce = FASCE.map(f => fascia(ora, idx, f, rel < 0));
+      giorno.fasce = FASCE.map(f => fascia(ora, idx, f, rel < 0, !!punto.e));
       // probabilità di almeno 1 mm nel giorno, dai membri dell'ensemble
       if (ens && rel >= 0) {
         const tot = new Array(ens.membri).fill(0);
@@ -241,9 +241,11 @@ MR.previsione = (function () {
   // Finestre di un giorno: tratti di ore buone consecutive {da, a (esclusa), ore}, ore locali 0–24.
   // migliore = la più lunga che tocca le ore di luce larghe (5–21), a parità la prima; dopo = cosa la chiude.
   // Temporali: temporaliDa = prima ora con rischio sopra soglia, temporaliPicco = ora col rischio più alto (null se mai).
-  function finestreGiorno(ora, idx, soglie) {
+  // luce (facoltativa, dal 7/12/2026 sera): h => true se l'ora h è di giorno (tra alba e tramonto). Le ore di buio non entrano
+  // nelle finestre: una finestra che finisce al tramonto ha come motivo 'buio'.
+  function finestreGiorno(ora, idx, soglie, luce) {
     const s = soglie || SOGLIE_FINESTRA;
-    const giudizi = idx.map(i => oraBuona(ora[i], s));
+    const giudizi = idx.map((i, h) => (luce && !luce(h)) ? { buona: false, motivi: ['buio'] } : oraBuona(ora[i], s));
     const finestre = [];
     let da = -1;
     for (let h = 0; h <= giudizi.length; h++) {
@@ -284,7 +286,8 @@ MR.previsione = (function () {
     };
   }
 
-  function fascia(ora, idx, f, passato) {
+  // esposto: posto esposto (cima, passo): il vento è già quello in quota e le raffiche a 10 m non contano nel voto.
+  function fascia(ora, idx, f, passato, esposto) {
     const ore = idx.slice(f.da, f.a).map(i => ora[i]);
     const T = ore.map(o => o.T).filter(ok);
     const piovose = ore.filter(o => ok(o.P) && o.P >= SOGLIA_PIOGGIA).length;
@@ -297,6 +300,7 @@ MR.previsione = (function () {
       orePioggia: piovose, frazionePioggia: ore.length ? piovose / ore.length : 0,
       prob: (!passato && prob.length) ? Math.max(...prob) : null, probFonte: 'modelli',
       neve: media(ore.map(o => o.neve)), temporale: media(ore.map(o => o.temporale)), nebbia: media(ore.map(o => o.nebbia)),
+      temporaleMax: massimo(ore.map(o => o.temporale)), tminFascia: T.length ? Math.min(...T) : null, esposto: !!esposto,
     };
     // con l'ensemble: probabilità che piova almeno in un'ora della fascia (quota di membri)
     const membri = ore.map(o => o.ePmembri).filter(Boolean);
@@ -316,7 +320,8 @@ MR.previsione = (function () {
       s.taMin = minimo(ore.map(o => o.TA)); s.taMax = massimo(ore.map(o => o.TA));
     }
     s.simbolo = simbolo(s);
-    s.voto = voto(s);
+    const vv = valuta(s);
+    s.voto = vv.voto; s.motivi = vv.motivi;
     return s;
   }
 
@@ -343,20 +348,38 @@ MR.previsione = (function () {
   }
 
   // Voto bel tempo da 1 a 10 (dalla v37, scelta di Luca; prima era da 1 a 5).
-  // Stessa regola di prima con passi doppi, più un gradino per il cielo appena velato:
-  // parte da 10, toglie per nuvole (1, 2 o 4), pioggia (2, 4 o 6) e nebbia (2).
-  function voto(s) {
-    if (s.tmedia === null) return null;
-    let v = 10;
+  // Parte da 10 e toglie punti. Cielo, pioggia e nebbia come prima; dal 7/12/2026 sera (decisione di Luca) anche
+  // temporali, vento, raffiche e freddo percepito. Un dato che manca non toglie punti (la mappa senza vento, i giorni lontani…).
+  //   nuvole medie   sopra 20 / 40 / 75 %            −1 / −2 / −4
+  //   pioggia        ore piovose >0 / >25 / >50 %     −2 / −4 / −6   (solo se la probabilità è almeno 30 %)
+  //   nebbia         metà delle ore o più             −2
+  //   temporali      rischio massimo da 20 / 40 %     −1 / −2        (quota di famiglie di modelli col temporale)
+  //   vento medio    da 10 / 30 / 50 / 70 km/h        −1 / −2 / −3 / −4  (sotto 10 km/h niente: scelta di Luca; nei posti esposti è in quota)
+  //   raffiche       da 60 km/h                       −1             (non nei posti esposti: a 10 m non dicono il vento in quota)
+  //   percepita min  sotto −15 / −25 °C               −1 / −2
+  // valuta(s) restituisce {voto, motivi: [{k, punti}]}; voto(s) solo il numero.
+  const SOGLIE_VOTO = {
+    vento: [[70, 4], [50, 3], [30, 2], [10, 1]], raffiche: [[60, 1]], temporali: [[40, 2], [20, 1]], freddo: [[-25, 2], [-15, 1]],
+  };
+  const NOMI_VOTO = { nuvole: 'nuvole', pioggia: 'pioggia', nebbia: 'nebbia', temporali: 'temporali', vento: 'vento', raffiche: 'raffiche', freddo: 'freddo' };
+  function valuta(s) {
+    if (s.tmedia === null) return { voto: null, motivi: [] };
+    const motivi = [], togli = (k, punti) => { if (punti > 0) motivi.push({ k, punti }); };
     const c = s.nuvole ?? 0;
-    if (c > 75) v -= 4; else if (c > 40) v -= 2; else if (c > 20) v -= 1;
-    const conta = s.prob === null || s.prob >= 30;
-    if (conta && s.frazionePioggia > 0.5) v -= 6;
-    else if (conta && s.frazionePioggia > 0.25) v -= 4;
-    else if (conta && s.frazionePioggia > 0) v -= 2;
-    if (s.nebbia >= 0.5) v -= 2;
-    return Math.max(1, Math.min(10, v));
+    togli('nuvole', c > 75 ? 4 : c > 40 ? 2 : c > 20 ? 1 : 0);
+    const conta = s.prob === null || s.prob === undefined || s.prob >= 30;
+    togli('pioggia', !conta ? 0 : s.frazionePioggia > 0.5 ? 6 : s.frazionePioggia > 0.25 ? 4 : s.frazionePioggia > 0 ? 2 : 0);
+    togli('nebbia', s.nebbia >= 0.5 ? 2 : 0);
+    const sopra = (x, scala) => { if (!ok(x)) return 0; for (const [soglia, p] of scala) if (x >= soglia) return p; return 0; };
+    const ts = ok(s.temporaleMax) ? s.temporaleMax : s.temporale;
+    togli('temporali', ok(ts) ? sopra(ts * 100, SOGLIE_VOTO.temporali) : 0);
+    togli('vento', sopra(s.vMax, SOGLIE_VOTO.vento));
+    if (!s.esposto) togli('raffiche', sopra(s.rMax, SOGLIE_VOTO.raffiche));
+    if (ok(s.taMin)) { for (const [soglia, p] of SOGLIE_VOTO.freddo) if (s.taMin < soglia) { togli('freddo', p); break; } }
+    const tot = motivi.reduce((x, m) => x + m.punti, 0);
+    return { voto: Math.max(1, Math.min(10, 10 - tot)), motivi };
   }
+  function voto(s) { return valuta(s).voto; }
 
-  return { riassumi, oraBuona, finestreGiorno, SOGLIE_FINESTRA, FASCE, GIORNATA, ariaLibera, aQuota, zeroDaLivelli, ventoFreddo, percentile, simboloOra };
+  return { riassumi, valuta, voto, SOGLIE_VOTO, NOMI_VOTO, oraBuona, finestreGiorno, SOGLIE_FINESTRA, FASCE, GIORNATA, ariaLibera, aQuota, zeroDaLivelli, ventoFreddo, percentile, simboloOra };
 })();

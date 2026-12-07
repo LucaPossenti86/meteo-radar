@@ -82,7 +82,8 @@ MR.luoghiDati = (function () {
   async function meteoDi(luoghi, avviso) {
     const servono = luoghi.filter(p => { const m = meteo.get(p); return !m || Date.now() - m.ora > 60 * 60 * 1000; });
     if (servono.length) {
-      const ris = await MR.meteo.perPunti(servono, avviso || (() => {}));
+      // con il vento (dal 7/12/2026 sera): il voto della giornata è lo stesso di scheda e confronto; 1 chiamata in più per punto
+      const ris = await MR.meteo.perPunti(servono, avviso || (() => {}), { vento: true });
       ris.forEach((v, p) => meteo.set(p, v));
     }
     const fuori = new Map();

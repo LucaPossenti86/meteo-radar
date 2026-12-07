@@ -96,3 +96,26 @@ In alternativa, da un terminale nella cartella `meteo-radar 2`: `python -m http.
 - Accessibilità 7/12 sera: axe-core 4.14 (WCAG 2.2 AA + buone pratiche) su Pianifica, Scheda, dialogo soglie, Confronto,
   Preferiti, Mappa e Radar a 1280 e 390 px con dati simulati: 0 problemi dopo le correzioni (prima: 6 tipi). Prova solo
   tastiera sulla scheda: ordine logico, anello di fuoco su ogni elemento. Non provati: lettori di schermo veri (NVDA, VoiceOver).
+
+## Voto più preciso e temporali (7/12/2026 sera, modifica al motore con OK di Luca)
+- Voto bel tempo (motore/previsione.js, `valuta(s)` → `{voto, motivi}`): parte da 10 e toglie punti per
+  nuvole (−1/−2/−4 sopra 20/40/75%), pioggia (−2/−4/−6, solo con probabilità ≥30%), nebbia (−2) come prima, e in più
+  temporali (rischio massimo da 20/40%: −1/−2), vento medio (da 10/30/50/70 km/h: −1/−2/−3/−4; sotto 10 niente, scelta di Luca;
+  nei posti esposti è il vento in quota), raffiche (da 60 km/h: −1, non nei posti esposti), percepita minima (sotto −15/−25°: −1/−2).
+  Soglie in `MR.previsione.SOGLIE_VOTO`. Un dato che manca non toglie punti.
+- Vista leggera (mappa, confronto, preferiti): il voto della giornata usa il vento del giorno (`conVento` in meteo.js);
+  percepita stimata con `ventoFreddo(minima 8–20, vento massimo)`. La mappa ora scarica anche il vento (1 chiamata in più
+  per punto, ~20 l'ora per l'Italia). Le fasce (mattina, pomeriggio…) della mappa restano senza vento.
+- Il motivo del voto si vede sotto il voto: scheda ("−2 vento · −1 freddo"), confronto e mappa (i 2 motivi più pesanti),
+  preferiti (al passaggio del mouse), striscia dei giorni (solo per lettori di schermo).
+- Temporali: dal 60% "■ allarme" (prima al massimo "△ attenzione"), anche nell'ora per ora, confronto e preferiti.
+- Finestra di bel tempo solo tra alba e tramonto (`MR.scheda.ricalcolaFinestre`, usa le ore di luce del posto):
+  prima mostrava anche "00–14" o "anche 19–24". Un'ora di buio non è "in finestra"; la finestra che finisce al tramonto dice "poi buio".
+- Backup dei file del motore prima della modifica: meteo-radar 2\backup-motore-2026-12-07-voto\.
+- Prove: dati simulati (temporali dalle 14 a Bormio: allarme, finestra 08–14, voto 1/10 con motivi) e axe 0 problemi su 7 viste;
+  dati veri nel browser integrato (mappa Italia oggi/domani/giovedì, scheda Punta Penia: oggi 8/10 "−1 vento · −1 freddo").
+  Temporali veri non provati (dicembre).
+- Striscia dei giorni della scheda (7/12/2026 sera, richiesta di Luca): ogni tessera mostra massima e minima invece del voto
+  (il voto resta in testa alla scheda e, per i lettori di schermo, nel testo della tessera). Tutte le 12 tessere stanno nella
+  larghezza, senza barra di scorrimento: una fila sopra gli 880 px di spazio, due file da 6 sotto (container query su `.daysw`;
+  lì si nascondono "ora per ora"/"giornaliero"). Provato a 1280, 1024, 800, 390 e 320 px; axe 0 problemi.
