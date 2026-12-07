@@ -281,7 +281,8 @@ MR.scheda = (function () {
     const dc = estremiVeri(v) && g.rel >= 0 ? v.corretta.giorni[g.data] : null;
     const uguale = dc && gradi(dc.tmax ?? g.tmax) === gradi(g.tmax) && gradi(dc.tmin ?? g.tmin) === gradi(g.tmin);
     const p = v.corretta && v.corretta.pagella;
-    h += '<h3 id="sez-riepilogo">' + esc(etichetta(g)) + (g.rel < 0 ? ' (giorno passato)' : '') + '</h3>' + riepilogo(g) +
+    // da qui la scheda è divisa in riquadri (<section class="sez-card">): solo impaginazione, i contenuti sono gli stessi
+    h += '<section class="sez-card sez-sintesi"><h3 id="sez-riepilogo">' + esc(etichetta(g)) + (g.rel < 0 ? ' (giorno passato)' : '') + '</h3>' + riepilogo(g) +
       '<div class="due-valori' + (uguale ? ' uno' : '') + '">' +
       (uguale ? '' : riquadroCorretto(v, g)) +
       '<div class="valore"><span class="etichetta">Media dei modelli · come sulla mappa</span>' +
@@ -289,7 +290,7 @@ MR.scheda = (function () {
       '<span class="nota"> min ' + gradi(g.tmin) + '</span><br><span>' + MR.simboli.nomi[g.giornata.simbolo] + '</span></span></span>' +
       (uguale ? '<span class="nota">Controllata con la stazione ' + esc(stazioneEstremi(p)) + ': la correzione dà lo stesso valore. ' + testoErrori(p, g) + '</span>' : '') +
       '</div></div>';
-    h += tessere(v, g);
+    h += tessere(v, g) + '</section>';
 
     // tabella dei giorni, con la barretta colorata dalla minima alla massima
     const fila = r.giorni.filter(x => x.rel >= -4 && x.rel <= 7);
@@ -297,7 +298,7 @@ MR.scheda = (function () {
     const basso = Math.min(...tutte), alto = Math.max(...tutte), largo = Math.max(1, alto - basso);
     const barretta = x => ok(x.tmin) && ok(x.tmax) ? '<span class="mm" aria-hidden="true"><i style="left:' + ((x.tmin - basso) / largo * 100).toFixed(1) + '%;width:' +
       ((x.tmax - x.tmin) / largo * 100).toFixed(1) + '%;background:linear-gradient(90deg,' + MR.temperatura.colore(x.tmin) + ',' + MR.temperatura.colore(x.tmax) + ')"></i></span>' : '';
-    h += '<div class="tab-giorni" role="group" aria-label="Scegli il giorno">' + fila.map(x =>
+    h += '<section class="sez-card sez-giorni"><div class="tab-giorni" role="group" aria-label="Scegli il giorno">' + fila.map(x =>
       '<button type="button" data-rel="' + x.rel + '" aria-pressed="' + (x.rel === g.rel) + '" class="' + (x.rel < 0 ? 'passato' : '') + '">' +
       '<span class="nome-g">' + (x.rel === 2
         ? '<span class="lungo-g">Dopodomani</span><span class="corto-g">' + esc(SETT[new Date(x.data + 'T12:00:00').getDay()] + ' ' + new Date(x.data + 'T12:00:00').getDate()) + '</span>'
@@ -311,7 +312,7 @@ MR.scheda = (function () {
         '<b>' + gradi(f.tmedia) + '</b>' + fasciaCorretta(v, g, f) + '<span>' + (g.rel < 0 ? num(f.mm, 1) + ' mm' : pct(f.prob)) + '</span>' +
         (ok(f.vMax) ? '<span class="nota">' + kmh(f.vMax) + '</span>' : '') + '</div>').join('') + '</div>';
     }
-    h += oraPerOra(l, v, g);
+    h += '</section><section class="sez-card sez-dettagli">' + oraPerOra(l, v, g);
     h += '<table class="dati"><tbody>' +
       (g.rel < 0 ? '<tr><th>Pioggia caduta (ricostruita)</th><td>' + num(g.mm, 1) + ' mm</td></tr>'
         : '<tr><th>Probabilità di almeno 1 mm nel giorno</th><td>' + pct(g.prob1mm) + '</td></tr>' +
@@ -322,22 +323,22 @@ MR.scheda = (function () {
         (ok(g.scarto) ? ' (massime tra famiglie entro ' + num(g.scarto, 1) + '°)' : '') + '</td></tr>') +
       '</tbody></table>';
 
-    h += gita(l, v, g);
+    h += gita(l, v, g) + '</section>';
     // grafici: di solito il giorno scelto (con un po' di prima e di dopo); a richiesta tutti i 12 giorni
-    h += '<div class="riga-grafico" id="sez-grafici"><h3>Temperatura ora per ora · <span class="unita">°C</span></h3><button type="button" class="bottone-piccolo" id="zoom-grafici" aria-pressed="' + tuttiIGiorni + '">' +
+    h += '<section class="sez-card sez-grafico sez-grafico-t"><div class="riga-grafico" id="sez-grafici"><h3>Temperatura ora per ora · <span class="unita">°C</span></h3><button type="button" class="bottone-piccolo" id="zoom-grafici" aria-pressed="' + tuttiIGiorni + '">' +
       (tuttiIGiorni ? 'Solo ' + esc(etichetta(g).toLowerCase()) : 'Tutti i 12 giorni') + '</button></div>' + barraLettura('t') + '<div id="grafico-t" class="grafico"></div>' +
       '<p class="nota">Linee grigie: una per famiglia di modelli · linea colorata: media (il colore segue la temperatura)' + (r.ensemble ? ' · fascia azzurra: dove cade l\'80% dei 51 scenari ECMWF' : '') +
       (conStazione(v) && v.corretta.T ? ' · linea verde tratteggiata: previsione corretta' : '') + ' · linea rossa: adesso' + (tuttiIGiorni ? ' · fondo giallo: ' + esc(etichetta(g).toLowerCase()) : '') + '.' +
-      (l.e ? ' Posto esposto: temperatura nell\'aria libera alla quota del posto (la fascia azzurra è al suolo).' : '') + '</p>';
-    h += '<h3>Pioggia ora per ora · <span class="unita">mm e %</span></h3>' + barraLettura('p') + '<div id="grafico-p" class="grafico"></div>' +
-      '<p class="nota">Barre: mm previsti (media, scala a sinistra) · linea arancione: probabilità che piova in quell\'ora (scenari ECMWF, scala a destra in %). I due grafici si muovono insieme.</p>';
+      (l.e ? ' Posto esposto: temperatura nell\'aria libera alla quota del posto (la fascia azzurra è al suolo).' : '') + '</p></section>';
+    h += '<section class="sez-card sez-grafico sez-grafico-p"><h3>Pioggia ora per ora · <span class="unita">mm e %</span></h3>' + barraLettura('p') + '<div id="grafico-p" class="grafico"></div>' +
+      '<p class="nota">Barre: mm previsti (media, scala a sinistra) · linea arancione: probabilità che piova in quell\'ora (scenari ECMWF, scala a destra in %). I due grafici si muovono insieme.</p></section>';
 
-    h += '<h3>Minime e massime per famiglia</h3><ul class="famiglie">' +
+    h += '<section class="sez-card sez-metriche"><h3>Minime e massime per famiglia</h3><ul class="famiglie">' +
       g.famiglie.map(f => '<li><span>' + esc(f.nome) + ' <span class="nota">(' + f.modelli + (f.modelli === 1 ? ' modello' : ' modelli') + ')</span></span><span>' + gradi(f.min) + ' / ' + gradi(f.max) + '</span></li>').join('') + '</ul>';
 
     h += pagellaHtml(v);
-    h += storico(v);
-    h += '<h3 id="sez-stazione">Stazione vicina</h3><div id="stazione"><p class="nota">Cerco la stazione…</p></div>';
+    h += storico(v) + '</section>';
+    h += '<section class="sez-card sez-stazione"><h3 id="sez-stazione">Stazione vicina</h3><div id="stazione"><p class="nota">Cerco la stazione…</p></div></section>';
 
     const quante = r.modelli.filter(m => m.T).length;
     h += '<p class="nota fonti-scheda">Modelli in uso: <b>' + quante + '</b> in ' + r.famiglieInUso + ' famiglie (media prima dentro ogni famiglia, poi tra le famiglie)' +
