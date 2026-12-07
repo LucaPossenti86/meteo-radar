@@ -72,13 +72,15 @@ h2{font-size:var(--mr-fs-lg);font-weight:600;margin-bottom:12px}
 .kv{display:flex;flex-direction:column;gap:2px}.kv b{font:600 22px/1.1 var(--mr-font-num)}
 /* striscia giorni */
 .days{display:flex;gap:6px;overflow-x:auto;padding:16px 2px 8px;scroll-snap-type:x mandatory;scrollbar-width:thin}
-.day{flex:0 0 76px;scroll-snap-align:start;border:1px solid var(--mr-line);background:var(--mr-surface);border-radius:var(--mr-r);padding:7px 4px 6px;text-align:center;font-size:13px;line-height:1.25;display:flex;flex-direction:column;align-items:center;gap:3px;transition:border-color var(--mr-t-fast)}
+/* striscia dei giorni della scheda: tutte le tessere nella larghezza, senza scorrimento (7/12/2026 sera) */
+.daysw .day{flex:none}.daysw .days{display:grid;grid-template-columns:repeat(var(--np,4),minmax(0,1fr)) 2px repeat(var(--nf,8),minmax(0,1fr));overflow:visible;padding:16px 0 8px}
+.day{flex:0 0 76px;scroll-snap-align:start;min-width:0;border:1px solid var(--mr-line);background:var(--mr-surface);border-radius:var(--mr-r);padding:7px 2px 6px;text-align:center;font-size:13px;line-height:1.25;display:flex;flex-direction:column;align-items:center;gap:3px;transition:border-color var(--mr-t-fast)}
 .day:hover{border-color:var(--mr-ink-3)}
-.day .k{font-size:11px;color:var(--mr-ink-3);text-transform:none}
-.day b{font:600 18px/1 var(--mr-font-num)}
+.day .k{font-size:11px;color:var(--mr-ink-3);text-transform:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day .tt{display:flex;gap:4px;align-items:baseline;justify-content:center;flex-wrap:wrap}.day .tt b{font:600 17px/1 var(--mr-font-num)}.day .tt .mn{font:500 13px/1 var(--mr-font-num);color:var(--mr-ink-3)}
 .day.past{background:var(--mr-sunken);color:var(--mr-ink-3);border-style:dashed}
 .day[aria-pressed=true]{border:2px solid var(--mr-accent);background:var(--mr-accent-tint);color:var(--mr-ink)}
-.dsep{flex:0 0 2px;background:var(--mr-ink);border-radius:1px;margin:6px 3px}
+.dsep{flex:0 0 2px;background:var(--mr-ink);border-radius:1px;margin:6px 3px}.daysw .dsep{margin:6px 0}
 /* sintesi + profilo */
 .synwrap{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:20px;align-items:stretch}
 .syn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--mr-line);border-radius:var(--mr-r);overflow:hidden;background:var(--mr-line)}
@@ -330,3 +332,7 @@ table.t thead th{font-weight:600;color:var(--mr-ink-2);border-bottom:1px solid v
 /* motivo del voto (7/12/2026 sera) */
 .kv .motivi,.cap.motivi{font-size:12px;line-height:1.3;max-width:26ch}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+
+/* tessere dei giorni quando lo spazio è stretto (meno di 880 px): due file da 6, senza separatore (i giorni passati restano tratteggiati) */
+.daysw{container-type:inline-size}
+@container (max-width:880px){.daysw .days{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.daysw .dsep{display:none}.day .k{font-size:10px}.day .k.kf{display:none}.day{justify-content:flex-end}.day .dd{white-space:nowrap;font-size:12px}.day .tt{flex-direction:column;gap:2px}.day .tt b{font-size:16px}}

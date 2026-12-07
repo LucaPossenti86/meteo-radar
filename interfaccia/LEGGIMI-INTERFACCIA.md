@@ -115,3 +115,7 @@ In alternativa, da un terminale nella cartella `meteo-radar 2`: `python -m http.
 - Prove: dati simulati (temporali dalle 14 a Bormio: allarme, finestra 08–14, voto 1/10 con motivi) e axe 0 problemi su 7 viste;
   dati veri nel browser integrato (mappa Italia oggi/domani/giovedì, scheda Punta Penia: oggi 8/10 "−1 vento · −1 freddo").
   Temporali veri non provati (dicembre).
+- Striscia dei giorni della scheda (7/12/2026 sera, richiesta di Luca): ogni tessera mostra massima e minima invece del voto
+  (il voto resta in testa alla scheda e, per i lettori di schermo, nel testo della tessera). Tutte le 12 tessere stanno nella
+  larghezza, senza barra di scorrimento: una fila sopra gli 880 px di spazio, due file da 6 sotto (container query su `.daysw`;
+  lì si nascondono "ora per ora"/"giornaliero"). Provato a 1280, 1024, 800, 390 e 320 px; axe 0 problemi.

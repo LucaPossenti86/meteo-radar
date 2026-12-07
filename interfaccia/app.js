@@ -337,8 +337,10 @@ function oggiTesta(d) {
   <div class="kv"><span class="cap">Affidabilità</span><b>${aff}${ok(g.scarto) ? ` <span class="cap num">famiglie entro ${n1(g.scarto)}°</span>` : ''}</b></div></div>`;
 }
 function striscia(d) {
-  return `<div class="days" id="days" role="group" aria-label="Scegli il giorno">${d.giorni.map(x => (x.rel === 0 ? '<span class="dsep" aria-hidden="true"></span>' : '') +
-    `<button class="day ${x.rel < 0 ? 'past' : ''}" data-day="${x.rel}" aria-pressed="${x.rel === S.rel}"><span class="k">${x.rel < 0 ? 'passato' : x.rel === 0 ? 'oggi' : x.rel <= MR.scheda.ULTIMO_DETTAGLIATO ? 'ora per ora' : 'giornaliero'}</span><span>${giornoBreve(x.data)}</span>${gl(x.simbolo, 24)}<b class="num">${su10(x.voto)}</b>${x.motivi ? `<span class="sr">, ${motiviVoto(x.motivi)}</span>` : ''}</button>`).join('')}</div>`;
+  const np = d.giorni.filter(x => x.rel < 0).length;
+  // tutte le tessere nella larghezza disponibile, senza barra di scorrimento (7/12/2026 sera, richiesta di Luca)
+  return `<div class="daysw"><div class="days" id="days" role="group" aria-label="Scegli il giorno" style="--np:${np};--nf:${d.giorni.length - np}">${d.giorni.map(x => (x.rel === 0 ? '<span class="dsep" aria-hidden="true"></span>' : '') +
+    `<button class="day ${x.rel < 0 ? 'past' : ''}" data-day="${x.rel}" aria-pressed="${x.rel === S.rel}"><span class="k${x.rel > 0 ? ' kf' : ''}">${x.rel < 0 ? 'passato' : x.rel === 0 ? 'oggi' : x.rel <= MR.scheda.ULTIMO_DETTAGLIATO ? 'ora per ora' : 'giornaliero'}</span><span class="dd">${giornoBreve(x.data)}</span>${gl(x.simbolo, 24)}<span class="tt num"><b>${n0(x.tmax)}°</b><span class="mn">${n0(x.tmin)}°</span></span><span class="sr">, massima ${n0(x.tmax)}°, minima ${n0(x.tmin)}°, voto ${ok(x.voto) ? x.voto + ' su 10' : 'non disponibile'}${x.motivi && x.motivi.length ? ': ' + motiviVoto(x.motivi) : ''}</span></button>`).join('')}</div></div>`;
 }
 const FONTI = d => `Fonti: dati meteo <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0), media per famiglie di ${d ? d.modelli.quanti + ' modelli' : 'modelli'}${d && d.pagella && d.pagella.riferimento && d.pagella.riferimento.tipo === 'stazione' ? ' · correzione con ' + esc(d.pagella.riferimento.nome || 'stazione vicina') : ''}${d && d.montagna ? ' · valanghe <a href="https://avalanches.org">EAWS</a>' : ''} · ricerca GeoNames.`;
 
