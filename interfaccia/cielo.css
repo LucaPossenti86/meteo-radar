@@ -85,3 +85,7 @@ body.tema-w :is(.head,.homehead,#view>.sech:first-child) :is(.cap,.stamp,.u10,.k
 body.tema-w :is(.head,.homehead,#view>.sech:first-child) .stamp{background:rgba(6,16,28,.6);padding:3px 10px;border-radius:999px;text-shadow:none}
 /* telefono: le scritte occupano tutta la larghezza, quindi un velo scuro uniforme sopra il cielo */
 @container app (max-width:760px){.w-scena::after{content:"";position:absolute;inset:0;background:rgba(4,12,22,.36)}}
+
+/* casella di ricerca e suggerimenti sopra il cielo (9/12/2026): restano scuri su fondo chiaro, come il resto della pagina */
+body :is(.head,.homehead,#view>.sech:first-child) .search{color:var(--mr-ink);text-shadow:none}
+body:is(.tema-c,.tema-w) :is(.head,.homehead,#view>.sech:first-child) .search .drop :is(.cap,.u10){color:var(--mr-ink-3)!important;text-shadow:none}

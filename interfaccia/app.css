@@ -45,10 +45,10 @@ h2{font-size:var(--mr-fs-lg);font-weight:600;margin-bottom:12px}
 .stamp i{width:7px;height:7px;border-radius:50%;background:var(--mr-window);display:inline-block}
 .stamp.old i{background:var(--mr-nota)}
 .search{position:relative}
-.search input{width:100%;font-size:17px;padding:13px 16px 13px 46px;border:1.5px solid var(--mr-ink);border-radius:var(--mr-r-lg);background:var(--mr-surface);min-height:52px}
+.search input{width:100%;font-size:17px;color:var(--mr-ink);caret-color:var(--mr-ink);padding:13px 16px 13px 46px;border:1.5px solid var(--mr-ink);border-radius:var(--mr-r-lg);background:var(--mr-surface);min-height:52px}
 .search input::placeholder{color:var(--mr-ink-3)}
 .search>svg{position:absolute;left:15px;top:16px;color:var(--mr-ink-2)}
-.drop{position:absolute;z-index:20;left:0;right:0;top:58px;background:var(--mr-surface);border:1px solid var(--mr-line);border-radius:var(--mr-r-lg);box-shadow:var(--mr-shadow-pop);display:none;overflow:hidden}
+.drop{position:absolute;z-index:20;color:var(--mr-ink);left:0;right:0;top:58px;background:var(--mr-surface);border:1px solid var(--mr-line);border-radius:var(--mr-r-lg);box-shadow:var(--mr-shadow-pop);display:none;overflow:hidden}
 .drop.on{display:block}
 .drop button{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:10px 14px;min-height:48px;border-bottom:1px solid var(--mr-line-soft)}
 .drop button:hover,.drop button:focus-visible{background:var(--mr-accent-tint);box-shadow:none}
