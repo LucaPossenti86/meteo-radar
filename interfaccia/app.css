@@ -442,3 +442,6 @@ html,body{overflow-x:clip}
 /* avvisi sopra la sintesi (9/12/2026): allerte della Protezione Civile e pioggia delle prossime 3 ore */
 .avvisi{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}.avvisi:empty{display:none}
 .avvisi p{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+
+/* famiglia con il giorno incompleto: non conta nello scarto (9/12/2026) */
+.t tr.fuori td{opacity:.55}

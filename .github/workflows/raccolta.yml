@@ -1,6 +1,6 @@
 # Meteo Radar: ogni mattina raccoglie le temperature di Meteotrentino, Arpa Piemonte e Valle d'Aosta
 # (vedi .github/raccolta/raccogli.py) e le salva in dati/ore/, che GitHub Pages pubblica insieme alla pagina.
-# e rifà la pagella della pioggia (.github/raccolta/verifica_pioggia.py, risultati in dati/verifica/)
+# e rifà le pagelle della pioggia e dell'affidabilità (.github/raccolta/verifica_*.py, risultati in dati/verifica/)
 # Si può lanciare anche a mano dalla scheda "Actions" del repository (pulsante "Run workflow").
 name: Raccolta stazioni
 
@@ -33,6 +33,10 @@ jobs:
         if: success() || failure()
         continue-on-error: true
         run: python -I .github/raccolta/verifica_pioggia.py
+      - name: Pagella dell'affidabilità (scarto previsto contro errore vero della massima, soglie per la pagina)
+        if: success() || failure()
+        continue-on-error: true
+        run: python -I .github/raccolta/verifica_affidabilita.py
       - name: Salva nel repository
         if: success() || failure()
         run: |

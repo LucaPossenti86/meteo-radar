@@ -40,14 +40,39 @@ MR.previsione = (function () {
   //   pesiFamiglie:    peso di ogni famiglia per la pioggia (null = tutte uguali)
   //   sogliaOra:       un'ora è "di pioggia" se la danno almeno questa % di famiglie (o di scenari)
   //   sogliaSimbolo:   una fascia o un giorno mostra la pioggia se la probabilità è almeno questa %
-  const REGOLE = { pesoRisoluzione: true, pesiFamiglie: null, sogliaOra: 50, sogliaSimbolo: 40, fonte: 'valori di partenza' };
+  // misuraAffidabilita / sogliaAlta / sogliaBassa (9/12/2026): scelte dalla pagella dell'affidabilità (dati/verifica/affidabilita.json)
+  const REGOLE = { pesoRisoluzione: true, pesiFamiglie: null, sogliaOra: 50, sogliaSimbolo: 40, fonte: 'valori di partenza',
+    misuraAffidabilita: 'media', sogliaAlta: 1.5, sogliaBassa: 3, fonteAffidabilita: 'valori di partenza' };
   function impostaRegole(j) {
     if (!j || typeof j !== 'object') return;
     if (typeof j.pesoRisoluzione === 'boolean') REGOLE.pesoRisoluzione = j.pesoRisoluzione;
     if (j.pesiFamiglie && typeof j.pesiFamiglie === 'object') REGOLE.pesiFamiglie = j.pesiFamiglie;
     if (Number.isFinite(j.sogliaOra)) REGOLE.sogliaOra = j.sogliaOra;
     if (Number.isFinite(j.sogliaSimbolo)) REGOLE.sogliaSimbolo = j.sogliaSimbolo;
-    REGOLE.fonte = j.aggiornato ? 'pagella della pioggia del ' + j.aggiornato : REGOLE.fonte;
+    if (j.aggiornato && (typeof j.pesoRisoluzione === 'boolean' || Number.isFinite(j.sogliaSimbolo))) REGOLE.fonte = 'pagella della pioggia del ' + j.aggiornato;
+    if (['famiglie', 'scenari', 'media'].includes(j.misuraAffidabilita)) REGOLE.misuraAffidabilita = j.misuraAffidabilita;
+    if (Number.isFinite(j.sogliaAlta) && Number.isFinite(j.sogliaBassa) && j.sogliaAlta > 0 && j.sogliaBassa > j.sogliaAlta) {
+      REGOLE.sogliaAlta = j.sogliaAlta; REGOLE.sogliaBassa = j.sogliaBassa;
+      if (j.aggiornato) REGOLE.fonteAffidabilita = 'pagella dell’affidabilità del ' + j.aggiornato;
+    }
+  }
+  // Scarto tra le famiglie (9/12/2026): con 5 o più famiglie si lasciano fuori la più calda e la più fredda, così un solo
+  // modello "strano" non fa crollare l'affidabilità; con meno famiglie si guarda tutta la distanza.
+  function scartoRobusto(vals) {
+    const v = vals.filter(x => x !== null && x !== undefined && !Number.isNaN(x)).sort((a, b) => a - b);
+    if (v.length < 2) return null;
+    return v.length >= 5 ? v[v.length - 2] - v[1] : v[v.length - 1] - v[0];
+  }
+  // scarto che conta, secondo la misura scelta dalla pagella (famiglie, scenari o media dei due)
+  function scartoGiorno(fam, ens) {
+    const c = x => x !== null && x !== undefined && !Number.isNaN(x);
+    const m = REGOLE.misuraAffidabilita;
+    if (m === 'scenari' && c(ens)) return ens;
+    if (m === 'media' && c(ens) && c(fam)) return (fam + ens) / 2;
+    return c(fam) ? fam : null;
+  }
+  function livelloAffidabilita(scarto) {
+    return scarto === null || scarto === undefined ? null : scarto < REGOLE.sogliaAlta ? 'alta' : scarto <= REGOLE.sogliaBassa ? 'media' : 'bassa';
   }
 
   const ok = x => x !== null && x !== undefined && !Number.isNaN(x);
@@ -202,6 +227,8 @@ MR.previsione = (function () {
     const nomi = [...sist.keys()];
     return {
       membri: nomi.reduce((n, s) => n + Math.max(sist.get(s).T.length, sist.get(s).P.length), 0), sistemi: nomi,
+      // temperatura di ogni scenario allineata alle ore della scheda (per lo scarto delle massime del giorno)
+      serieT: nomi.map(nome => ({ s: nome, T: sist.get(nome).T.map(c => tempi.map(t => { const j = pos.get(t); return j === undefined ? null : c[j]; })) })),
       ora: tempi.map(t => {
         const j = pos.get(t);
         if (j === undefined) return null;
@@ -264,15 +291,26 @@ MR.previsione = (function () {
       const famiglie = famiglieNomi.map(nome => {
         const delGruppo = mod.filter(m => m.famiglia === nome);
         const v = idx.map(i => perFamiglie(delGruppo, i, valore('T'))).filter(ok);
-        return { nome, max: v.length ? Math.max(...v) : null, min: v.length ? Math.min(...v) : null, modelli: delGruppo.filter(m => m.T && idx.some(i => ok(m.T[i]))).length };
+        // completa: dati in almeno 20 ore delle 24 (un modello che finisce a metà giornata darebbe una "massima" della notte)
+        return { nome, max: v.length ? Math.max(...v) : null, min: v.length ? Math.min(...v) : null, modelli: delGruppo.filter(m => m.T && idx.some(i => ok(m.T[i]))).length, completa: v.length >= 20 };
       }).filter(f => f.max !== null);
-      const massime = famiglie.map(f => f.max);
-      const scarto = massime.length > 1 ? Math.max(...massime) - Math.min(...massime) : null;
+      const scartoFam = scartoRobusto(famiglie.filter(f => f.completa).map(f => f.max));
+      // scenari: per ogni sistema 90° meno 10° percentile delle massime dei suoi scenari (giorno completo), media tra i sistemi
+      let scartoEns = null;
+      if (ens && ens.serieT) {
+        const sp = [];
+        for (const x of ens.serieT) {
+          const mx = x.T.map(c => { const v = idx.map(i => c[i]).filter(ok); return v.length >= 20 ? Math.max(...v) : null; }).filter(ok);
+          if (mx.length >= 10) sp.push(percentile(mx, 0.9) - percentile(mx, 0.1));
+        }
+        if (sp.length) scartoEns = sp.reduce((a, b) => a + b, 0) / sp.length;
+      }
+      const scarto = scartoGiorno(scartoFam, scartoEns);
       const giorno = {
         data, rel,
         tmin: Tg.length ? Math.min(...Tg) : null, tmax: Tg.length ? Math.max(...Tg) : null,
-        famiglie, scarto,
-        affidabilita: scarto === null ? null : scarto < 1.5 ? 'alta' : scarto <= 3 ? 'media' : 'bassa',
+        famiglie, scarto, scartoFam, scartoEns,
+        affidabilita: livelloAffidabilita(scarto),
         mm: idx.reduce((x, i) => x + (ora[i].P || 0), 0),
       };
       giorno.giornata = fascia(ora, idx, GIORNATA, rel < 0, !!punto.e);
@@ -478,5 +516,5 @@ MR.previsione = (function () {
   function voto(s) { return valuta(s).voto; }
 
   return { riassumi, valuta, voto, SOGLIE_VOTO, NOMI_VOTO, oraBuona, finestreGiorno, SOGLIE_FINESTRA, FASCE, GIORNATA, ariaLibera, aQuota, zeroDaLivelli, ventoFreddo, percentile, simboloOra,
-    bagnataOra, impostaRegole, REGOLE, KM };
+    bagnataOra, impostaRegole, REGOLE, KM, livelloAffidabilita, scartoGiorno };
 })();

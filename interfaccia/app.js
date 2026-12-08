@@ -351,13 +351,16 @@ function oggiTesta(d, azioni) {
   const aff = g.affidabilita ? maiusc(g.affidabilita) : '–';
   return `<div class="today"><div class="hero">${gl(g.simbolo || g.giornata.simbolo, 52)}<span class="t num">${n0(c && !c.uguale ? c.tmax : g.tmax)}°<small> / ${n0(c && !c.uguale ? c.tmin : g.tmin)}°</small></span></div>
   <div class="kv"><span class="cap">Voto bel tempo</span><b class="num">${su10(d.voto)}</b></div>
-  <div class="kv"><span class="cap">Affidabilità</span><b class="affv">${tachimetro(g.scarto, aff)}${aff}${ok(g.scarto) ? ` <span class="cap num">famiglie entro ${n1(g.scarto)}°</span>` : ''}</b></div>${azioni || ''}</div>`;
+  <div class="kv"><span class="cap">Affidabilità</span><b class="affv">${tachimetro(g.scarto, aff)}${aff}</b></div>${azioni || ''}</div>`;
 }
-// Tachimetro dell'affidabilità (8/12/2026): rosso = bassa (famiglie distanti oltre 3°), giallo = media, verde = alta (sotto 1,5°).
-// La lancetta segue lo scarto vero tra le famiglie di modelli: 0° tutta a destra, 6° o più tutta a sinistra.
+// Tachimetro dell'affidabilità (8/12/2026; soglie dalla pagella dal 9/12/2026): verde = alta (scarto sotto la soglia "alta"),
+// giallo = media, rosso = bassa (oltre la soglia "bassa"). La lancetta segue lo scarto: 0° tutta a destra; ogni colore
+// copre il suo tratto di scarto, così la lancetta sta sempre nel colore della scritta.
 function tachimetro(scarto, nome) {
   if (!ok(scarto)) return '';
-  const cx = 22, cy = 21, r = 17, pos = Math.max(0, Math.min(1, 1 - scarto / 6));
+  const R = MR.previsione.REGOLE, a = R.sogliaAlta, b = R.sogliaBassa;
+  const f = scarto < a ? 1 - 0.25 * scarto / a : scarto <= b ? 0.75 - 0.25 * (scarto - a) / (b - a) : 0.5 - 0.5 * Math.min(1, (scarto - b) / b);
+  const cx = 22, cy = 21, r = 17, pos = Math.max(0, Math.min(1, f));
   const pt = (f, rr) => { const a = Math.PI * (1 - f); return `${(cx + rr * Math.cos(a)).toFixed(1)} ${(cy - rr * Math.sin(a)).toFixed(1)}`; };
   const arco = (f1, f2, col) => `<path d="M${pt(f1, r)}A${r} ${r} 0 0 1 ${pt(f2, r)}" stroke="${col}" stroke-width="5" fill="none"/>`;
   return `<svg class="tach" width="44" height="26" viewBox="0 0 44 26" role="img" aria-label="Affidabilità ${esc(nome)}">${arco(0, .49, '#ef6b5b')}${arco(.51, .74, '#f2c14e')}${arco(.76, 1, '#4cc38a')}<path d="M${cx} ${cy}L${pt(pos, r - 3)}" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="2.6" fill="currentColor"/></svg>`;
@@ -604,7 +607,7 @@ function giornaliero(d) {
   return `<section class="sec" style="margin-top:22px"><div class="sech"><h2>${maiusc(giornoLungo(g.data))} · previsione del giorno</h2><span class="cap">oltre dopodomani l'ora esatta è poco sicura: solo valori giornalieri</span></div>
   <div class="syn">${fat('Temperatura', `${n0(g.tmax)}° / ${n0(g.tmin)}°`, S.l.e ? 'alla quota del posto' : 'al suolo', 'media per famiglie', '')}
   ${fat('Pioggia di almeno 1 mm', ok(p) ? `${n0(p)}<small>%</small>` : null, `${n1(g.mm)} mm in media`, ok(g.prob1mm) ? testoScenari(d.modelli) : 'quota di modelli che la danno', '')}
-  ${fat('Affidabilità', aff ? maiusc(aff) : null, ok(g.scarto) ? `le famiglie differiscono di ${n1(g.scarto)}°` : '', 'alta sotto 1,5°, bassa sopra 3°', lvA)}
+  ${fat('Affidabilità', aff ? maiusc(aff) : null, ok(g.scarto) ? `le previsioni differiscono di ${n1(g.scarto)}°` : '', `alta sotto ${n1(MR.previsione.REGOLE.sogliaAlta)}°, bassa sopra ${n1(MR.previsione.REGOLE.sogliaBassa)}°`, lvA)}
   ${tileTemporali(d)}${tileVento(d)}${tileZero(d)}</div></section>`;
 }
 function passato(d) {
@@ -634,6 +637,28 @@ function pagellaPioggia() {
   <p class="cap">Regole scelte dalla pagella: simbolo di pioggia da ${R.sogliaSimbolo}% · modelli a maglie fitte più pesanti: ${R.pesoRisoluzione ? 'sì' : 'no'} · famiglie pesate: ${R.pesiFamiglie ? 'sì' : 'no, tutte uguali'} (${esc(R.fonte)}).</p>
   ${sc}</div></details>`;
 }
+// come si calcola lo scarto del giorno (9/12/2026)
+function testoScarto(g) {
+  const R = MR.previsione.REGOLE;
+  const fam = ok(g.scartoFam) ? `tra le famiglie (senza la più calda e la più fredda) ${n1(g.scartoFam)}°` : '';
+  const ens = ok(g.scartoEns) ? `tra gli scenari ${n1(g.scartoEns)}°` : '';
+  const usa = R.misuraAffidabilita === 'scenari' && ok(g.scartoEns) ? 'conta lo scarto degli scenari'
+    : R.misuraAffidabilita === 'media' && ok(g.scartoEns) && ok(g.scartoFam) ? 'conta la media dei due' : 'conta lo scarto tra le famiglie';
+  return `Scarto sulla massima: ${[fam, ens].filter(Boolean).join(', ') || 'non disponibile'}; ${usa}. Alta sotto ${n1(R.sogliaAlta)}°, bassa sopra ${n1(R.sogliaBassa)}° (${esc(R.fonteAffidabilita)}).`;
+}
+// pagella dell'affidabilità (9/12/2026): quanto ha sbagliato davvero la massima con ogni livello di affidabilità
+function pagellaAffidabilita() {
+  const dm = x => +x.slice(8, 10) + '/' + +x.slice(5, 7);
+  const j = MR.previsione.PAGELLA_AFF;
+  if (!j || !j.livelli) return '';
+  const L = j.livelli, riga = (n, x) => x && ok(x.errore) ? `<tr><td>${n}</td><td>${x.casi_pct}%</td><td>${n1(x.errore)}°</td></tr>` : '';
+  const ms = j.misure || {}, v = ms.vecchio, f = ms.famiglie;
+  return `<details><summary><h3>Pagella dell’affidabilità</h3><span class="r">errore tipico ${n1(j.errore_tipico)}°</span></summary><div class="dbody">
+  <p style="margin:0">Ultimi ${Math.round((Date.parse(j.al) - Date.parse(j.dal)) / 864e5) + 1} giorni su ${j.stazioni} stazioni di ${esc(j.rete)} (${dm(j.dal)} – ${dm(j.al)}): massima prevista 1 e 3 giorni prima contro quella misurata.</p>
+  <div class="scroll"><table class="t"><thead><tr><th>Affidabilità</th><th>Giorni</th><th>Errore medio</th></tr></thead><tbody>${riga('Alta', L.alta)}${riga('Media', L.media)}${riga('Bassa', L.bassa)}</tbody></table></div>
+  ${v && f && ok(v.legame) && ok(f.legame) ? `<p class="cap">Quanto lo scarto segue l’errore vero (0 = per niente, 1 = sempre): metodo nuovo ${n2(f.legame)}, vecchio ${n2(v.legame)}.</p>` : ''}
+  <p class="cap">Scenari (ensemble): ${j.giorni_scenari ? 'archiviati ' + j.giorni_scenari + ' giorni; entrano in gara dopo qualche settimana.' : 'l’archivio si riempie un giorno alla volta.'}</p></div></details>`;
+}
 function esperto(d) {
   const g = d.giorno, F = d.famiglie.filter(f => ok(f.min));
   const lo = Math.floor(Math.min(...F.map(f => f.min), 0)) - 1, hi = Math.ceil(Math.max(...F.map(f => f.max), 1)) + 1, pc = v => (v - lo) / (hi - lo) * 100;
@@ -644,9 +669,10 @@ function esperto(d) {
   else if (ep && ep.ora) corr += ` Errore medio ora per ora: ${n1(ep.ora.corretta)}° con la correzione, ${n1(ep.ora.semplice)}° con la media semplice.`;
   const altri = d.gita.filter(r => !['finestra', 'vento', 'percepita', 'temporali', 'zero'].includes(r.k));
   const st = d.storico;
-  return `<details open><summary><h3>Affidabilità e modelli</h3><span class="r">${g.affidabilita || '–'}${ok(g.scarto) ? ' · famiglie entro ' + n1(g.scarto) + '°' : ''}</span></summary><div class="dbody"><div class="scroll" tabindex="0" role="region" aria-label="Tabella, scorre in orizzontale"><table class="t"><thead><tr><th>Famiglia</th><th>Modelli</th><th>Min</th><th style="width:40%;text-align:left">Escursione del giorno</th><th>Max</th></tr></thead><tbody>${F.map(f => `<tr><td>${esc(f.nome)}</td><td>${f.modelli}</td><td>${n0(f.min)}°</td><td><div class="rng"><i style="left:${pc(f.min)}%;width:${Math.max(1, pc(f.max) - pc(f.min))}%"></i></div></td><td>${n0(f.max)}°</td></tr>`).join('')}</tbody></table></div>
+  return `<details open><summary><h3>Affidabilità e modelli</h3><span class="r">${g.affidabilita || '–'}${ok(g.scarto) ? ' · scarto ' + n1(g.scarto) + '°' : ''}</span></summary><div class="dbody"><div class="scroll" tabindex="0" role="region" aria-label="Tabella, scorre in orizzontale"><table class="t"><thead><tr><th>Famiglia</th><th>Modelli</th><th>Min</th><th style="width:40%;text-align:left">Escursione del giorno</th><th>Max</th></tr></thead><tbody>${F.map(f => `<tr${f.completa === false ? ' class="fuori"' : ''}><td>${esc(f.nome)}${f.completa === false ? ' <span class="cap">giorno incompleto, non contata</span>' : ''}</td><td>${f.modelli}</td><td>${n0(f.min)}°</td><td><div class="rng"><i style="left:${pc(f.min)}%;width:${Math.max(1, pc(f.max) - pc(f.min))}%"></i></div></td><td>${n0(f.max)}°</td></tr>`).join('')}</tbody></table></div>
+  <p class="cap">${testoScarto(g)}</p>
   <p class="cap">${d.modelli.quanti} modelli in ${d.modelli.famiglie} famiglie${d.modelli.ensemble ? ' · ' + testoScenari(d.modelli) : ''}: ${esc(d.modelli.nomi.map(nomeModello).join(', '))}.</p></div></details>
-  ${pagellaPioggia()}
+  ${pagellaPioggia()}${pagellaAffidabilita()}
   <details><summary><h3>Temperatura corretta</h3><span class="r">${c && !c.uguale ? 'corretta ' + n0(c.tmax) + '° · media ' + n0(g.tmax) + '°' : c ? 'uguale alla media' : 'non disponibile'}</span></summary><div class="dbody"><p style="margin:0">${corr}</p></div></details>
   ${altri.length ? `<details><summary><h3>Altri valori del giorno</h3><span class="r">${altri.length} voci</span></summary><div class="dbody scroll"><table class="t"><tbody>${altri.map(r => `<tr><td>${esc(r.nome)}</td><td style="text-align:left">${valoreGita(r)}</td><td style="text-align:left;white-space:normal">${r.livello ? badge(DAL_MOTORE[r.livello]) + ' ' : ''}<span class="cap">${esc(r.nota)}</span></td></tr>`).join('')}</tbody></table></div></details>` : ''}
   ${d.montagna ? `<details id="dVal"><summary><h3>Valanghe</h3><span class="r" id="rVal">in arrivo…</span></summary><div class="dbody" id="bVal"></div></details>` : ''}

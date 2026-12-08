@@ -60,7 +60,7 @@ MR.scheda = (function () {
   const nomeEnsemble = k => (NOMI_ENSEMBLE.find(([x]) => k.startsWith(x)) || [, k])[1];
 
   const inCorso = new Map(); // chiave -> promessa (per non scaricare due volte)
-  function chiave(l) { return 'scheda6:' + l.la + ',' + l.lo + ',' + (l.q ?? '') + (l.e ? ':e' : ''); }
+  function chiave(l) { return 'scheda7:' + l.la + ',' + l.lo + ',' + (l.q ?? '') + (l.e ? ':e' : ''); }
 
   function eMontagna(l, quota) {
     return (typeof quota === 'number' && quota >= 1500) || l.t === 'K' || l.t === 'S' || ['montagna', 'rifugio', 'cima', 'passo'].includes(l.s);
@@ -74,6 +74,11 @@ MR.scheda = (function () {
     if (inCorso.has(k)) return inCorso.get(k);
     const p = (async () => {
       const m = await MR.meteo.leggiMemoria(k);
+      // le soglie dell'affidabilità possono cambiare dopo il salvataggio (pagella del mattino): il livello si rifà dallo scarto
+      if (m && m.r && m.r.giorni) for (const g of m.r.giorni) if ('scartoFam' in g) {
+        g.scarto = MR.previsione.scartoGiorno(g.scartoFam, g.scartoEns);
+        g.affidabilita = MR.previsione.livelloAffidabilita(g.scarto);
+      }
       if (m && Date.now() - m.ora < MR.meteo.VALIDITA_MS) return m;
       try { return await scaricaNuova(l); } catch (e) {
         if (m) return Object.assign({}, m, { vecchio: true, motivo: e.message, r: MR.meteo.riallinea(m.r) });
@@ -396,7 +401,7 @@ MR.scheda = (function () {
   }
 
   // ------------------------------------------------ minime e massime per famiglia e pagella dei modelli
-  function famiglie(g) { return g.famiglie.map(f => ({ nome: f.nome, modelli: f.modelli, min: f.min, max: f.max })); }
+  function famiglie(g) { return g.famiglie.map(f => ({ nome: f.nome, modelli: f.modelli, min: f.min, max: f.max, completa: f.completa })); }
   function modelliInUso(v) {
     const r = v.r;
     return { quanti: r.modelli.filter(m => m.T).length, famiglie: r.famiglieInUso, ensemble: r.ensemble || 0,
