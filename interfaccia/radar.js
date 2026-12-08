@@ -30,6 +30,17 @@ const VUOTA = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAA
 const leggiPref = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
 const salvaPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* niente */ } };
 
+// nomi sulla foto da satellite: [nome, lat, lon, zoom minimo]
+const CITTA = [
+  ['Milano', 45.464, 9.19, 5], ['Torino', 45.07, 7.686, 5], ['Genova', 44.407, 8.934, 5], ['Venezia', 45.438, 12.335, 5], ['Bologna', 44.494, 11.343, 5],
+  ['Firenze', 43.77, 11.256, 5], ['Roma', 41.903, 12.496, 5], ['Zurigo', 47.377, 8.54, 5], ['Monaco di B.', 48.137, 11.575, 5], ['Vienna', 48.208, 16.373, 5],
+  ['Lione', 45.764, 4.835, 5], ['Marsiglia', 43.296, 5.37, 5], ['Lubiana', 46.056, 14.506, 5], ['Zagabria', 45.815, 15.982, 5], ['Napoli', 40.852, 14.268, 5],
+  ['Trento', 46.067, 11.121, 6], ['Bolzano', 46.498, 11.354, 6], ['Aosta', 45.737, 7.315, 6], ['Trieste', 45.649, 13.777, 6], ['Verona', 45.438, 10.992, 6],
+  ['Innsbruck', 47.269, 11.404, 6], ['Ginevra', 46.204, 6.143, 6], ['Nizza', 43.71, 7.262, 6], ['Ancona', 43.616, 13.519, 6], ['Bergamo', 45.698, 9.677, 7],
+  ['Brescia', 45.541, 10.211, 7], ['Como', 45.808, 9.085, 7], ['Sondrio', 46.17, 9.87, 7], ['Domodossola', 46.116, 8.292, 7], ['Belluno', 46.14, 12.217, 7],
+  ['Udine', 46.063, 13.235, 7], ['Cuneo', 44.384, 7.543, 7], ['Lugano', 46.004, 8.951, 7], ['Coira', 46.85, 9.532, 7], ['Chamonix', 45.924, 6.869, 7],
+  ['Cortina', 46.537, 12.135, 8], ['Bormio', 46.467, 10.37, 8], ['Courmayeur', 45.796, 6.972, 8], ['Merano', 46.67, 11.16, 8], ['Brunico', 46.796, 11.938, 8]
+];
 const R = {
   mappa: null, fotogrammi: [], i: 0, play: false, timer: null,
   livelli: { pioggia: true, nuvole: true, fulmini: true, preferiti: true },
@@ -369,13 +380,13 @@ function testoLegendaPassato() {
   return `<b>Prima di "adesso": misurato</b>
     <ul><li>${radar ? 'pioggia dal radar della Protezione Civile (preciso); dove il radar non arriva (Svizzera e Austria interne, mare aperto) è stimata dal satellite, meno preciso'
       : 'pioggia stimata dal satellite (meno precisa di un radar, ma copre tutte le Alpi)'}</li>
-    <li><i class="sw" style="background:#7d868c"></i>nuvole dal satellite (più scuro = nube più alta e fredda)</li>
+    <li><i class="sw" style="background:linear-gradient(90deg,#55606a,#f4f7f9)"></i>nuvole dal satellite (più bianco = nube più alta e fredda)</li>
     <li><i class="sw" style="background:linear-gradient(90deg,#ffe98a,#f39a2b,#c4161c)"></i>fulmini dal satellite</li></ul>`;
 }
 function testoFonti() {
   const anno = new Date().getFullYear();
   return 'Fonti: ' + (R.fontePioggia === 'radar' ? 'pioggia misurata: radar © Dipartimento della Protezione Civile (CC BY 4.0) · pioggia fuori portata del radar, nuvole e fulmini: ' : 'pioggia, nuvole e fulmini misurati: ')
-    + `contiene dati EUMETSAT Meteosat ${anno} (EUMETView: H SAF H40B, MTG FCI, Lightning Imager; CC BY 4.0) · previsione Open-Meteo.com (CC BY 4.0) · mappa © OpenStreetMap.`;
+    + `contiene dati EUMETSAT Meteosat ${anno} (EUMETView: H SAF H40B, MTG FCI, Lightning Imager; CC BY 4.0) · previsione Open-Meteo.com (CC BY 4.0) · sfondo: Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016), CC BY 4.0.`;
 }
 function disegnaLegenda() {
   const a = $('#rLegPass'); if (a) a.innerHTML = testoLegendaPassato();
@@ -426,7 +437,23 @@ async function apri(contenitore) {
   L.control.zoom({ position: 'topright', zoomInTitle: 'Avvicina', zoomOutTitle: 'Allontana' }).addTo(m);
   [['mrNuvole', 410], ['mrPioggia', 420], ['mrPrev', 430], ['mrFulmini', 440], ['mrPref', 620]].forEach(([n, z]) => { m.createPane(n).style.zIndex = z; });
   // sfondo OpenStreetMap a colori reali (8/12/2026); sopra pioggia, nuvole e fulmini
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap · radar DPC · EUMETSAT · Open-Meteo', maxZoom: 12, className: 'rbase' }).addTo(m);
+  // sfondo: foto da satellite senza nuvole (Sentinel-2 cloudless, 9/12/2026), così le nuvole bianche risaltano;
+  // con ?base=osm si torna alla mappa OpenStreetMap. Sopra: nomi delle città, pioggia, nuvole e fulmini
+  const base = new URLSearchParams(location.search).get('base') === 'osm' ? 'osm' : 'foto';
+  m.getContainer().classList.add('base-' + base);
+  const att = ' · radar DPC · EUMETSAT · Open-Meteo';
+  if (base === 'foto') {
+    L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',
+      { attribution: '<a href="https://s2maps.eu" target="_blank" rel="noopener">© EOX</a>' + att, maxZoom: 12, className: 'rbase' }).addTo(m);
+    m.createPane('mrNomi').style.zIndex = 600;
+    const nomi = L.layerGroup().addTo(m);
+    const aggiornaNomi = () => { nomi.clearLayers(); const z = m.getZoom();
+      CITTA.forEach(([n, la, lo, zmin]) => { if (z >= zmin) nomi.addLayer(L.marker([la, lo], { pane: 'mrNomi', interactive: false, keyboard: false,
+        icon: L.divIcon({ className: 'rcitta', html: `<i></i><span>${n}</span>`, iconSize: null }) })); }); };
+    m.on('zoomend', aggiornaNomi); aggiornaNomi();
+  } else {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' + att, maxZoom: 12, className: 'rbase' }).addTo(m);
+  }
   contenitore.classList.add('vradar');
   adattaAltezza();
   m.fitBounds(AREA_INIZIALE);

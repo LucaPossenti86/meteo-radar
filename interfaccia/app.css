@@ -445,3 +445,8 @@ html,body{overflow-x:clip}
 
 /* famiglia con il giorno incompleto: non conta nello scarto (9/12/2026) */
 .t tr.fuori td{opacity:.55}
+/* sfondo radar: foto da satellite (9/12/2026); nuvole bianche sopra, nomi delle città */
+.base-foto .leaflet-mrNuvole-pane{filter:grayscale(1) contrast(1.8) brightness(1.05);mix-blend-mode:screen;opacity:.9}
+.rcitta{position:relative;width:0;height:0}
+.rcitta i{position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+.rcitta span{position:absolute;left:6px;top:-8px;white-space:nowrap;font:600 11px/1 var(--mr-font,inherit);color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000}
