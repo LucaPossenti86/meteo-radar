@@ -281,11 +281,12 @@ MR.scheda = (function () {
         !m ? 'nota' : '');
     }
     if (ok(g.vMax)) {
-      const lv = g.vMax >= 70 ? ['molto forte', 'allarme'] : g.vMax >= 50 ? ['forte', 'attenzione'] : g.vMax >= 30 ? ['moderato', 'nota'] : ['debole', ''];
+      // soglie 20/40/60 per il vento medio, 50/70/90 per le raffiche (8/12/2026, scelta di Luca)
+      const lv = g.vMax >= 60 ? ['molto forte', 'allarme'] : g.vMax >= 40 ? ['forte', 'attenzione'] : g.vMax >= 20 ? ['moderato', 'nota'] : ['debole', ''];
       const ore = v.r.ore, idx = indiciGiorno(v, g.data);
       const iMax = idx.reduce((a, i) => (ore[i].V ?? -1) > (ore[a].V ?? -1) ? i : a, idx[0]);
       riga('vento', 'Vento' + (l.e ? ' in quota' : ''), { max: g.vMax, dir: dirTesto(ore[iMax].DIR), giudizio: lv[0], raffiche: g.rMax },
-        g.rMax >= 70 ? 'raffiche pericolose su creste e passi' : g.rMax >= 50 ? 'raffiche fastidiose, attenzione in cresta' : '', lv[1]);
+        g.rMax >= 90 ? 'raffiche molto forti, sconsigliato andare in quota' : g.rMax >= 70 ? 'raffiche pericolose su creste e passi' : g.rMax >= 50 ? 'raffiche fastidiose, attenzione in cresta' : '', lv[1]);
     }
     if (ok(g.taMin)) {
       let nota = '', lv = '';
@@ -408,7 +409,7 @@ MR.scheda = (function () {
       fasce: dettagliato ? g.fasce.map(f => Object.assign({}, f, { corretta: fasciaCorretta(v, g, f.nome) })) : [],
       adesso: adesso[0] || null, prossime12: adesso,
       ore: orePerOra(v, g), gita: gita(l, v, g), luce: alba(v, g),
-      giorni: r.giorni.map(x => ({ rel: x.rel, data: x.data, tmin: x.tmin, tmax: x.tmax, mm: x.mm, prob1mm: x.prob1mm, simbolo: x.giornata.simbolo, voto: x.giornata.voto, motivi: x.giornata.motivi, affidabilita: x.affidabilita, scarto: x.scarto })),
+      giorni: r.giorni.map(x => ({ rel: x.rel, data: x.data, tmin: x.tmin, tmax: x.tmax, mm: x.mm, prob1mm: x.prob1mm, simbolo: x.simbolo || x.giornata.simbolo, fasce: (x.fasce || []).map(f => f.simbolo), voto: x.giornata.voto, motivi: x.giornata.motivi, affidabilita: x.affidabilita, scarto: x.scarto })),
       famiglie: famiglie(g), modelli: modelliInUso(v), storico: storico(v), mare: !!v.mare,
       pagella: v.corretta ? v.corretta.pagella : null,
     };

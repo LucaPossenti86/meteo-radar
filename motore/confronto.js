@@ -59,7 +59,7 @@ MR.confronto = (function () {
       posti, errori, MAX,
       giorni: giorni.map(g => {
         const celle = colonne.map(m => { const x = m ? m.r.giorni.find(y => y.data === g.data) : null;
-          return x ? { simbolo: x.giornata.simbolo, tmax: x.tmax, tmin: x.tmin, prob: x.prob1mm ?? x.giornata.prob, voto: x.giornata.voto, motivi: x.giornata.motivi || null,
+          return x ? { simbolo: x.simbolo || x.giornata.simbolo, tmax: x.tmax, tmin: x.tmin, prob: x.prob1mm ?? x.giornata.prob, voto: x.giornata.voto, motivi: x.giornata.motivi || null,
             vento: x.vento ? x.vento.vMax : null, raffiche: x.vento ? x.vento.rMax : null, dir: x.vento ? x.vento.dir : null, ventoInQuota: x.vento ? x.vento.inQuota : null } : null; });
         const voti = celle.map(c => (c && c.voto) || 0), top = Math.max(...voti);
         const pari = voti.filter(v => v === top).length === voti.length;

@@ -376,3 +376,17 @@ table.t thead th{font-weight:600;color:var(--mr-ink-2);border-bottom:1px solid v
 .f .lnk{margin-top:2px;min-height:28px;font-size:13px}
 .prof .fig{min-height:150px}
 @container app (max-width:760px){.f .v{font-size:21px}.syn>.f{grid-template-columns:32px minmax(0,1fr);gap:0 9px;padding:10px}.f .fi{width:32px;height:32px}.f .fi svg{width:18px;height:18px}}
+/* ---- ritocchi dell'8/12/2026, secondo giro ---- */
+/* tachimetro dell'affidabilità accanto alla parola */
+.affv{display:inline-flex;align-items:center;gap:6px}
+.affv .tach{flex:none;margin:-4px 0 -2px}
+/* mini-simboli di notte, mattina, pomeriggio e sera nelle tessere dei giorni */
+.day .fz{display:flex;justify-content:center;gap:1px;margin:1px 0 2px;color:var(--mr-ink-3)}
+.day .fz svg{display:block}
+@container (max-width:880px){.day .fz svg{width:11px;height:11px}.day .fz{gap:0}}
+/* meno spazio tra la striscia dei giorni e la sezione che segue */
+.daysw .days{padding-bottom:0}
+.daysw + .sec{margin-top:10px!important}
+/* la pagina non scorre mai di lato: nello screenshot di Luca la barra laterale risultava tagliata a sinistra
+   (pagina spostata in orizzontale). "clip" taglia senza creare un'area che scorre, così la barra laterale fissa continua a funzionare */
+html,body{overflow-x:clip}

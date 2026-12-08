@@ -10,10 +10,13 @@ MR.previsione = (function () {
     { nome: 'Sera', da: 18, a: 24, notte: true },
   ];
   const GIORNATA = { nome: 'Giornata intera', da: 8, a: 20, notte: false };
+  // Simbolo del giorno (8/12/2026, richiesta di Luca): guarda tutte le 24 ore, così la pioggia della sera o della notte
+  // non sparisce (prima il simbolo veniva solo dalle 8-20). Voto e finestra restano sulle 8-20.
+  const GIORNO_INTERO = { nome: 'Giorno intero', da: 0, a: 24, notte: false };
   const SOGLIA_PIOGGIA = 0.2; // mm in un'ora: "piove"
   // Finestre di bel tempo (7/12/2026, calcolo nel motore deciso da Luca). Soglie di partenza, da sostituire con quelle di Luca
   // (decisione aperta n. 5 del piano): si possono cambiare da fuori, MR.previsione.SOGLIE_FINESTRA.vento = 40, ecc.
-  const SOGLIE_FINESTRA = { pioggia: 20, temporali: 20, vento: 30, visibilita: 5000 };
+  const SOGLIE_FINESTRA = { pioggia: 20, temporali: 20, vento: 20, visibilita: 5000 }; // vento 20 dall'8/12/2026 (soglie 20/40/60 di Luca)
 
   // Nome breve -> dato di Open-Meteo. Ogni modello contribuisce solo ai dati che ha.
   const DATI = {
@@ -202,6 +205,7 @@ MR.previsione = (function () {
       giorno.giornata = fascia(ora, idx, GIORNATA, rel < 0, !!punto.e);
       giorno.giornata.tmin = giorno.tmin; giorno.giornata.tmax = giorno.tmax;
       giorno.fasce = FASCE.map(f => fascia(ora, idx, f, rel < 0, !!punto.e));
+      giorno.simbolo = fascia(ora, idx, GIORNO_INTERO, rel < 0, !!punto.e).simbolo;
       // probabilità di almeno 1 mm nel giorno, dai membri dell'ensemble
       if (ens && rel >= 0) {
         const tot = new Array(ens.membri).fill(0);
@@ -354,12 +358,12 @@ MR.previsione = (function () {
   //   pioggia        ore piovose >0 / >25 / >50 %     −2 / −4 / −6   (solo se la probabilità è almeno 30 %)
   //   nebbia         metà delle ore o più             −2
   //   temporali      rischio massimo da 20 / 40 %     −1 / −2        (quota di famiglie di modelli col temporale)
-  //   vento medio    da 10 / 30 / 50 / 70 km/h        −1 / −2 / −3 / −4  (sotto 10 km/h niente: scelta di Luca; nei posti esposti è in quota)
-  //   raffiche       da 60 km/h                       −1             (non nei posti esposti: a 10 m non dicono il vento in quota)
+  //   vento medio    da 10 / 20 / 40 / 60 km/h        −1 / −2 / −3 / −4  (sotto 10 km/h niente: scelta di Luca; nei posti esposti è in quota; 20/40/60 dall'8/12/2026)
+  //   raffiche       da 50 km/h                       −1             (non nei posti esposti: a 10 m non dicono il vento in quota)
   //   percepita min  sotto −15 / −25 °C               −1 / −2
   // valuta(s) restituisce {voto, motivi: [{k, punti}]}; voto(s) solo il numero.
   const SOGLIE_VOTO = {
-    vento: [[70, 4], [50, 3], [30, 2], [10, 1]], raffiche: [[60, 1]], temporali: [[40, 2], [20, 1]], freddo: [[-25, 2], [-15, 1]],
+    vento: [[60, 4], [40, 3], [20, 2], [10, 1]], raffiche: [[50, 1]], temporali: [[40, 2], [20, 1]], freddo: [[-25, 2], [-15, 1]],
   };
   const NOMI_VOTO = { nuvole: 'nuvole', pioggia: 'pioggia', nebbia: 'nebbia', temporali: 'temporali', vento: 'vento', raffiche: 'raffiche', freddo: 'freddo' };
   function valuta(s) {

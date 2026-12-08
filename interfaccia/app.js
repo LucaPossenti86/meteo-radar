@@ -48,7 +48,10 @@ const nomeSimbolo = s => (MR.simboli.nomi[s] || 'nessun dato');
 const gl = (simbolo, s = 24, notte = false) => { const n = esc(nomeSimbolo(simbolo)); return `<span role="img" aria-label="${n}" title="${n}">${ic('g-' + glifo(simbolo, notte), s)}</span>`; };
 
 // soglie dei singoli valori orari (le stesse del motore per il giorno)
-const lvV = v => !ok(v) ? '' : v >= 70 ? 'all' : v >= 50 ? 'att' : v >= 30 ? 'nota' : '';
+// vento medio 20/40/60, raffiche 50/70/90 km/h (8/12/2026, scelta di Luca)
+const lvV = v => !ok(v) ? '' : v >= 60 ? 'all' : v >= 40 ? 'att' : v >= 20 ? 'nota' : '';
+const lvR = v => !ok(v) ? '' : v >= 90 ? 'all' : v >= 70 ? 'att' : v >= 50 ? 'nota' : '';
+const lvMax = (a, b) => { const o = ['', 'nota', 'att', 'all']; return o.indexOf(a) >= o.indexOf(b) ? a : b; };
 const lvTS = v => !ok(v) ? '' : v >= 60 ? 'all' : v >= 40 ? 'att' : v >= 20 ? 'nota' : '';
 const lvTA = v => !ok(v) ? '' : v < -25 ? 'all' : v < -15 ? 'att' : '';
 const lvVIS = v => !ok(v) ? '' : v < 1000 ? 'att' : v < 5000 ? 'nota' : '';
@@ -176,11 +179,11 @@ function disegnaQuota() {
   // riquadro leggero (8/12/2026): una parola e una percentuale. Di solito conta il limite del giorno;
   // se quello dell'ora o del minuto è più vicino al blocco, mostra quello
   const parti = [['oggi', c.giorno / L.giorno], ["quest'ora", c.ora / L.ora], ['al minuto', c.minuto / L.minuto]];
-  let [quando, f] = parti[0];
-  parti.slice(1).forEach(([q, x]) => { if (x > .8 && x > f) { quando = q; f = x; } });
+  let f = parti[0][1];
+  parti.slice(1).forEach(([, x]) => { if (x > .8 && x > f) f = x; });
   const pc = Math.min(100, Math.round(f * 100));
   el.title = `${mig(c.giorno)} richieste oggi su ${mig(L.giorno)} · quest'ora ${mig(c.ora)} su ${mig(L.ora)} · al minuto ${mig(c.minuto)} su ${mig(L.minuto)} (servizio gratuito Open-Meteo)`;
-  el.innerHTML = `<div class="qt"><span>Dati meteo usati ${quando}</span><b class="num">${pc}%</b></div><div class="meter${pc >= 80 ? ' pieno' : ''}" role="img" aria-label="${pc}% del limite gratuito"><i style="width:${pc}%"></i></div>`;
+  el.innerHTML = `<div class="qt"><span>Dati meteo utilizzati</span><b class="num">${pc}%</b></div><div class="meter${pc >= 80 ? ' pieno' : ''}" role="img" aria-label="${pc}% del limite gratuito"><i style="width:${pc}%"></i></div>`;
 }
 
 // ------------------------------------------------ PIANIFICA (home)
@@ -243,7 +246,7 @@ function cellaMeta(g, m) {
   const v = g.vento;
   const corr = m && m.corretti && m.corretti[g.data];
   return `<div class="dc"><span class="vt num" title="${esc(motiviVoto(g.giornata.motivi))}">${su10(voto)}</span>
-  <span class="w">${gl(g.giornata.simbolo, 16)} ${n0(corr && ok(corr.tmax) ? corr.tmax : g.tmax)}° / ${n0(corr && ok(corr.tmin) ? corr.tmin : g.tmin)}°</span>
+  <span class="w">${gl(g.simbolo || g.giornata.simbolo, 16)} ${n0(corr && ok(corr.tmax) ? corr.tmax : g.tmax)}° / ${n0(corr && ok(corr.tmin) ? corr.tmin : g.tmin)}°</span>
   ${v && ok(v.vMax) ? `<span class="w" style="grid-column:1/-1">${freccia(v.dir, 12)}${lvV(v.vMax) ? `<span class="lv l-${lvV(v.vMax)}">${LVSYM[lvV(v.vMax)] === '○' ? '' : LVSYM[lvV(v.vMax)]}${n0(v.vMax)}</span>` : n0(v.vMax)} km/h ${dirS(v.dir)}</span>` : '<span class="w" style="grid-column:1/-1">vento non arrivato</span>'}
   ${lts ? `<span class="badge l-${lts}" style="grid-column:1/-1">${LVSYM[lts]} temporali ${lts === 'all' ? 'molto probabili' : lts === 'att' ? 'probabili' : 'possibili'}</span>` : '<span class="cap" style="grid-column:1/-1">temporali poco probabili</span>'}</div>`;
 }
@@ -345,16 +348,30 @@ function azioniTesta(pref, conf) {
 function oggiTesta(d, azioni) {
   const g = d.giorno, c = d.corretto;
   const aff = g.affidabilita ? maiusc(g.affidabilita) : '–';
-  return `<div class="today"><div class="hero">${gl(g.giornata.simbolo, 52)}<span class="t num">${n0(c && !c.uguale ? c.tmax : g.tmax)}°<small> / ${n0(c && !c.uguale ? c.tmin : g.tmin)}°</small></span></div>
+  return `<div class="today"><div class="hero">${gl(g.simbolo || g.giornata.simbolo, 52)}<span class="t num">${n0(c && !c.uguale ? c.tmax : g.tmax)}°<small> / ${n0(c && !c.uguale ? c.tmin : g.tmin)}°</small></span></div>
   <div class="kv"><span class="cap">Voto bel tempo</span><b class="num">${su10(d.voto)}</b></div>
-  ${c && !c.uguale && n0(c.tmax) !== n0(g.tmax) ? `<div class="kv"><span class="cap">Massima corretta · media modelli</span><b class="num">${n0(c.tmax)}° · ${n0(g.tmax)}°</b></div>` : `<div class="kv"><span class="cap">Massima · minima</span><b class="num">${n0(g.tmax)}° · ${n0(g.tmin)}°</b></div>`}
-  <div class="kv"><span class="cap">Affidabilità</span><b>${aff}${ok(g.scarto) ? ` <span class="cap num">famiglie entro ${n1(g.scarto)}°</span>` : ''}</b></div>${azioni || ''}</div>`;
+  <div class="kv"><span class="cap">Affidabilità</span><b class="affv">${tachimetro(g.scarto, aff)}${aff}${ok(g.scarto) ? ` <span class="cap num">famiglie entro ${n1(g.scarto)}°</span>` : ''}</b></div>${azioni || ''}</div>`;
+}
+// Tachimetro dell'affidabilità (8/12/2026): rosso = bassa (famiglie distanti oltre 3°), giallo = media, verde = alta (sotto 1,5°).
+// La lancetta segue lo scarto vero tra le famiglie di modelli: 0° tutta a destra, 6° o più tutta a sinistra.
+function tachimetro(scarto, nome) {
+  if (!ok(scarto)) return '';
+  const cx = 22, cy = 21, r = 17, pos = Math.max(0, Math.min(1, 1 - scarto / 6));
+  const pt = (f, rr) => { const a = Math.PI * (1 - f); return `${(cx + rr * Math.cos(a)).toFixed(1)} ${(cy - rr * Math.sin(a)).toFixed(1)}`; };
+  const arco = (f1, f2, col) => `<path d="M${pt(f1, r)}A${r} ${r} 0 0 1 ${pt(f2, r)}" stroke="${col}" stroke-width="5" fill="none"/>`;
+  return `<svg class="tach" width="44" height="26" viewBox="0 0 44 26" role="img" aria-label="Affidabilità ${esc(nome)}">${arco(0, .49, '#ef6b5b')}${arco(.51, .74, '#f2c14e')}${arco(.76, 1, '#4cc38a')}<path d="M${cx} ${cy}L${pt(pos, r - 3)}" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="2.6" fill="currentColor"/></svg>`;
 }
 function striscia(d) {
   const np = d.giorni.filter(x => x.rel < 0).length;
   // tutte le tessere nella larghezza disponibile, senza barra di scorrimento (7/12/2026 sera, richiesta di Luca)
   return `<div class="daysw"><div class="days" id="days" role="group" aria-label="Scegli il giorno" style="--np:${np};--nf:${d.giorni.length - np}">${d.giorni.map(x => (x.rel === 0 ? '<span class="dsep" aria-hidden="true"></span>' : '') +
-    `<button class="day ${x.rel < 0 ? 'past' : ''}" data-day="${x.rel}" aria-pressed="${x.rel === S.rel}"><span class="k${x.rel > 0 ? ' kf' : ''}">${x.rel < 0 ? 'passato' : x.rel === 0 ? 'oggi' : x.rel <= MR.scheda.ULTIMO_DETTAGLIATO ? 'ora per ora' : 'giornaliero'}</span><span class="dd">${giornoBreve(x.data)}</span>${gl(x.simbolo, 24)}<span class="tt num"><b>${n0(x.tmax)}°</b><span class="mn">${n0(x.tmin)}°</span></span><span class="sr">, massima ${n0(x.tmax)}°, minima ${n0(x.tmin)}°, voto ${ok(x.voto) ? x.voto + ' su 10' : 'non disponibile'}${x.motivi && x.motivi.length ? ': ' + motiviVoto(x.motivi) : ''}</span></button>`).join('')}</div></div>`;
+    `<button class="day ${x.rel < 0 ? 'past' : ''}" data-day="${x.rel}" aria-pressed="${x.rel === S.rel}"><span class="k${x.rel > 0 ? ' kf' : ''}">${x.rel < 0 ? 'passato' : x.rel === 0 ? 'oggi' : x.rel <= MR.scheda.ULTIMO_DETTAGLIATO ? 'ora per ora' : 'giornaliero'}</span><span class="dd">${giornoBreve(x.data)}</span>${gl(x.simbolo, 24)}${fasceMini(x.fasce)}<span class="tt num"><b>${n0(x.tmax)}°</b><span class="mn">${n0(x.tmin)}°</span></span><span class="sr">, massima ${n0(x.tmax)}°, minima ${n0(x.tmin)}°, voto ${ok(x.voto) ? x.voto + ' su 10' : 'non disponibile'}${x.motivi && x.motivi.length ? ': ' + motiviVoto(x.motivi) : ''}${x.fasce && x.fasce.length === 4 ? '. ' + NOMI_FASCE.map((f, i) => f + ' ' + nomeSimbolo(x.fasce[i])).join(', ') : ''}</span></button>`).join('')}</div></div>`;
+}
+// quattro mini-simboli sotto quello del giorno (8/12/2026, come la vista "6 ore" di 3B Meteo): notte, mattina, pomeriggio, sera
+const NOMI_FASCE = ['notte', 'mattina', 'pomeriggio', 'sera'];
+function fasceMini(f) {
+  if (!f || f.length !== 4) return '';
+  return `<span class="fz" aria-hidden="true">${f.map((s, i) => `<span title="${NOMI_FASCE[i]}: ${esc(nomeSimbolo(s))}">${ic('g-' + glifo(s, i === 0 || i === 3), 13)}</span>`).join('')}</span>`;
 }
 const FONTI = d => `Fonti: dati meteo <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0), media per famiglie di ${d ? d.modelli.quanti + ' modelli' : 'modelli'}${d && d.pagella && d.pagella.riferimento && d.pagella.riferimento.tipo === 'stazione' ? ' · correzione con ' + esc(d.pagella.riferimento.nome || 'stazione vicina') : ''}${d && d.montagna ? ' · valanghe <a href="https://avalanches.org">EAWS</a>' : ''} · ricerca GeoNames.`;
 
@@ -425,10 +442,10 @@ function tileTemporali(d) {
 function tileVento(d) {
   const g = d.giorno, r = riga(d, 'vento'), l = S.l;
   if (!r) return fat('Vento', null, 'dato non disponibile', '', '');
-  const lv = l.e ? lvV(g.vMax) : (DAL_MOTORE[r.livello] || lvV(g.rMax) || '');
+  const lv = l.e ? lvV(g.vMax) : lvMax(DAL_MOTORE[r.livello] || '', lvR(g.rMax));
   return fat(l.e ? 'Vento in quota' : 'Vento', `${n0(g.vMax)}<small> km/h</small>`,
     `${r.valori.dir ? 'da ' + dirL(ROSA.indexOf(r.valori.dir) * 45) : ''}${!l.e && ok(g.rMax) ? ' · raffiche ' + n0(g.rMax) : ''}`,
-    (l.e ? 'stima alla quota del posto (aria libera), raffiche in quota non disponibili' : 'a 10 m dal suolo') + ' · soglie 30/50/70 km/h', lv);
+    (l.e ? 'stima alla quota del posto (aria libera), raffiche in quota non disponibili' : 'a 10 m dal suolo') + ' · soglie 20/40/60 km/h, raffiche 50/70/90', lv);
 }
 function tileZero(d) {
   const g = d.giorno, q = d.quota;
@@ -504,7 +521,7 @@ function timeline(d) {
   ${row('Pioggia', 'mm', o => ok(o.P) ? (o.P >= 0.1 ? `<span>${n1(o.P)}</span>` : '<span class="na">0</span>') : na)}
   ${row('Temporali', '%', o => ok(o.TS) ? lv(lvTS(o.TS), n0(o.TS)) : na)}
   ${row(esposto ? 'Vento in quota' : 'Vento', 'km/h', o => ok(o.V) ? `${lv(lvV(o.V), n0(o.V))}${freccia(o.DIR, 12)}` : na, 44)}
-  ${raff ? row('Raffiche', 'km/h', o => ok(o.R) ? lv(lvV(o.R), n0(o.R)) : na) : ''}
+  ${raff ? row('Raffiche', 'km/h', o => ok(o.R) ? lv(lvR(o.R), n0(o.R)) : na) : ''}
   ${row('Zero termico', 'm', o => ok(o.ZT) ? `<span class="cap num">${mig(o.ZT)}</span>` : na)}
   ${row('Nuvole', '%', o => ok(o.C) ? n0(o.C) : na)}
   ${row('Umidità', '%, relativa', o => ok(o.UR) ? n0(o.UR) : na)}
@@ -529,7 +546,7 @@ function disegnaGrafici() {
   const Hp = cP.clientHeight, yp = v => Hp - 4 - (Hp - 18) * v / 100, P = O.map(o => o.prob);
   const pv = P.filter(ok);
   let p = `<svg width="${Wd}" height="${Hp}" role="img" aria-label="${pv.length ? 'Probabilità di pioggia massima ' + n0(Math.max(...pv)) + ' per cento' : 'Probabilità di pioggia non disponibile'}"><line x1="0" x2="${Wd}" y1="${Hp - 4}" y2="${Hp - 4}" stroke="var(--mr-line)"/>`;
-  P.forEach((v, h) => { if (!ok(v) || v < 1) return; const bx = col * h + col * .22, bw = col * .56, top = yp(v), bh = Hp - 4 - top; p += `<path d="M${bx} ${Hp - 4}V${top + Math.min(4, bh)}q0-4 4-4h${bw - 8}q4 0 4 4V${Hp - 4}z" fill="var(--mr-data-rain)"/>`; if (v >= 30) p += `<text x="${bx + bw / 2}" y="${top - 3}" text-anchor="middle" font-size="11" fill="var(--mr-ink-2)">${n0(v)}</text>`; });
+  P.forEach((v, h) => { if (!ok(v) || v < 1) return; const bx = col * h + col * .22, bw = col * .56, top = yp(v), bh = Hp - 4 - top; p += `<path d="M${bx} ${Hp - 4}V${top + Math.min(4, bh)}q0-4 4-4h${bw - 8}q4 0 4 4V${Hp - 4}z" fill="var(--mr-data-rain)"/>`; p += `<text x="${bx + bw / 2}" y="${top - 3}" text-anchor="middle" font-size="11" fill="var(--mr-ink-2)">${n0(v)}%</text>`; /* sempre, anche se bassa (8/12/2026) */ });
   cP.innerHTML = p + '</svg>';
 }
 function sopra(e) {
@@ -731,7 +748,7 @@ async function meteoPreferiti(L) {
     el.innerHTML = giorni.map(g => {
       const ts = Math.max(0, ...g.fasce.filter(f => !f.notte).map(f => ok(f.temporale) ? f.temporale * 100 : 0)), lts = lvTS(ts);
       const c = m.d.corretti && m.d.corretti[g.data];
-      return `<div class="mini"><span class="cap">${g.rel ? 'Domani' : 'Oggi'}</span><div style="display:flex;gap:6px;align-items:center">${gl(g.giornata.simbolo, 24)}<b class="num" style="font-size:20px">${su10(g.giornata.voto)}</b><span class="cap num">${n0(c && ok(c.tmax) ? c.tmax : g.tmax)}° / ${n0(c && ok(c.tmin) ? c.tmin : g.tmin)}°</span></div>${lts ? `<span class="badge l-${lts}" style="font-size:12px;padding:0 6px">${LVSYM[lts]} temporali</span>` : '<span class="cap">temporali poco probabili</span>'}</div>`;
+      return `<div class="mini"><span class="cap">${g.rel ? 'Domani' : 'Oggi'}</span><div style="display:flex;gap:6px;align-items:center">${gl(g.simbolo || g.giornata.simbolo, 24)}<b class="num" style="font-size:20px">${su10(g.giornata.voto)}</b><span class="cap num">${n0(c && ok(c.tmax) ? c.tmax : g.tmax)}° / ${n0(c && ok(c.tmin) ? c.tmin : g.tmin)}°</span></div>${lts ? `<span class="badge l-${lts}" style="font-size:12px;padding:0 6px">${LVSYM[lts]} temporali</span>` : '<span class="cap">temporali poco probabili</span>'}</div>`;
     }).join('');
   }
 }
