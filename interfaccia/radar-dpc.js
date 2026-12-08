@@ -91,10 +91,10 @@ function versoRadar(la, lo) {
 // AREA: rettangolo (lat/lon) che contiene tutto il radar; LARG: pixel dell'immagine in larghezza
 const AREA = { s: 35.0, n: 48.0, o: 5.0, e: 20.0 }, LARG = 1100;
 const merc = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360));
-let indice = null, alt = 0;
+const alt = Math.round(LARG * (merc(AREA.n) - merc(AREA.s)) / ((AREA.e - AREA.o) * Math.PI / 180));
+let indice = null;
 function preparaIndice(g) {
   const ys = merc(AREA.s), yn = merc(AREA.n);
-  alt = Math.round(LARG * (yn - ys) / ((AREA.e - AREA.o) * Math.PI / 180));
   indice = new Int32Array(LARG * alt);
   for (let r = 0; r < alt; r++) {
     const ym = yn - (r + 0.5) / alt * (yn - ys), la = (2 * Math.atan(Math.exp(ym)) - Math.PI / 2) * 180 / Math.PI;
@@ -107,15 +107,21 @@ function preparaIndice(g) {
   }
 }
 // scala: [[soglia mm/h, [r, g, b, a 0-255]], ...] dalla più bassa alla più alta
-function disegna(buf, scala) {
+// sotto (facoltativo): immagine della pioggia stimata dal satellite, grande LARG x alt sulla stessa AREA;
+// resta visibile solo dove il radar non arriva (fuori portata o valore -9999 = "nessun dato")
+function disegna(buf, scala, sotto) {
   const g = leggiTiff(buf);
   if (!indice) preparaIndice(g);
   const tela = document.createElement('canvas'); tela.width = LARG; tela.height = alt;
-  const ctx = tela.getContext('2d'), img = ctx.createImageData(LARG, alt), d = img.data, v = g.valori;
+  const ctx = tela.getContext('2d');
+  if (sotto) ctx.drawImage(sotto, 0, 0, LARG, alt);
+  const img = sotto ? ctx.getImageData(0, 0, LARG, alt) : ctx.createImageData(LARG, alt), d = img.data, v = g.valori;
   let pioggia = 0;
   for (let i = 0; i < indice.length; i++) {
     const k = indice[i]; if (k < 0) continue;
-    const x = v[k]; if (!(x >= scala[0][0])) continue;
+    const x = v[k]; if (!(x >= 0)) continue; // il radar non vede questo punto: resta il satellite
+    if (sotto) d[i * 4 + 3] = 0;           // il radar lo vede: il satellite qui si toglie
+    if (!(x >= scala[0][0])) continue;
     let col = scala[0][1];
     for (let j = 1; j < scala.length && x >= scala[j][0]; j++) col = scala[j][1];
     const o = i * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = col[3]; pioggia++;
@@ -124,5 +130,5 @@ function disegna(buf, scala) {
   return { tela, limiti: [[AREA.s, AREA.o], [AREA.n, AREA.e]], pioggia };
 }
 
-window.MRradarDPC = { leggiTiff, disegna, versoRadar, AREA };
+window.MRradarDPC = { leggiTiff, disegna, versoRadar, AREA, LARG, ALT: alt };
 })();

@@ -1,8 +1,9 @@
 // Meteo-Radar · vista RADAR: nuvole, pioggia e fulmini da ieri a domani, con Play.
 // Passato (misurato):
 //   - pioggia: radar della Protezione Civile (prodotto SRI, mm/h, ogni 5 minuti) se il "ponte" Cloudflare è configurato
-//     (PONTE_RADAR, vedi ponte-radar/LEGGIMI.md e interfaccia/radar-dpc.js); altrimenti, o a scelta, pioggia stimata
-//     dal satellite EUMETSAT (prodotto H SAF H40B), che copre anche le Alpi fuori dall'Italia.
+//     (PONTE_RADAR, vedi ponte-radar/LEGGIMI.md e interfaccia/radar-dpc.js); dove il radar non arriva (Svizzera,
+//     Austria, mare aperto) o se il radar manca, pioggia stimata dal satellite EUMETSAT (prodotto H SAF H40B).
+//     Radar e satellite sono uniti in un'unica immagine: il satellite resta solo fuori dalla portata del radar.
 //   - nuvole dal canale infrarosso e fulmini dal Lightning Imager di Meteosat Third Generation (EUMETSAT EUMETView, WMS).
 // Futuro (previsto): griglia di punti Open-Meteo sull'area della mappa, scaricata solo quando serve,
 //   passando dal contatore della quota del motore (MR.meteo.richiesta) e tenuta in memoria per un'ora.
@@ -32,7 +33,7 @@ const salvaPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /*
 const R = {
   mappa: null, fotogrammi: [], i: 0, play: false, timer: null,
   livelli: { pioggia: true, nuvole: true, fulmini: true, preferiti: true },
-  fontePioggia: PONTE_RADAR && window.MRradarDPC && leggiPref('mr-radar-fonte', 'radar') === 'radar' ? 'radar' : 'satellite',
+  fontePioggia: PONTE_RADAR && window.MRradarDPC ? 'radar' : 'satellite', soloSat: new Set(),
   velocita: +leggiPref('mr-radar-velocita', VELOCITA) || VELOCITA, prefStrato: null, blob: [],
   strati: new Map(),     // chiave tipo|tempo -> strato Leaflet
   prev: null,            // griglia di previsione scaricata
@@ -103,12 +104,30 @@ function stratoRadar(t) {
   const s = L.imageOverlay(VUOTA, [[A.s, A.o], [A.n, A.e]], { pane: 'mrPioggia', opacity: 0, interactive: false });
   s._mrPronto = false;
   R.strati.set(k, s);
-  fetch(PONTE_RADAR.replace(/\/+$/, '') + '/sri?t=' + t)
-    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
-    .then(buf => new Promise((ok, no) => { const d = MRradarDPC.disegna(buf, scalaRGBA); d.tela.toBlob(b => (b ? ok(b) : no(new Error('immagine')))); }))
+  const radar = fetch(PONTE_RADAR.replace(/\/+$/, '') + '/sri?t=' + t)
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).catch(() => null);
+  Promise.all([radar, satellitePioggia(t)])
+    .then(([buf, sat]) => new Promise((ok, no) => {
+      let tela;
+      if (buf) tela = MRradarDPC.disegna(buf, scalaRGBA, sat).tela;
+      else if (sat) { // radar assente: solo satellite, su tutta l'area
+        R.soloSat.add(k);
+        tela = document.createElement('canvas'); tela.width = MRradarDPC.LARG; tela.height = MRradarDPC.ALT;
+        tela.getContext('2d').drawImage(sat, 0, 0, tela.width, tela.height);
+      } else throw new Error('nessuna immagine');
+      tela.toBlob(b => (b ? ok(b) : no(new Error('immagine'))));
+    }))
     .then(b => { if (vista !== R.vista) return; const u = URL.createObjectURL(b); R.blob.push(u); s.setUrl(u); s._mrPronto = true; segnalaCarico(); })
     .catch(() => { R.falliti.set(k, 99); s._mrPronto = true; segnalaCarico(); });
   return s;
+}
+// pioggia stimata dal satellite sulla stessa area e con gli stessi pixel dell'immagine del radar (EUMETView permette CORS)
+function satellitePioggia(t) {
+  const A = MRradarDPC.AREA, X = lo => lo * 20037508.342789244 / 180, Y = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 6378137;
+  const u = EUM_WMS + '?service=WMS&request=GetMap&version=1.3.0&layers=mtg_fd:h40b&styles=&format=image/png&transparent=true&crs=EPSG:3857'
+    + `&bbox=${X(A.o)},${Y(A.s)},${X(A.e)},${Y(A.n)}&width=${MRradarDPC.LARG}&height=${MRradarDPC.ALT}&time=${iso(t)}`;
+  return fetch(u).then(r => { if (!r.ok || !/image/.test(r.headers.get('content-type') || '')) throw new Error('satellite'); return r.blob(); })
+    .then(b => createImageBitmap(b)).catch(() => null);
 }
 const strato = (tipo, t) => (tipo === 'pioggia' && R.fontePioggia === 'radar' ? stratoRadar(t) : stratoMisurato(tipo, t));
 const chiaveStrato = (tipo, t) => (tipo === 'pioggia' && R.fontePioggia === 'radar' ? 'radar|' : tipo + '|') + t;
@@ -250,7 +269,8 @@ function disegnaTempo() {
   const sl = $('#rSlider'); sl.value = R.i; sl.setAttribute('aria-valuetext', etichettaGiorno(f.t) + ' ' + fmtOra.format(f.t) + ', ' + tp.textContent);
   const kp = chiaveStrato('pioggia', f.t), fall = R.livelli.pioggia && !prev && R.strati.has(kp) && (R.falliti.get(kp) || 0) > 3;
   $('#rNota').textContent = prev && R.caricando ? 'Scarico la previsione per quest\'area…' : prev && R.errorePrev ? 'Previsione non arrivata: ' + R.errorePrev
-    : fall ? (R.fontePioggia === 'radar' ? 'Radar della Protezione Civile non disponibile per quest\'ora.' : 'Immagini del satellite non disponibili per quest\'ora.') : '';
+    : fall ? (R.fontePioggia === 'radar' ? 'Radar e satellite non disponibili per quest\'ora.' : 'Immagini del satellite non disponibili per quest\'ora.')
+    : R.livelli.pioggia && !prev && R.soloSat.has(kp) ? 'Radar non disponibile per quest\'ora: pioggia stimata dal satellite.' : '';
   // segni sulla scala del tempo: immagini già arrivate
   const segni = $('#rCarichi');
   if (segni) segni.innerHTML = R.fotogrammi.map((x, j) => x.tipo === 'mis' && toccato(j) && pronto(j) ? `<i style="left:${(j / (R.fotogrammi.length - 1) * 100).toFixed(2)}%"></i>` : '').join('');
@@ -346,27 +366,20 @@ function centra(v) {
 // ------------------------------------------------ legenda e fonti (cambiano con la fonte della pioggia)
 function testoLegendaPassato() {
   const radar = R.fontePioggia === 'radar';
-  const scelta = PONTE_RADAR && window.MRradarDPC ? `<div class="rfonte" role="group" aria-label="Pioggia misurata da">
-     <button class="mchip" data-rf="radar" aria-pressed="${radar}">Radar Protezione Civile</button><button class="mchip" data-rf="satellite" aria-pressed="${!radar}">Satellite EUMETSAT</button></div>` : '';
-  return `<b>Prima di "adesso": misurato</b>${scelta}
-    <ul><li>${radar ? 'pioggia dal radar della Protezione Civile (preciso, ogni 5 minuti; copre l\'Italia, non le valli interne di Svizzera e Austria: lì usa il satellite)'
+  return `<b>Prima di "adesso": misurato</b>
+    <ul><li>${radar ? 'pioggia dal radar della Protezione Civile (preciso); dove il radar non arriva (Svizzera e Austria interne, mare aperto) è stimata dal satellite, meno preciso'
       : 'pioggia stimata dal satellite (meno precisa di un radar, ma copre tutte le Alpi)'}</li>
     <li><i class="sw" style="background:#7d868c"></i>nuvole dal satellite (più scuro = nube più alta e fredda)</li>
     <li><i class="sw" style="background:linear-gradient(90deg,#ffe98a,#f39a2b,#c4161c)"></i>fulmini dal satellite</li></ul>`;
 }
 function testoFonti() {
   const anno = new Date().getFullYear();
-  return 'Fonti: ' + (R.fontePioggia === 'radar' ? 'pioggia misurata: radar © Dipartimento della Protezione Civile (CC BY 4.0) · nuvole e fulmini: ' : 'pioggia, nuvole e fulmini misurati: ')
-    + `contiene dati EUMETSAT Meteosat ${anno} (EUMETView: ${R.fontePioggia === 'radar' ? '' : 'H SAF H40B, '}MTG FCI, Lightning Imager; CC BY 4.0) · previsione Open-Meteo.com (CC BY 4.0) · mappa © OpenStreetMap.`;
+  return 'Fonti: ' + (R.fontePioggia === 'radar' ? 'pioggia misurata: radar © Dipartimento della Protezione Civile (CC BY 4.0) · pioggia fuori portata del radar, nuvole e fulmini: ' : 'pioggia, nuvole e fulmini misurati: ')
+    + `contiene dati EUMETSAT Meteosat ${anno} (EUMETView: H SAF H40B, MTG FCI, Lightning Imager; CC BY 4.0) · previsione Open-Meteo.com (CC BY 4.0) · mappa © OpenStreetMap.`;
 }
 function disegnaLegenda() {
   const a = $('#rLegPass'); if (a) a.innerHTML = testoLegendaPassato();
   const f = $('#rFonti'); if (f) f.textContent = testoFonti();
-  document.querySelectorAll('[data-rf]').forEach(b => b.onclick = () => {
-    if (R.fontePioggia === b.dataset.rf) return;
-    R.fontePioggia = b.dataset.rf; salvaPref('mr-radar-fonte', R.fontePioggia);
-    disegnaLegenda(); mostra();
-  });
 }
 
 async function apri(contenitore) {
