@@ -1,0 +1,74 @@
+/* Stile "Wow · cielo animato" (8/12/2026): fondo lago alpino e, in testa a ogni pagina, un cielo che cambia
+   con la fase del giorno (notte, alba, giorno, tramonto) e con il tempo del giorno scelto. Il disegno lo fa cielo.js.
+   Le classi del <body> in index.html accendono lo stile: togliendole si torna all'aspetto di prima. */
+/* ---------- C · lago alpino ---------- */
+body.tema-c{--mr-paper:#eef2f0;--lago:#1d4a5e}
+body.tema-c .app{background:linear-gradient(90deg,var(--lago) 220px,var(--mr-paper) 220px)}
+body.tema-c .side{background:var(--lago);border-right:0;color:#dbe8ed}
+body.tema-c .logo{color:#fff}
+body.tema-c .nav a{color:#d3e3e9}
+body.tema-c .nav a:hover{background:#24576d}
+body.tema-c .nav a[aria-current=page]{background:#2f6b80;color:#fff}
+body.tema-c .quota{color:#c9dde4;border-top-color:#2f5e72}
+body.tema-c .meter{background:#2f5e72}body.tema-c .meter i{background:#c9dde4}
+body.tema-c .side :focus-visible{box-shadow:0 0 0 3px var(--lago),0 0 0 5px #fff}
+body.tema-c main{position:relative;isolation:isolate}
+body.tema-c main::before{content:"";position:absolute;left:0;right:0;top:0;height:230px;z-index:-1;background:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='1200'%20height='120'%20viewBox='0%200%201200%20120'%3E%3Cpath%20fill='%23d5e2de'%20d='M0%20120V70L60%2052%20110%2064%20170%2034%20220%2050%20260%2040%20330%2012%20390%2046%20440%2038%20500%2058%20560%2026%20620%2044%20680%2030%20740%2052%20800%2020%20860%2048%20910%2040%20980%2060%201040%2030%201100%2048%201150%2036%201200%2052V120Z'/%3E%3Cpath%20fill='%23c4d6d1'%20d='M0%20120V92L70%2078%20120%2088%20190%2066%20250%2084%20310%2072%20380%2092%20450%2070%20520%2086%20590%2076%20660%2094%20730%2074%20800%2088%20870%2070%20940%2090%201010%2080%201080%2096%201140%2082%201200%2090V120Z'/%3E%3C/svg%3E") left bottom/1200px 120px repeat-x,linear-gradient(#e6eeeb,#e6eeeb)}
+body.tema-c .head .contour,body.tema-c .homehead .contour{display:none}
+body.tema-c :is(.syn,.prof,.tl,.mx,.day,.regp,.pfl,.cmpw,.mapfig,.note,.empty,.rmapw,.search input,.btn,.disc){border-radius:12px}
+body.tema-c :is(.syn,.prof,.tl,.mx,.regp,.pfl,.cmpw,.mapfig,.note,.empty,.rmapw){border-color:#dbe3e0;box-shadow:0 1px 2px rgba(20,48,60,.06),0 4px 14px rgba(20,48,60,.06)}
+body.tema-c .day{border-color:#dbe3e0;box-shadow:0 1px 3px rgba(20,48,60,.07)}
+body.tema-c .day[aria-pressed=true]{border-color:var(--mr-accent)}
+@container app (max-width:760px){
+ body.tema-c .app{background:var(--mr-paper)}
+ body.tema-c .tabbar{background:var(--lago);border-top:0}
+ body.tema-c .tabbar a{color:#c9dde4}
+ body.tema-c .tabbar a[aria-current=page]{color:#fff}
+}
+
+/* margini della pagina, usati per allargare la testata fino ai bordi */
+main{--px:clamp(16px,2.6vw,36px);--pt:24px}
+@container app (max-width:760px){main{--px:14px;--pt:16px}}
+
+/* ---------- Wow: grande cielo in testa a ogni pagina ---------- */
+body.tema-c.tema-d main::before{display:none}
+body.tema-c.tema-d :is(.head,.homehead,#view>.sech:first-child){position:relative;z-index:5;margin:calc(-1*var(--pt)) calc(-1*var(--px)) 0;padding:calc(var(--pt) + 14px) var(--px) 110px;border-bottom:0;color:#fff;
+ background:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='1200'%20height='120'%20viewBox='0%200%201200%20120'%3E%3Cpath%20fill='%23173a52'%20d='M0%20120V70L60%2052%20110%2064%20170%2034%20220%2050%20260%2040%20330%2012%20390%2046%20440%2038%20500%2058%20560%2026%20620%2044%20680%2030%20740%2052%20800%2020%20860%2048%20910%2040%20980%2060%201040%2030%201100%2048%201150%2036%201200%2052V120Z'/%3E%3Cpath%20fill='%230b1f2e'%20d='M0%20120V92L70%2078%20120%2088%20190%2066%20250%2084%20310%2072%20380%2092%20450%2070%20520%2086%20590%2076%20660%2094%20730%2074%20800%2088%20870%2070%20940%2090%201010%2080%201080%2096%201140%2082%201200%2090V120Z'/%3E%3C/svg%3E") left bottom/1200px 96px repeat-x,radial-gradient(1.2px 1.2px at 22px 18px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 96px 44px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 170px 12px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 240px 60px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 310px 26px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 372px 70px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 430px 8px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 64px 90px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 200px 96px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 470px 52px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,linear-gradient(180deg,#0b2234 0%,#173f59 48%,#2c5d78 70%,#c98a6a 92%,#e7b58c 100%)}
+body.tema-c.tema-d #view>.sech:first-child{margin-bottom:18px!important}
+body.tema-c.tema-d :is(.head,.homehead,#view>.sech:first-child) :is(h1,.crumb,.crumb a,.kv b,.hero .t){color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+body.tema-c.tema-d :is(.head,.homehead,#view>.sech:first-child) h1{font-size:clamp(34px,5vw,54px);letter-spacing:-.01em}
+body.tema-c.tema-d :is(.head,.homehead,#view>.sech:first-child) :is(.cap,.stamp,.hero .t small,.u10,.kv .motivi){color:#d3e2ea}
+body.tema-c.tema-d .head .today{color:#fff}
+body.tema-c.tema-d :is(.head,.homehead,#view>.sech:first-child) .btn{color:var(--mr-ink)}
+body.tema-c.tema-d :is(.head,.homehead,#view>.sech:first-child) .btn.on{color:var(--mr-accent-ink)}
+body.tema-c.tema-d .homehead .search{margin-top:22px}
+body.tema-c.tema-d :is(.head,.homehead) .contour{display:none}
+body.tema-c.tema-d .head + .daysw{margin-top:-6px}
+
+/* ---------- cielo disegnato (cielo.js) ---------- */
+body.tema-w :is(.head,.homehead,#view>.sech:first-child){background:#0c2238!important;isolation:isolate}
+.w-scena{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.w-scena svg{display:block;width:100%;height:100%}
+body.tema-w .head{overflow:hidden}
+/* movimento (si ferma da solo con "riduci movimento" del sistema, regola già presente in app.css) */
+.w-nuvola{animation:w-deriva 90s linear infinite alternate}
+@keyframes w-deriva{from{transform:translateX(-60px)}to{transform:translateX(120px)}}
+.w-pioggia{animation:w-cade .55s linear infinite}
+@keyframes w-cade{from{transform:translate(0,0)}to{transform:translate(-140px,400px)}}
+.w-neve{animation:w-nevica 9s linear infinite}
+@keyframes w-nevica{from{transform:translate(0,0)}to{transform:translate(-60px,400px)}}
+.w-brilla{animation:w-brilla 3.5s ease-in-out infinite}
+@keyframes w-brilla{50%{opacity:.15}}
+.w-pulsa{transform-box:fill-box;transform-origin:center;animation:w-pulsa 6s ease-in-out infinite}
+@keyframes w-pulsa{50%{transform:scale(1.12);opacity:.8}}
+.w-nebbia{animation:w-nebbia 24s ease-in-out infinite alternate}
+@keyframes w-nebbia{to{transform:translateX(-90px)}}
+.w-vento{stroke-dasharray:60 400;animation:w-vento 3s linear infinite}
+@keyframes w-vento{from{stroke-dashoffset:460}to{stroke-dashoffset:0}}
+.w-lampo{opacity:0;animation:w-lampo 7s infinite}
+@keyframes w-lampo{0%,88%,100%{opacity:0}89%,91%{opacity:1}90%{opacity:.3}}
+.w-flash{opacity:0;animation:w-flash 7s infinite}
+@keyframes w-flash{0%,88%,100%{opacity:0}89%{opacity:.18}91%{opacity:.08}}
+/* scritte piccole sul cielo: bianco pieno; la data/ora di aggiornamento su un fondo scuro, perché può cadere sopra sole e nuvole */
+body.tema-w :is(.head,.homehead,#view>.sech:first-child) :is(.cap,.stamp,.u10,.kv .motivi,.hero .t small){color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+body.tema-w :is(.head,.homehead,#view>.sech:first-child) .stamp{background:rgba(6,16,28,.6);padding:3px 10px;border-radius:999px;text-shadow:none}
