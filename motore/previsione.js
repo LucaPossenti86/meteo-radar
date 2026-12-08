@@ -28,6 +28,28 @@ MR.previsione = (function () {
   };
   const LIVELLI = [1000, 925, 850, 700, 600, 500];
 
+  // Maglia dei modelli in km (9/12/2026). Dentro una famiglia il modello a maglie più fitte conta di più: peso 1/√km
+  // (1 km → 1; 7 km → 0,38; 25 km → 0,2). In montagna i modelli fini sbagliano meno (PIANO, "Montagna", punto 3).
+  const KM = { icon_global: 13, icon_eu: 7, icon_d2: 2, italia_meteo_arpae_icon_2i: 2.2, meteoswiss_icon_ch1: 1, meteoswiss_icon_ch2: 2, icon_seamless: 7,
+    ecmwf_ifs: 9, ecmwf_ifs025: 25, ecmwf_aifs025_single: 25, meteofrance_arpege_europe: 11, meteofrance_arome_france: 2.5, meteofrance_arome_france_hd: 1.5,
+    meteofrance_seamless: 11, knmi_harmonie_arome_europe: 5.5, dmi_harmonie_arome_europe: 2, knmi_seamless: 5.5, gfs_global: 13, gfs_seamless: 13,
+    ukmo_global_deterministic_10km: 10, ukmo_seamless: 10, ukmo_uk_deterministic_2km: 2, gem_global: 15, gem_seamless: 15, jma_gsm: 55, cma_grapes_global: 15 };
+  // Regole della pioggia (9/12/2026). Valori di partenza; la pagella della pioggia (dati/verifica/pioggia.json, rifatta ogni
+  // mattina su GitHub confrontando le previsioni passate con la pioggia misurata) le aggiorna da sola: MR.previsione.impostaRegole.
+  //   pesoRisoluzione: dentro la famiglia i modelli fini contano di più
+  //   pesiFamiglie:    peso di ogni famiglia per la pioggia (null = tutte uguali)
+  //   sogliaOra:       un'ora è "di pioggia" se la danno almeno questa % di famiglie (o di scenari)
+  //   sogliaSimbolo:   una fascia o un giorno mostra la pioggia se la probabilità è almeno questa %
+  const REGOLE = { pesoRisoluzione: true, pesiFamiglie: null, sogliaOra: 50, sogliaSimbolo: 40, fonte: 'valori di partenza' };
+  function impostaRegole(j) {
+    if (!j || typeof j !== 'object') return;
+    if (typeof j.pesoRisoluzione === 'boolean') REGOLE.pesoRisoluzione = j.pesoRisoluzione;
+    if (j.pesiFamiglie && typeof j.pesiFamiglie === 'object') REGOLE.pesiFamiglie = j.pesiFamiglie;
+    if (Number.isFinite(j.sogliaOra)) REGOLE.sogliaOra = j.sogliaOra;
+    if (Number.isFinite(j.sogliaSimbolo)) REGOLE.sogliaSimbolo = j.sogliaSimbolo;
+    REGOLE.fonte = j.aggiornato ? 'pagella della pioggia del ' + j.aggiornato : REGOLE.fonte;
+  }
+
   const ok = x => x !== null && x !== undefined && !Number.isNaN(x);
   const media = a => { const v = a.filter(ok); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
   const massimo = a => { const v = a.filter(ok); return v.length ? Math.max(...v) : null; };
@@ -102,16 +124,45 @@ MR.previsione = (function () {
     return out;
   }
 
-  // Media per famiglie di un valore all'ora i: f(modello, i) -> numero o null.
-  function perFamiglie(mod, i, f) {
+  // Valore di ogni famiglia all'ora i: media dei suoi modelli, pesata con la maglia. f(modello, i) -> numero o null.
+  const pesoModello = m => (REGOLE.pesoRisoluzione ? 1 / Math.sqrt(KM[m.id] || 10) : 1);
+  const pesoFamiglia = nome => (REGOLE.pesiFamiglie && ok(REGOLE.pesiFamiglie[nome]) ? REGOLE.pesiFamiglie[nome] : 1);
+  function valoriFamiglie(mod, i, f) {
     const perF = new Map();
     for (const m of mod) {
       const v = f(m, i);
       if (!ok(v)) continue;
-      if (!perF.has(m.famiglia)) perF.set(m.famiglia, []);
-      perF.get(m.famiglia).push(v);
+      const w = pesoModello(m), x = perF.get(m.famiglia) || { s: 0, w: 0 };
+      x.s += v * w; x.w += w; perF.set(m.famiglia, x);
     }
-    return media([...perF.values()].map(a => a.reduce((x, y) => x + y, 0) / a.length));
+    return [...perF].map(([nome, x]) => ({ nome, v: x.s / x.w }));
+  }
+  // Media per famiglie (prima dentro ogni famiglia, poi tra le famiglie). pesata: usa i pesi delle famiglie per la pioggia.
+  function perFamiglie(mod, i, f, pesata) {
+    let s = 0, w = 0;
+    for (const x of valoriFamiglie(mod, i, f)) { const p = pesata ? pesoFamiglia(x.nome) : 1; s += x.v * p; w += p; }
+    return w ? s / w : null;
+  }
+  // Pioggia dell'ora (9/12/2026): la media delle quantità "spalma" la pioggia (una famiglia su 7 con 3 mm fa 0,4 mm ovunque).
+  // Si tiene anche la quota di famiglie che danno pioggia (PF, 0–1) e quanta ne danno quelle (Pse, mm se piove).
+  function pioggiaFamiglie(mod, i) {
+    const fam = valoriFamiglie(mod, i, valore('P'));
+    let w = 0, wb = 0, sb = 0;
+    for (const x of fam) { const p = pesoFamiglia(x.nome); w += p; if (x.v >= SOGLIA_PIOGGIA) { wb += p; sb += x.v * p; } }
+    return { PF: w ? wb / w : null, Pse: wb ? sb / wb : null, fam: fam.map(x => [x.nome, x.v]) };
+  }
+  // Nuvole: valore centrale tra le famiglie (mediana). La media di "sereno" e "coperto" darebbe un "nuvoloso" che nessuno prevede.
+  function medianaFamiglie(mod, i, f) {
+    const v = valoriFamiglie(mod, i, f).map(x => x.v).sort((a, b) => a - b);
+    if (!v.length) return null;
+    const k = (v.length - 1) / 2;
+    return (v[Math.floor(k)] + v[Math.ceil(k)]) / 2;
+  }
+  // Un'ora è "di pioggia" se la danno almeno sogliaOra % degli scenari (se ci sono) o delle famiglie di modelli.
+  function bagnataOra(o) {
+    if (ok(o.eP)) return o.eP >= REGOLE.sogliaOra;
+    if (ok(o.PF)) return o.PF * 100 >= REGOLE.sogliaOra;
+    return ok(o.P) && o.P >= SOGLIA_PIOGGIA;
   }
   const valore = k => (m, i) => (m[k] ? m[k][i] : null);
   const codice = test => (m, i) => (m.W && ok(m.W[i]) ? (test(m.W[i]) ? 1 : 0) : null);
@@ -132,21 +183,43 @@ MR.previsione = (function () {
 
   const percentile = (a, p) => { const v = a.filter(ok).sort((x, y) => x - y); if (!v.length) return null; const k = (v.length - 1) * p, f = Math.floor(k); return v[f] + (v[Math.min(f + 1, v.length - 1)] - v[f]) * (k - f); };
 
-  // Ensemble: per ogni ora le temperature dei membri e la pioggia dei membri.
+  // Ensemble (scenari): dal 9/12/2026 più modelli insieme (ECMWF 51, ICON 40, GFS 31; sulle Alpi anche ICON-D2 20 e
+  // ICON svizzero 21 per i primi giorni). Ogni modello è un "sistema": la probabilità è la media tra i sistemi della quota
+  // di scenari con pioggia, così il modello con più scenari non pesa di più. Temperature: tutti gli scenari insieme.
+  // Nomi delle colonne: precipitation[_memberNN][_sistema] (senza sistema se è stato chiesto un solo modello).
   function membriEnsemble(ens, tempi) {
     if (!ens || !ens.hourly) return null;
     const h = ens.hourly, pos = new Map(h.time.map((t, i) => [t, i]));
-    const chiavi = base => Object.keys(h).filter(k => k === base || k.startsWith(base + '_member'));
-    const kT = chiavi('temperature_2m'), kP = chiavi('precipitation');
-    if (!kT.length && !kP.length) return null;
+    const sist = new Map();
+    for (const k of Object.keys(h)) {
+      const m = k.match(/^(temperature_2m|precipitation)(?:_member\d+)?(?:_(.+))?$/);
+      if (!m || !Array.isArray(h[k])) continue;
+      const nome = m[2] || 'ensemble', x = sist.get(nome) || { T: [], P: [] };
+      x[m[1] === 'precipitation' ? 'P' : 'T'].push(h[k]);
+      sist.set(nome, x);
+    }
+    if (!sist.size) return null;
+    const nomi = [...sist.keys()];
     return {
-      membri: Math.max(kT.length, kP.length),
+      membri: nomi.reduce((n, s) => n + Math.max(sist.get(s).T.length, sist.get(s).P.length), 0), sistemi: nomi,
       ora: tempi.map(t => {
         const j = pos.get(t);
         if (j === undefined) return null;
-        return { T: kT.map(k => h[k][j]), P: kP.map(k => h[k][j]) };
+        const T = [], S = [];
+        for (const nome of nomi) {
+          const x = sist.get(nome);
+          for (const c of x.T) if (ok(c[j])) T.push(c[j]);
+          const P = x.P.map(c => c[j]);
+          if (P.filter(ok).length >= 5) S.push({ s: nome, P });
+        }
+        return T.length || S.length ? { T, S } : null;
       }),
     };
+  }
+  // quota (0–100) di scenari con pioggia, media tra i sistemi; test(valori di un sistema) -> quota 0–1 o null
+  function mediaSistemi(liste, test) {
+    const q = liste.map(test).filter(ok);
+    return q.length ? q.reduce((a, b) => a + b, 0) / q.length * 100 : null;
   }
 
   function riassumi(risposta, punto, modelli, opzioni) {
@@ -157,9 +230,10 @@ MR.previsione = (function () {
     const n = tempi.length;
     const ora = [];
     for (let i = 0; i < n; i++) {
+      const pf = pioggiaFamiglie(mod, i);
       const o = {
-        T: perFamiglie(mod, i, valore('T')), P: perFamiglie(mod, i, valore('P')),
-        C: perFamiglie(mod, i, valore('C')), PP: perFamiglie(mod, i, valore('PP')),
+        T: perFamiglie(mod, i, valore('T')), P: perFamiglie(mod, i, valore('P'), true), PF: pf.PF, Pse: pf.Pse, fam: pf.fam,
+        C: medianaFamiglie(mod, i, valore('C')), PP: perFamiglie(mod, i, valore('PP')),
         neve: perFamiglie(mod, i, codice(eNeve)), temporale: perFamiglie(mod, i, codice(eTemporale)),
         nebbia: perFamiglie(mod, i, codice(eNebbia)),
       };
@@ -170,9 +244,8 @@ MR.previsione = (function () {
       const e = ens && ens.ora[i];
       if (e) {
         o.eT10 = percentile(e.T, 0.1); o.eT90 = percentile(e.T, 0.9);
-        const p = e.P.filter(ok);
-        o.eP = p.length ? p.filter(x => x >= SOGLIA_PIOGGIA).length / p.length * 100 : null;
-        o.ePmembri = e.P;
+        o.eP = mediaSistemi(e.S, x => { const p = x.P.filter(ok); return p.length ? p.filter(v => v >= SOGLIA_PIOGGIA).length / p.length : null; });
+        o.ePs = e.S;
       }
       ora.push(o);
     }
@@ -206,23 +279,24 @@ MR.previsione = (function () {
       giorno.giornata.tmin = giorno.tmin; giorno.giornata.tmax = giorno.tmax;
       giorno.fasce = FASCE.map(f => fascia(ora, idx, f, rel < 0, !!punto.e));
       giorno.simbolo = fascia(ora, idx, GIORNO_INTERO, rel < 0, !!punto.e).simbolo;
-      // probabilità di almeno 1 mm nel giorno, dai membri dell'ensemble
+      // probabilità di almeno 1 mm nel giorno: per ogni sistema la quota di scenari col totale del giorno ≥ 1 mm
+      // (solo i sistemi che coprono almeno 20 ore del giorno), poi la media tra i sistemi
       if (ens && rel >= 0) {
-        const tot = new Array(ens.membri).fill(0);
-        let ore = 0;
-        idx.forEach(i => { const m = ora[i].ePmembri; if (m) { ore++; m.forEach((v, k) => { if (ok(v)) tot[k] += v; }); } });
-        giorno.prob1mm = ore >= 20 ? tot.filter(x => x >= 1).length / tot.length * 100 : null;
+        const tot = new Map();
+        idx.forEach(i => { for (const x of (ora[i].ePs || [])) { const t = tot.get(x.s) || { ore: 0, mm: new Array(x.P.length).fill(0) }; t.ore++; x.P.forEach((v, k) => { if (ok(v)) t.mm[k] += v; }); tot.set(x.s, t); } });
+        giorno.prob1mm = mediaSistemi([...tot.values()].filter(t => t.ore >= 20), t => t.mm.filter(x => x >= 1).length / t.mm.length);
       }
       if (opzioni.dettaglio) Object.assign(giorno, dettaglioGiorno(ora, idx));
       giorni.push(giorno);
     }
     const r = {
       giorni, quotaServizio: risposta.elevation, modelliInUso: mod.filter(m => m.T && m.T.some(ok)).length,
-      famiglieInUso: famiglieNomi.length, ensemble: ens ? ens.membri : 0, utcOffset: risposta.utc_offset_seconds,
+      famiglieInUso: famiglieNomi.length, ensemble: ens ? ens.membri : 0, ensembleSistemi: ens ? ens.sistemi : [], utcOffset: risposta.utc_offset_seconds,
+      regole: Object.assign({}, REGOLE),
     };
     if (opzioni.dettaglio) {
       r.tempi = tempi;
-      r.ore = ora.map(o => { const c = Object.assign({}, o); delete c.ePmembri; return c; });
+      r.ore = ora.map(o => { const c = Object.assign({}, o); delete c.ePs; delete c.fam; return c; });
       r.famiglieOrarie = famiglieNomi.map(nome => ({ nome, T: tempi.map((_, i) => perFamiglie(mod.filter(m => m.famiglia === nome), i, valore('T'))) }));
       r.modelli = mod.map(m => ({ id: m.id, famiglia: m.famiglia, T: !!(m.T && m.T.some(ok)) }));
     }
@@ -235,7 +309,7 @@ MR.previsione = (function () {
   // Restituisce {buona, motivi: ['pioggia', 'temporali', 'vento', 'visibilita'] che non vanno}.
   function oraBuona(o, soglie) {
     const s = soglie || SOGLIE_FINESTRA, motivi = [];
-    const prob = ok(o.eP) ? o.eP : o.PP;
+    const prob = ok(o.eP) ? o.eP : ok(o.PP) ? o.PP : ok(o.PF) ? o.PF * 100 : null;
     if (ok(prob) ? prob >= s.pioggia : (ok(o.P) && o.P >= SOGLIA_PIOGGIA)) motivi.push('pioggia');
     if (ok(o.temporale) && o.temporale * 100 >= s.temporali) motivi.push('temporali');
     if (ok(o.V) && o.V >= s.vento) motivi.push('vento');
@@ -294,7 +368,7 @@ MR.previsione = (function () {
   function fascia(ora, idx, f, passato, esposto) {
     const ore = idx.slice(f.da, f.a).map(i => ora[i]);
     const T = ore.map(o => o.T).filter(ok);
-    const piovose = ore.filter(o => ok(o.P) && o.P >= SOGLIA_PIOGGIA).length;
+    const piovose = ore.filter(bagnataOra).length;
     const prob = ore.map(o => o.PP).filter(ok);
     const s = {
       nome: f.nome, notte: f.notte,
@@ -306,19 +380,35 @@ MR.previsione = (function () {
       neve: media(ore.map(o => o.neve)), temporale: media(ore.map(o => o.temporale)), nebbia: media(ore.map(o => o.nebbia)),
       temporaleMax: massimo(ore.map(o => o.temporale)), tminFascia: T.length ? Math.min(...T) : null, esposto: !!esposto,
     };
-    // con l'ensemble: probabilità che piova almeno in un'ora della fascia (quota di membri)
-    const membri = ore.map(o => o.ePmembri).filter(Boolean);
-    if (!passato && membri.length === ore.length && membri.length) {
-      const nm = membri[0].length;
-      let si = 0, validi = 0;
-      for (let k = 0; k < nm; k++) {
-        const v = membri.map(m => m[k]).filter(ok);
-        if (!v.length) continue;
-        validi++;
-        if (v.some(x => x >= SOGLIA_PIOGGIA)) si++;
+    // senza scenari (9/12/2026): probabilità che piova almeno in un'ora della fascia = quota (pesata) di famiglie di modelli
+    // che in quella fascia danno pioggia. Prima era la probabilità dell'ora peggiore, che sottostima (4 ore al 30% fanno di più).
+    // Servono almeno 4 famiglie; se no resta la probabilità già pronta dei modelli.
+    if (!passato && ore.length && ore.every(o => o.fam)) {
+      const bagnate = new Map();
+      for (const o of ore) for (const [nome, v] of o.fam) bagnate.set(nome, (bagnate.get(nome) || false) || v >= SOGLIA_PIOGGIA);
+      if (bagnate.size >= 4) {
+        let w = 0, wb = 0;
+        for (const [nome, b] of bagnate) { const p = pesoFamiglia(nome); w += p; if (b) wb += p; }
+        s.prob = wb / w * 100; s.probFonte = 'modelli';
       }
-      if (validi) { s.prob = si / validi * 100; s.probFonte = 'ensemble'; }
     }
+    // con gli scenari: per ogni sistema la quota di scenari con pioggia almeno in un'ora della fascia, poi la media tra i sistemi
+    if (!passato && ore.length && ore.every(o => o.ePs)) {
+      const nomi = ore[0].ePs.map(x => x.s).filter(n => ore.every(o => o.ePs.some(x => x.s === n)));
+      const q = mediaSistemi(nomi, n => {
+        const liste = ore.map(o => o.ePs.find(x => x.s === n).P);
+        let si = 0, validi = 0;
+        for (let k = 0; k < liste[0].length; k++) {
+          const v = liste.map(m => m[k]).filter(ok);
+          if (!v.length) continue;
+          validi++; if (v.some(x => x >= SOGLIA_PIOGGIA)) si++;
+        }
+        return validi ? si / validi : null;
+      });
+      if (ok(q)) { s.prob = q; s.probFonte = 'ensemble'; }
+    }
+    // la fascia "è di pioggia" se la probabilità arriva alla soglia del simbolo (nel passato: se c'è almeno un'ora di pioggia)
+    s.bagnato = ok(s.prob) ? s.prob >= REGOLE.sogliaSimbolo : piovose >= 1;
     if (ore.length && ore[0].V !== undefined) {
       s.vMax = massimo(ore.map(o => o.V)); s.rMax = massimo(ore.map(o => o.R));
       s.taMin = minimo(ore.map(o => o.TA)); s.taMax = massimo(ore.map(o => o.TA));
@@ -329,10 +419,11 @@ MR.previsione = (function () {
     return s;
   }
 
-  // Simbolo ricavato dai valori medi: non mostra mai pioggia con probabilità sotto il 30%.
+  // Simbolo ricavato dai valori. Pioggia se la fascia "è di pioggia" (probabilità almeno alla soglia del simbolo, 40% di
+  // partenza); rovesci se le ore di pioggia sono meno di un terzo (anche nessuna ora sicura: pioggia sparsa).
   function simbolo(s) {
     if (s.tmedia === null) return 'nessun-dato';
-    const bagnato = s.orePioggia >= 1 && (s.prob === null || s.prob >= 30);
+    const bagnato = s.bagnato !== undefined ? s.bagnato : s.orePioggia >= 1 && (s.prob === null || s.prob >= 30);
     if (bagnato) {
       if (s.neve >= 0.5) return 'neve';
       if (s.temporale >= 0.3) return 'temporale';
@@ -346,8 +437,8 @@ MR.previsione = (function () {
   // Simbolo di una sola ora (per la tabella ora per ora): stesse regole delle fasce.
   // prob: probabilità che piova in quell'ora (null per le ore passate).
   function simboloOra(o, prob) {
-    const piove = ok(o.P) && o.P >= SOGLIA_PIOGGIA ? 1 : 0;
-    return simbolo({ tmedia: ok(o.T) ? o.T : null, orePioggia: piove, frazionePioggia: piove, prob: ok(prob) ? prob : null,
+    const piove = bagnataOra(o) ? 1 : 0;
+    return simbolo({ tmedia: ok(o.T) ? o.T : null, orePioggia: piove, frazionePioggia: piove, prob: ok(prob) ? prob : null, bagnato: !!piove,
       neve: o.neve, temporale: o.temporale, nebbia: o.nebbia, nuvole: o.C });
   }
 
@@ -371,8 +462,9 @@ MR.previsione = (function () {
     const motivi = [], togli = (k, punti) => { if (punti > 0) motivi.push({ k, punti }); };
     const c = s.nuvole ?? 0;
     togli('nuvole', c > 75 ? 4 : c > 40 ? 2 : c > 20 ? 1 : 0);
-    const conta = s.prob === null || s.prob === undefined || s.prob >= 30;
-    togli('pioggia', !conta ? 0 : s.frazionePioggia > 0.5 ? 6 : s.frazionePioggia > 0.25 ? 4 : s.frazionePioggia > 0 ? 2 : 0);
+    // dal 9/12/2026: conta se la fascia "è di pioggia"; pioggia sparsa (nessuna ora sicura) toglie comunque 2 punti
+    const conta = s.bagnato !== undefined ? s.bagnato : (s.prob === null || s.prob === undefined || s.prob >= 30) && s.frazionePioggia > 0;
+    togli('pioggia', !conta ? 0 : s.frazionePioggia > 0.5 ? 6 : s.frazionePioggia > 0.25 ? 4 : 2);
     togli('nebbia', s.nebbia >= 0.5 ? 2 : 0);
     const sopra = (x, scala) => { if (!ok(x)) return 0; for (const [soglia, p] of scala) if (x >= soglia) return p; return 0; };
     const ts = ok(s.temporaleMax) ? s.temporaleMax : s.temporale;
@@ -385,5 +477,6 @@ MR.previsione = (function () {
   }
   function voto(s) { return valuta(s).voto; }
 
-  return { riassumi, valuta, voto, SOGLIE_VOTO, NOMI_VOTO, oraBuona, finestreGiorno, SOGLIE_FINESTRA, FASCE, GIORNATA, ariaLibera, aQuota, zeroDaLivelli, ventoFreddo, percentile, simboloOra };
+  return { riassumi, valuta, voto, SOGLIE_VOTO, NOMI_VOTO, oraBuona, finestreGiorno, SOGLIE_FINESTRA, FASCE, GIORNATA, ariaLibera, aQuota, zeroDaLivelli, ventoFreddo, percentile, simboloOra,
+    bagnataOra, impostaRegole, REGOLE, KM };
 })();

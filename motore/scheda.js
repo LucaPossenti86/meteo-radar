@@ -50,8 +50,17 @@ MR.scheda = (function () {
   const ROSA = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   const dirTesto = d => ok(d) ? ROSA[Math.round(d / 45) % 8] : '';
 
+  // Scenari (ensemble) dal 9/12/2026: ECMWF (51), ICON (40), GFS (31); sulle Alpi anche ICON-D2 (20, circa 2 giorni) e ICON
+  // svizzero 2 km (21, circa 5 giorni), più precisi in montagna (PIANO, "Montagna", punto 7). Costo misurato: 32,6 con tutti e 5.
+  const ENSEMBLE = ['ecmwf_ifs025', 'icon_seamless', 'gfs_seamless'];
+  const ENSEMBLE_ALPI = ['icon_d2', 'meteoswiss_icon_ch2'];
+  const NOMI_ENSEMBLE = [['ecmwf', 'ECMWF'], ['icon_d2', 'ICON-D2'], ['meteoswiss', 'ICON svizzero'], ['icon', 'ICON'], ['ncep_gefs', 'GFS'], ['gfs', 'GFS']];
+  const sulleAlpi = l => l.la >= 43.5 && l.la <= 48.5 && l.lo >= 5 && l.lo <= 17;
+  const modelliEnsemble = l => ENSEMBLE.concat(sulleAlpi(l) ? ENSEMBLE_ALPI : []);
+  const nomeEnsemble = k => (NOMI_ENSEMBLE.find(([x]) => k.startsWith(x)) || [, k])[1];
+
   const inCorso = new Map(); // chiave -> promessa (per non scaricare due volte)
-  function chiave(l) { return 'scheda5:' + l.la + ',' + l.lo + ',' + (l.q ?? '') + (l.e ? ':e' : ''); }
+  function chiave(l) { return 'scheda6:' + l.la + ',' + l.lo + ',' + (l.q ?? '') + (l.e ? ':e' : ''); }
 
   function eMontagna(l, quota) {
     return (typeof quota === 'number' && quota >= 1500) || l.t === 'K' || l.t === 'S' || ['montagna', 'rifugio', 'cima', 'passo'].includes(l.s);
@@ -89,7 +98,8 @@ MR.scheda = (function () {
       rappr: prev(RAPPRESENTANTI, DATI_RAPPR),
       quota: prev(QUOTA_MODELLI, DATI_QUOTA),
       livelli: prev(RAPPRESENTANTI, livelli),
-      ensemble: MR.meteo.richiesta(URL_ENSEMBLE, Object.assign({}, base, { past_days: 0, hourly: 'temperature_2m,precipitation', models: 'ecmwf_ifs025' }), 10.2),
+      ensemble: MR.meteo.richiesta(URL_ENSEMBLE, Object.assign({}, base, { past_days: 0, hourly: 'temperature_2m,precipitation', models: modelliEnsemble(l).join(',') }),
+        sulleAlpi(l) ? 33 : 25),
       pagella: MR.correzione.pagella(l, quota, mt),
       storico: MR.meteo.richiesta(MR.meteo.URL_PREVISIONI, { latitude: l.la, longitude: l.lo, past_days: 31, forecast_days: MR.meteo.GIORNI_FUTURI,
         timezone: 'auto', daily: DATI_STORICO.join(','), ...(typeof quota === 'number' ? { elevation: quota } : {}) }, 1),
@@ -239,14 +249,14 @@ MR.scheda = (function () {
   // TS = rischio temporali % (quota di famiglie di modelli col temporale), VIS = visibilità in metri (7/12/2026).
   function ora(v, i, g) {
     const o = v.r.ore[i], h = +v.r.tempi[i].slice(11, 13);
-    const prob = ok(o.eP) ? o.eP : o.PP;
+    const prob = ok(o.eP) ? o.eP : ok(o.PP) ? o.PP : ok(o.PF) ? o.PF * 100 : null;
     const buio = g ? eBuio(v, g)(h) : false;
     const giudizio = MR.previsione.oraBuona(o);
     // dal 7/12/2026 sera le ore di buio non sono "in finestra" (la finestra va dall'alba al tramonto)
     if (buio && giudizio.buona) { giudizio.buona = false; giudizio.motivi = ['buio']; }
     return {
       tempo: v.r.tempi[i], h, simbolo: MR.previsione.simboloOra(o, prob), notte: buio,
-      T: o.T, Tc: conStazione(v) && v.corretta.T ? v.corretta.T[i] : null, TA: o.TA, P: o.P, prob,
+      T: o.T, Tc: conStazione(v) && v.corretta.T ? v.corretta.T[i] : null, TA: o.TA, P: o.P, Pse: o.Pse, prob,
       V: o.V, DIR: o.DIR, dir: dirTesto(o.DIR), R: o.R, C: o.C, UR: o.UR, NEVE: o.NEVE, ZT: o.ZT,
       TS: ok(o.temporale) ? o.temporale * 100 : null, VIS: o.VIS, F: giudizio.buona, FX: giudizio.motivi,
     };
@@ -390,6 +400,7 @@ MR.scheda = (function () {
   function modelliInUso(v) {
     const r = v.r;
     return { quanti: r.modelli.filter(m => m.T).length, famiglie: r.famiglieInUso, ensemble: r.ensemble || 0,
+      ensembleNomi: (r.ensembleSistemi || []).map(nomeEnsemble), regole: r.regole || null,
       nomi: r.modelli.filter(m => m.T).map(m => NOMI_MODELLI[m.id] || m.id) };
   }
 

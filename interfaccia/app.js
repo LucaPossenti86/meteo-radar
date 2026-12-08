@@ -10,6 +10,7 @@ const ic = (n, s = 24, c = '') => `<svg class="${c}" width="${s}" height="${s}" 
 const mig = x => ok(x) ? String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '.').replace('-', '−') : '–';
 const n0 = x => ok(x) ? String(Math.round(x)).replace('-', '−') : '–';
 const n1 = x => ok(x) ? (Math.round(x * 10) / 10).toString().replace('.', ',').replace('-', '−') : '–';
+const n2 = x => ok(x) ? (Math.round(x * 100) / 100).toFixed(2).replace('.', ',') : '–';
 const hh = h => String(h).padStart(2, '0');
 const ora = t => { const d = new Date(t); return hh(d.getHours()) + ':' + hh(d.getMinutes()); };
 const LVTXT = { nota: '○ da notare', att: '△ attenzione', all: '■ allarme' };
@@ -417,6 +418,8 @@ function icoSintesi(n) {
     : /^Temperatura/.test(n) ? 'temperatura' : /^Pioggia/.test(n) ? 'pioggia' : /^Valanghe/.test(n) ? 'valanghe' : 'affidabilita';
   return `<span class="fi" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICO_SINTESI[k]}</g></svg></span>`;
 }
+// scenari dell'ensemble: "132 scenari di ECMWF, ICON, GFS" (dal 9/12/2026 più modelli)
+const testoScenari = m => m.ensemble + ' scenari di ' + ((m.ensembleNomi && m.ensembleNomi.length) ? m.ensembleNomi.join(', ') : 'ECMWF');
 function fat(n, v, s, th, l, extra) {
   const tip = th ? String(th).replace(/<[^>]+>/g, '') : '';
   return `<div class="f${l ? ' lv-' + l : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${icoSintesi(n)}<div class="fb"><div class="n"><span>${n}</span>${badge(l)}</div><div class="v num ${v === null ? 'muted' : ''}">${v === null ? '–' : v}</div><div class="s">${s || ''}</div>${extra || ''}</div></div>`;
@@ -463,12 +466,13 @@ function tilePercepita(d) {
 }
 function tilePioggia(d) {
   const g = d.giorno, p = ok(g.prob1mm) ? g.prob1mm : g.giornata.prob;
-  return fat('Pioggia', `${n1(g.mm)}<small> mm</small>`, ok(p) ? `probabilità ${n0(p)}%` : '', ok(g.prob1mm) ? 'ensemble ECMWF, 51 scenari' : 'media dei modelli', '');
+  return fat('Pioggia', `${n1(g.mm)}<small> mm</small>`, ok(p) ? `probabilità ${n0(p)}%` : '', ok(g.prob1mm) ? testoScenari(d.modelli) : 'quota di modelli che la danno', '');
 }
 function dettagliato(d) {
   const g = d.giorno;
   const nomeGiorno = g.rel === 0 ? 'Oggi, ' + giornoLungo(g.data) : maiusc(giornoLungo(g.data));
   let h = `<section class="sec" style="margin-top:22px"><div class="sech"><h2>Sintesi per la gita</h2><span class="cap">${nomeGiorno}</span></div>
+  <div class="avvisi" id="avvisi" aria-live="polite"></div>
   <div class="synwrap"><div class="syn">${tileFinestra(d)}${tileTemporali(d)}${tileVento(d)}${tileZero(d)}${tilePercepita(d)}${d.montagna ? `<div class="f" id="tVal">${icoSintesi('Valanghe')}<div class="fb"><div class="n"><span>Valanghe</span></div><div class="skel" style="height:26px;width:60%"></div><div class="s">bollettino in arrivo…</div></div></div>` : tilePioggia(d)}</div>
   ${profilo(d)}</div>
 </section>`;
@@ -599,7 +603,7 @@ function giornaliero(d) {
   const aff = g.affidabilita, lvA = aff === 'bassa' ? 'nota' : '';
   return `<section class="sec" style="margin-top:22px"><div class="sech"><h2>${maiusc(giornoLungo(g.data))} · previsione del giorno</h2><span class="cap">oltre dopodomani l'ora esatta è poco sicura: solo valori giornalieri</span></div>
   <div class="syn">${fat('Temperatura', `${n0(g.tmax)}° / ${n0(g.tmin)}°`, S.l.e ? 'alla quota del posto' : 'al suolo', 'media per famiglie', '')}
-  ${fat('Pioggia di almeno 1 mm', ok(p) ? `${n0(p)}<small>%</small>` : null, `${n1(g.mm)} mm in media`, ok(g.prob1mm) ? 'ensemble ECMWF, 51 scenari' : 'media dei modelli', '')}
+  ${fat('Pioggia di almeno 1 mm', ok(p) ? `${n0(p)}<small>%</small>` : null, `${n1(g.mm)} mm in media`, ok(g.prob1mm) ? testoScenari(d.modelli) : 'quota di modelli che la danno', '')}
   ${fat('Affidabilità', aff ? maiusc(aff) : null, ok(g.scarto) ? `le famiglie differiscono di ${n1(g.scarto)}°` : '', 'alta sotto 1,5°, bassa sopra 3°', lvA)}
   ${tileTemporali(d)}${tileVento(d)}${tileZero(d)}</div></section>`;
 }
@@ -609,6 +613,26 @@ function passato(d) {
   <div class="scroll" tabindex="0" role="region" aria-label="Tabella, scorre in orizzontale"><table class="t"><thead><tr><th></th><th>Min</th><th>Max</th><th>Pioggia</th></tr></thead><tbody><tr><td>Ricostruito ${S.l.e ? 'alla quota del posto' : 'al posto'}</td><td>${n0(g.tmin)}°</td><td>${n0(g.tmax)}°</td><td>${n1(g.mm)} mm</td></tr><tr id="rStaz"><td colspan="4" class="cap">Cerco una stazione vicina…</td></tr></tbody></table></div></section>
   <section class="sec"><div class="sech"><h2>Ora per ora</h2><span class="cap">ricostruito dai modelli, non misurato · ${S.l.e ? 'alla quota del posto (aria libera)' : 'al suolo'} · passa sopra o tocca un'ora per il dettaglio (con la tastiera: frecce ← →)</span></div>${timeline(d)}
   <div class="legend"><span><svg width="22" height="10" aria-hidden="true"><path d="M1 5h20" stroke="var(--mr-data-temp)" stroke-width="2"/></svg> temperatura</span><span><svg width="22" height="10" aria-hidden="true"><path d="M1 5h20" stroke="var(--mr-data-feel)" stroke-width="2" stroke-dasharray="4 3"/></svg> percepita</span><span><i class="sw" style="background:var(--mr-night)"></i>buio${d.luce ? ` · alba ${d.luce.alba}, tramonto ${d.luce.tramonto}` : ''}</span><span>○ △ ■ soglia superata</span></div></section>`;
+}
+// Pagella della pioggia (9/12/2026): cosa dice dati/verifica/pioggia.json, rifatto ogni mattina su GitHub.
+function pagellaPioggia() {
+  const dm = x => +x.slice(8, 10) + '/' + +x.slice(5, 7);
+  const j = MR.previsione.PAGELLA, R = MR.previsione.REGOLE;
+  if (!j || !j.metodi) return '';
+  const inUso = R.pesiFamiglie ? 'pesata' : R.pesoRisoluzione ? 'maglia' : 'famiglie';
+  const m = j.metodi[inUso] || j.metodi.famiglie, v = j.metodi.vecchio;
+  const meglio = v && m && v.brier ? Math.round((1 - m.brier / v.brier) * 100) : null;
+  const sc = j.scenari && j.scenari.casi ? `<p class="cap">Scenari (ensemble): verificati ${j.scenari.giorni} giorni, errore ${n2(j.scenari.brier)} contro ${n2(j.scenari.brier_modelli)} dei modelli.</p>` : '<p class="cap">Scenari (ensemble): la verifica si riempie un giorno alla volta, perché l’archivio non li conserva.</p>';
+  return `<details><summary><h3>Pagella della pioggia</h3><span class="r">${m ? 'azzeccati ' + m.giusti_pct + '% dei giorni' : ''}</span></summary><div class="dbody">
+  <p style="margin:0">Ultimi ${Math.round((Date.parse(j.al) - Date.parse(j.dal)) / 864e5) + 1} giorni su ${j.stazioni} pluviometri di ${esc(j.rete)} (${dm(j.dal)} – ${dm(j.al)}), previsione fatta il giorno prima: "piove almeno ${n1(j.soglia_mm)} mm".</p>
+  <div class="scroll"><table class="t"><thead><tr><th>Metodo</th><th>Giorni giusti</th><th>Piogge prese</th><th>Falsi allarmi</th></tr></thead><tbody>
+  ${m ? `<tr><td><b>Nuovo</b> (in uso)</td><td>${m.giusti_pct}%</td><td>${m.presi_pct}%</td><td>${m.falsi_pct}%</td></tr>` : ''}
+  ${v ? `<tr><td>Vecchio</td><td>${v.giusti_pct}%</td><td>${v.presi_pct}%</td><td>${v.falsi_pct}%</td></tr>` : ''}
+  </tbody></table></div>
+  <p class="cap">Nuovo: ${esc(m ? m.nome : '')}. Vecchio: ${esc(v ? v.nome : '')}.</p>
+  ${ok(meglio) ? `<p class="cap">Errore sulla probabilità (Brier): ${meglio > 0 ? meglio + '% più basso' : 'non più basso'} del metodo vecchio.</p>` : ''}
+  <p class="cap">Regole scelte dalla pagella: simbolo di pioggia da ${R.sogliaSimbolo}% · modelli a maglie fitte più pesanti: ${R.pesoRisoluzione ? 'sì' : 'no'} · famiglie pesate: ${R.pesiFamiglie ? 'sì' : 'no, tutte uguali'} (${esc(R.fonte)}).</p>
+  ${sc}</div></details>`;
 }
 function esperto(d) {
   const g = d.giorno, F = d.famiglie.filter(f => ok(f.min));
@@ -621,7 +645,8 @@ function esperto(d) {
   const altri = d.gita.filter(r => !['finestra', 'vento', 'percepita', 'temporali', 'zero'].includes(r.k));
   const st = d.storico;
   return `<details open><summary><h3>Affidabilità e modelli</h3><span class="r">${g.affidabilita || '–'}${ok(g.scarto) ? ' · famiglie entro ' + n1(g.scarto) + '°' : ''}</span></summary><div class="dbody"><div class="scroll" tabindex="0" role="region" aria-label="Tabella, scorre in orizzontale"><table class="t"><thead><tr><th>Famiglia</th><th>Modelli</th><th>Min</th><th style="width:40%;text-align:left">Escursione del giorno</th><th>Max</th></tr></thead><tbody>${F.map(f => `<tr><td>${esc(f.nome)}</td><td>${f.modelli}</td><td>${n0(f.min)}°</td><td><div class="rng"><i style="left:${pc(f.min)}%;width:${Math.max(1, pc(f.max) - pc(f.min))}%"></i></div></td><td>${n0(f.max)}°</td></tr>`).join('')}</tbody></table></div>
-  <p class="cap">${d.modelli.quanti} modelli in ${d.modelli.famiglie} famiglie${d.modelli.ensemble ? ' · ensemble ECMWF ' + d.modelli.ensemble + ' scenari' : ''}: ${esc(d.modelli.nomi.map(nomeModello).join(', '))}.</p></div></details>
+  <p class="cap">${d.modelli.quanti} modelli in ${d.modelli.famiglie} famiglie${d.modelli.ensemble ? ' · ' + testoScenari(d.modelli) : ''}: ${esc(d.modelli.nomi.map(nomeModello).join(', '))}.</p></div></details>
+  ${pagellaPioggia()}
   <details><summary><h3>Temperatura corretta</h3><span class="r">${c && !c.uguale ? 'corretta ' + n0(c.tmax) + '° · media ' + n0(g.tmax) + '°' : c ? 'uguale alla media' : 'non disponibile'}</span></summary><div class="dbody"><p style="margin:0">${corr}</p></div></details>
   ${altri.length ? `<details><summary><h3>Altri valori del giorno</h3><span class="r">${altri.length} voci</span></summary><div class="dbody scroll"><table class="t"><tbody>${altri.map(r => `<tr><td>${esc(r.nome)}</td><td style="text-align:left">${valoreGita(r)}</td><td style="text-align:left;white-space:normal">${r.livello ? badge(DAL_MOTORE[r.livello]) + ' ' : ''}<span class="cap">${esc(r.nota)}</span></td></tr>`).join('')}</tbody></table></div></details>` : ''}
   ${d.montagna ? `<details id="dVal"><summary><h3>Valanghe</h3><span class="r" id="rVal">in arrivo…</span></summary><div class="dbody" id="bVal"></div></details>` : ''}
@@ -707,6 +732,23 @@ function collegaScheda(d) {
   requestAnimationFrame(() => { disegnaGrafici(); disegnaProfilo(d); });
   caricaValanghe(d);
   caricaStazione(d);
+  caricaAvvisi(d);
+}
+// Allerte ufficiali e pioggia delle prossime 3 ore (9/12/2026), sopra la sintesi. Arrivano a parte: la scheda non le aspetta.
+async function caricaAvvisi(d) {
+  const vista = vistaAttuale, rel = S.rel, l = S.l, g = d.giorno;
+  const [al, pr] = await Promise.all([
+    MR.allerte.perPosto(l).catch(() => undefined),
+    g.rel === 0 ? MR.prossime.perPosto(l).catch(() => null) : Promise.resolve(null),
+  ]);
+  if (vista !== vistaAttuale || rel !== S.rel) return;
+  const box = $('#avvisi'); if (!box) return;
+  const CL = { nota: 'l-nota', attenzione: 'l-att', allarme: 'l-all' }, righe = [];
+  const a = al && al.giorni[g.data];
+  if (a && a.massimo > 0) righe.push(`<span class="badge ${CL[a.livelloGita]}">Allerta ${a.colore} per rischio ${esc(a.rischi.join(' e '))}</span> <span class="cap">Protezione Civile, zona ${esc(al.zona)} · bollettino del ${esc(+al.emesso.slice(8, 10) + '/' + +al.emesso.slice(5, 7) + ' alle ' + al.emesso.slice(11))}</span>`);
+  else if (a) righe.push(`<span class="cap">Nessuna allerta della Protezione Civile ${g.rel === 0 ? 'oggi' : 'domani'} per la zona ${esc(al.zona)}.</span>`);
+  if (pr) righe.push(`<span class="${pr.livello ? 'badge l-nota' : 'cap'}">${esc(pr.testo)}</span>${pr.livello ? ' <span class="cap">previsione ogni 15 minuti' + (pr.adesso ? ' e radar della Protezione Civile' : '') + '</span>' : ''}`);
+  box.innerHTML = righe.map(r => `<p>${r}</p>`).join('');
 }
 
 // ------------------------------------------------ PREFERITI

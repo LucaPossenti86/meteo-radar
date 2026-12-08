@@ -1,0 +1,39 @@
+# Meteo Radar: allerte ufficiali della Protezione Civile (vedi .github/raccolta/allerte.py).
+# Il bollettino esce ogni giorno entro le 16 (a volte con aggiornamenti dopo): si legge alle 16:20 e alle 18:20
+# in inverno (17:20 e 19:20 in estate) e al mattino presto. Si può lanciare anche a mano ("Run workflow").
+name: Allerte Protezione Civile
+
+on:
+  schedule:
+    - cron: '20 15 * * *'
+    - cron: '20 17 * * *'
+    - cron: '10 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: raccolta
+  cancel-in-progress: false
+
+jobs:
+  allerte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Scarica il bollettino e prepara i file leggeri
+        run: python -I .github/raccolta/allerte.py
+      - name: Salva nel repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dati/allerte
+          if git diff --cached --quiet; then echo "niente di nuovo"; exit 0; fi
+          git commit -m "Allerte Protezione Civile $(date -u +%Y-%m-%d)"
+          for k in 1 2 3; do git pull --rebase && git push && exit 0; sleep 20; done
+          exit 1

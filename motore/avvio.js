@@ -7,7 +7,14 @@ window.MR = window.MR || {};
 
 MR.avvia = async function (paeseIniziale) {
   const iso = paeseIniziale || 'IT';
+  // regole della pioggia scelte dalla pagella (dati/verifica/pioggia.json, rifatta ogni mattina su GitHub): si leggono
+  // insieme all'Italia; se non arrivano in 4 secondi restano le regole di partenza
+  const regole = Promise.race([
+    fetch('dati/verifica/pioggia.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)),
+    new Promise(ok => setTimeout(() => ok(null), 4000)),
+  ]).then(j => { if (j) { MR.previsione.PAGELLA = j; MR.previsione.impostaRegole(j.regole); } }).catch(() => null);
   await MR.luoghiDati.caricaPaese(iso);
+  await regole;
   // i paesi dei preferiti e del confronto: i loro elenchi servono per riconoscere i luoghi salvati
   const usati = new Set(MR.preferiti.paesi().concat(MR.confronto.paesi()));
   for (const p of usati) if (p !== iso && MR.luoghiDati.paesePronto(p)) { try { await MR.luoghiDati.caricaPaese(p); } catch (e) { /* si va avanti */ } }
