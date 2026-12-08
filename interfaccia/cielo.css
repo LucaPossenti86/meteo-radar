@@ -3,7 +3,7 @@
    Le classi del <body> in index.html accendono lo stile: togliendole si torna all'aspetto di prima. */
 /* ---------- C · lago alpino ---------- */
 body.tema-c{--mr-paper:#eef2f0;--lago:#1d4a5e}
-body.tema-c .app{background:linear-gradient(90deg,var(--lago) 220px,var(--mr-paper) 220px)}
+body.tema-c .app{background:linear-gradient(90deg,var(--lago) 184px,var(--mr-paper) 184px)}
 body.tema-c .side{background:var(--lago);border-right:0;color:#dbe8ed}
 body.tema-c .logo{color:#fff}
 body.tema-c .nav a{color:#d3e3e9}
@@ -11,6 +11,8 @@ body.tema-c .nav a:hover{background:#24576d}
 body.tema-c .nav a[aria-current=page]{background:#2f6b80;color:#fff}
 body.tema-c .quota{color:#c9dde4;border-top-color:#2f5e72}
 body.tema-c .meter{background:#2f5e72}body.tema-c .meter i{background:#c9dde4}
+body.tema-c .meter.pieno i{background:#ffb070}
+body.tema-c .quota .qt b{color:#fff}
 body.tema-c .side :focus-visible{box-shadow:0 0 0 3px var(--lago),0 0 0 5px #fff}
 body.tema-c main{position:relative;isolation:isolate}
 body.tema-c main::before{content:"";position:absolute;left:0;right:0;top:0;height:230px;z-index:-1;background:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='1200'%20height='120'%20viewBox='0%200%201200%20120'%3E%3Cpath%20fill='%23d5e2de'%20d='M0%20120V70L60%2052%20110%2064%20170%2034%20220%2050%20260%2040%20330%2012%20390%2046%20440%2038%20500%2058%20560%2026%20620%2044%20680%2030%20740%2052%20800%2020%20860%2048%20910%2040%20980%2060%201040%2030%201100%2048%201150%2036%201200%2052V120Z'/%3E%3Cpath%20fill='%23c4d6d1'%20d='M0%20120V92L70%2078%20120%2088%20190%2066%20250%2084%20310%2072%20380%2092%20450%2070%20520%2086%20590%2076%20660%2094%20730%2074%20800%2088%20870%2070%20940%2090%201010%2080%201080%2096%201140%2082%201200%2090V120Z'/%3E%3C/svg%3E") left bottom/1200px 120px repeat-x,linear-gradient(#e6eeeb,#e6eeeb)}

@@ -304,7 +304,7 @@ table.t thead th{font-weight:600;color:var(--mr-ink-2);border-bottom:1px solid v
 .lnk{border:0;background:none;padding:0;color:var(--mr-accent-ink);text-decoration:underline;font:inherit;cursor:pointer}
 .leaflet-mrNuvole-pane{filter:invert(1) grayscale(1) contrast(1.5) brightness(1.1);mix-blend-mode:multiply;opacity:.6}
 .leaflet-mrPioggia-pane{opacity:.85}
-.rbase{filter:grayscale(1) contrast(.8) brightness(1.12)}
+.rbase{filter:none} /* mappa a colori reali (8/12/2026): sul grigio le nuvole non si distinguevano */
 .rbarrasu{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:10px 0 12px}.rbarrasu .rlivelli{margin:0}
 .rsel{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mr-ink-2)}
 .rsel select{min-height:40px;border:1px solid var(--mr-line);border-radius:var(--mr-r);background:var(--mr-surface);padding:4px 8px;font:inherit;color:var(--mr-ink);max-width:16em}
@@ -344,3 +344,35 @@ table.t thead th{font-weight:600;color:var(--mr-ink-2);border-bottom:1px solid v
 /* sul telefono la barra in basso non deve coprire l'elemento su cui si trova la tastiera */
 @media (max-width:760px){html{scroll-padding-bottom:72px}}
 .tl:focus-visible{box-shadow:var(--mr-focus)}
+
+/* ---- ritocchi dell'8/12/2026 (richieste di Luca) ---- */
+/* barra laterale più stretta: più spazio ai dati */
+.app{grid-template-columns:184px minmax(0,1fr)}
+.app{background:linear-gradient(90deg,var(--mr-surface) 184px,var(--mr-paper) 184px)}
+@container app (max-width:760px){.app{grid-template-columns:1fr;background:var(--mr-paper)}} /* telefono: niente barra laterale */
+.side{padding:16px 10px}
+.logo{font-size:19px;gap:7px;margin:0 6px 18px}
+.logo svg{width:24px;height:19px}
+.nav a{gap:9px;padding:8px;font-size:15px}
+.nav a svg{width:20px;height:20px}
+/* riquadro dei dati usati: una riga e una percentuale */
+.quota{padding:12px 6px 0}
+.quota .qt{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.quota .qt b{font:600 16px/1 var(--mr-font-num)}
+.meter.pieno i{background:var(--mr-att)}
+/* testata: tre dati allineati, pulsanti nella stessa riga */
+.today{align-items:center}
+.today>.acts{margin-left:auto}
+/* sintesi per la gita come cruscotto */
+.syn>.f{display:grid;grid-template-columns:40px minmax(0,1fr);gap:0 12px;align-items:start;padding:12px 14px}
+.f .fi{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--mr-accent-tint);color:var(--mr-accent-ink)}
+.f.lv-nota .fi{background:var(--mr-nota-bg);color:var(--mr-nota)}
+.f.lv-att .fi{background:var(--mr-att-bg);color:var(--mr-att)}
+.f.lv-all .fi{background:var(--mr-all-bg);color:var(--mr-all)}
+.f .fb{display:flex;flex-direction:column;gap:1px;min-width:0}
+.f .v{font-size:24px;margin-top:2px}
+.f .v small{font-size:14px}
+.f .s{font-size:13px;line-height:1.35}
+.f .lnk{margin-top:2px;min-height:28px;font-size:13px}
+.prof .fig{min-height:150px}
+@container app (max-width:760px){.f .v{font-size:21px}.syn>.f{grid-template-columns:32px minmax(0,1fr);gap:0 9px;padding:10px}.f .fi{width:32px;height:32px}.f .fi svg{width:18px;height:18px}}
