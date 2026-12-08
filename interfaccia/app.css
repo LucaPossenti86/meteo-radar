@@ -336,3 +336,11 @@ table.t thead th{font-weight:600;color:var(--mr-ink-2);border-bottom:1px solid v
 /* tessere dei giorni quando lo spazio è stretto (meno di 880 px): due file da 6, senza separatore (i giorni passati restano tratteggiati) */
 .daysw{container-type:inline-size}
 @container (max-width:880px){.daysw .days{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.daysw .dsep{display:none}.day .k{font-size:10px}.day .k.kf{display:none}.day{justify-content:flex-end}.day .dd{white-space:nowrap;font-size:12px}.day .tt{flex-direction:column;gap:2px}.day .tt b{font-size:16px}}
+
+/* --- revisione grafica e accessibilità (8/12/2026), vedi REVISIONE-GRAFICA-ACCESSIBILITA.md --- */
+.u10{font-size:max(.62em,11px)}
+@container (max-width:880px){.day .k{font-size:11px}}
+@container app (max-width:760px){.ib{width:40px;height:32px;font-size:12px}}
+/* sul telefono la barra in basso non deve coprire l'elemento su cui si trova la tastiera */
+@media (max-width:760px){html{scroll-padding-bottom:72px}}
+.tl:focus-visible{box-shadow:var(--mr-focus)}

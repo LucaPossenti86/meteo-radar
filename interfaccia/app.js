@@ -44,7 +44,8 @@ function glifo(simbolo, notte) {
 }
 const nomeModello = n => n.replace(/^(\w+?)_seamless$/, (m, f) => ({ icon: 'ICON', meteofrance: 'Météo-France', knmi: 'HARMONIE', gfs: 'GFS', ukmo: 'UKMO', gem: 'GEM' }[f] || f) + ' (unione)');
 const nomeSimbolo = s => (MR.simboli.nomi[s] || 'nessun dato');
-const gl = (simbolo, s = 24, notte = false) => `<span title="${esc(nomeSimbolo(simbolo))}">${ic('g-' + glifo(simbolo, notte), s)}</span>`;
+// role="img" + aria-label: il nome del simbolo lo legge anche il lettore di schermo, non solo il mouse (revisione 8/12/2026)
+const gl = (simbolo, s = 24, notte = false) => { const n = esc(nomeSimbolo(simbolo)); return `<span role="img" aria-label="${n}" title="${n}">${ic('g-' + glifo(simbolo, notte), s)}</span>`; };
 
 // soglie dei singoli valori orari (le stesse del motore per il giorno)
 const lvV = v => !ok(v) ? '' : v >= 70 ? 'all' : v >= 50 ? 'att' : v >= 30 ? 'nota' : '';
@@ -333,7 +334,7 @@ function oggiTesta(d) {
   const aff = g.affidabilita ? maiusc(g.affidabilita) : '–';
   return `<div class="today"><div class="hero">${gl(g.giornata.simbolo, 52)}<span class="t num">${n0(c && !c.uguale ? c.tmax : g.tmax)}°<small> / ${n0(c && !c.uguale ? c.tmin : g.tmin)}°</small></span></div>
   <div class="kv"><span class="cap">Voto bel tempo</span><b class="num">${su10(d.voto)}</b>${d.giornata && d.giornata.motivi ? `<span class="cap motivi">${motiviVoto(d.giornata.motivi)}</span>` : ''}</div>
-  ${c && !c.uguale ? `<div class="kv"><span class="cap">Massima corretta · media modelli</span><b class="num">${n0(c.tmax)}° · ${n0(g.tmax)}°</b></div>` : `<div class="kv"><span class="cap">Massima · minima</span><b class="num">${n0(g.tmax)}° · ${n0(g.tmin)}°</b></div>`}
+  ${c && !c.uguale && n0(c.tmax) !== n0(g.tmax) ? `<div class="kv"><span class="cap">Massima corretta · media modelli</span><b class="num">${n0(c.tmax)}° · ${n0(g.tmax)}°</b></div>` : `<div class="kv"><span class="cap">Massima · minima</span><b class="num">${n0(g.tmax)}° · ${n0(g.tmin)}°</b></div>`}
   <div class="kv"><span class="cap">Affidabilità</span><b>${aff}${ok(g.scarto) ? ` <span class="cap num">famiglie entro ${n1(g.scarto)}°</span>` : ''}</b></div></div>`;
 }
 function striscia(d) {
@@ -421,7 +422,7 @@ function dettagliato(d) {
   ${profilo(d)}</div>
   ${d.montagna ? `<div class="disc">${ic('i-info', 20)}<span>Non sostituisce il bollettino valanghe, i bollettini meteo di montagna e la valutazione sul posto. Questi sono fattori e soglie: la decisione resta tua.</span></div>` : ''}</section>`;
   const luce = d.luce;
-  h += `<section class="sec"><div class="sech"><h2>Ora per ora</h2><span class="cap">${S.l.e ? 'alla quota del posto (aria libera)' : 'al suolo'} · media per famiglie di modelli · passa sopra o tocca un'ora per il dettaglio</span></div>${timeline(d)}
+  h += `<section class="sec"><div class="sech"><h2>Ora per ora</h2><span class="cap">${S.l.e ? 'alla quota del posto (aria libera)' : 'al suolo'} · media per famiglie di modelli · passa sopra o tocca un'ora per il dettaglio (con la tastiera: frecce ← →)</span></div>${timeline(d)}
   <div class="legend"><span><i class="sw" style="background:var(--mr-window)"></i>finestra di bel tempo</span><span><svg width="22" height="10" aria-hidden="true"><path d="M1 5h20" stroke="var(--mr-data-temp)" stroke-width="2"/></svg> temperatura</span><span><svg width="22" height="10" aria-hidden="true"><path d="M1 5h20" stroke="var(--mr-data-feel)" stroke-width="2" stroke-dasharray="4 3"/></svg> percepita</span><span><i class="sw" style="background:var(--mr-night)"></i>buio${luce ? ` · alba ${luce.alba}, tramonto ${luce.tramonto}` : ''}</span><span>○ △ ■ soglia superata</span></div></section>`;
   return h;
 }
@@ -458,7 +459,7 @@ function timeline(d) {
   if (now >= 0) bg += `<div class="bgc now" style="left:calc(var(--mr-col-label) + ${now}*var(--mr-col));width:var(--mr-col)"></div>`;
   const wseg = curFin.map(w => `<div class="wseg ${w.ore < 3 ? 'ww' : ''}" style="left:calc(${w.da}*var(--mr-col) + 3px);width:calc(${w.ore}*var(--mr-col) - 6px)" title="Finestra ${hh(w.da)}–${hh(w.a)}">${w.ore >= 3 ? 'Finestra ' + hh(w.da) + '–' + hh(w.a) : ''}</div>`).join('');
   const esposto = S.l.e, raff = !esposto && O.some(o => ok(o.R));
-  return `<div class="tlw"><div class="tl" id="tl" tabindex="0" aria-label="Tabella ora per ora, scorre in orizzontale"><div class="tlg" id="tlg" style="grid-template-columns:var(--mr-col-label) repeat(${N},var(--mr-col))">${bg}<div class="hov" id="hov"></div>
+  return `<div class="tlw"><div class="tl" id="tl" tabindex="0" role="region" aria-label="Tabella ora per ora, scorre in orizzontale. Frecce sinistra e destra per il dettaglio di ogni ora"><div class="tlg" id="tlg" style="grid-template-columns:var(--mr-col-label) repeat(${N},var(--mr-col))">${bg}<div class="hov" id="hov"></div>
   <div class="lab">Ora</div>${O.map((o, i) => `<div class="c hr ${i === now ? 'now' : ''}">${hh(o.h)}</div>`).join('')}
   <div class="lab">Finestra<small>bel tempo</small></div><div class="full" style="height:34px">${wseg || '<span class="cap" style="position:absolute;left:10px;top:8px">nessuna ora sotto tutte le soglie</span>'}</div>
   ${row('Cielo', '', o => gl(o.simbolo, 26, o.notte), 40)}
@@ -501,15 +502,46 @@ function sopra(e) {
   const tl = $('#tl'), g = $('#tlg'), hov = $('#hov'), tip = $('#tip'); if (!tl || !curOre) return;
   const lab = g.querySelector('.lab').offsetWidth, N = curOre.length, col = (g.offsetWidth - lab) / N;
   const rect = tl.getBoundingClientRect(), rx = e.clientX - rect.left + tl.scrollLeft - lab, i = Math.floor(rx / col);
-  if (rx < 0 || i < 0 || i >= N || e.clientX - rect.left < lab) { hov.style.display = 'none'; tip.style.display = 'none'; return; }
+  if (rx < 0 || i < 0 || i >= N || e.clientX - rect.left < lab) { nascondiOra(); return; }
+  const wr = $('.tlw').getBoundingClientRect();
+  mostraOra(i, e.clientX - wr.left, e.clientY - wr.top);
+}
+function nascondiOra() {
+  const t = $('#tip'), h = $('#hov');
+  if (t) { t.style.display = 'none'; delete t.dataset.i; }
+  if (h) h.style.display = 'none';
+}
+// dettaglio di un'ora: lo usano mouse, tocco e tastiera (revisione 8/12/2026). px, py: posizione dentro .tlw
+function mostraOra(i, px, py) {
+  const g = $('#tlg'), hov = $('#hov'), tip = $('#tip'); if (!g || !curOre || !curOre[i]) return;
+  const lab = g.querySelector('.lab').offsetWidth, col = (g.offsetWidth - lab) / curOre.length;
   const o = curOre[i]; hov.style.display = 'block'; hov.style.left = (lab + i * col) + 'px';
   const fx = { pioggia: 'pioggia', temporali: 'temporali', vento: 'vento', visibilita: 'visibilità', buio: 'buio' };
-  tip.innerHTML = `<b>${hh(o.h)}:00 · ${esc(nomeSimbolo(o.simbolo))}</b>${o.F ? ' · <span style="color:#9fd3b0">in finestra</span>' : o.FX && o.FX.length ? ' · fuori per ' + o.FX.map(x => fx[x]).join(', ') : ''}<dl>
+  // si riscrive solo quando cambia l'ora: il lettore di schermo non ripete lo stesso dettaglio a ogni movimento del mouse
+  if (tip.dataset.i !== String(i)) { tip.dataset.i = i; tip.innerHTML = `<b>${hh(o.h)}:00 · ${esc(nomeSimbolo(o.simbolo))}</b>${o.F ? ' · <span style="color:#9fd3b0">in finestra</span>' : o.FX && o.FX.length ? ' · fuori per ' + o.FX.map(x => fx[x]).join(', ') : ''}<dl>
   <dt>Temperatura</dt><dd>${n0(ok(o.Tc) ? o.Tc : o.T)}°</dd><dt>Percepita</dt><dd>${n0(o.TA)}°</dd><dt>Pioggia</dt><dd>${ok(o.prob) ? n0(o.prob) + '% · ' : ''}${n1(o.P)} mm</dd><dt>Temporali</dt><dd>${n0(o.TS)}%</dd>
-  <dt>${S.l.e ? 'Vento in quota' : 'Vento'}</dt><dd>${n0(o.V)} km/h ${dirS(o.DIR)}</dd>${ok(o.R) && !S.l.e ? `<dt>Raffiche</dt><dd>${n0(o.R)} km/h</dd>` : ''}<dt>Zero termico</dt><dd>${mig(o.ZT)} m</dd><dt>Umidità</dt><dd>${ok(o.UR) ? n0(o.UR) + '%' : '–'}</dd><dt>Visibilità</dt><dd>${ok(o.VIS) ? n1(o.VIS / 1000) + ' km' : '–'}</dd></dl>`;
+  <dt>${S.l.e ? 'Vento in quota' : 'Vento'}</dt><dd>${n0(o.V)} km/h ${dirS(o.DIR)}</dd>${ok(o.R) && !S.l.e ? `<dt>Raffiche</dt><dd>${n0(o.R)} km/h</dd>` : ''}<dt>Zero termico</dt><dd>${mig(o.ZT)} m</dd><dt>Umidità</dt><dd>${ok(o.UR) ? n0(o.UR) + '%' : '–'}</dd><dt>Visibilità</dt><dd>${ok(o.VIS) ? n1(o.VIS / 1000) + ' km' : '–'}</dd></dl>`; }
   tip.style.display = 'block';
-  const wr = $('.tlw').getBoundingClientRect(); let lx = e.clientX - wr.left + 16; if (lx + 230 > wr.width) lx = e.clientX - wr.left - 246;
-  tip.style.left = Math.max(0, lx) + 'px'; tip.style.top = Math.max(0, e.clientY - wr.top - 40) + 'px';
+  const larga = $('.tlw').clientWidth; let lx = px + 16; if (lx + 230 > larga) lx = px - 246;
+  tip.style.left = Math.max(0, lx) + 'px'; tip.style.top = Math.max(0, py - 40) + 'px';
+}
+// tastiera sulla tabella ora per ora: ← → un'ora, Home / Fine prima e ultima, Esc chiude
+function tastiOra(e) {
+  const tl = $('#tl'), g = $('#tlg'), tip = $('#tip'); if (!tl || !g || !curOre) return;
+  const N = curOre.length, cur = tip && tip.dataset.i !== undefined ? +tip.dataset.i : -1;
+  let i;
+  if (e.key === 'Escape') { if (cur >= 0) { e.preventDefault(); nascondiOra(); } return; }
+  if (e.key === 'ArrowRight') i = cur < 0 ? Math.max(0, curOre.findIndex(o => o.h === new Date().getHours())) : Math.min(N - 1, cur + 1);
+  else if (e.key === 'ArrowLeft') i = cur < 0 ? Math.max(0, curOre.findIndex(o => o.h === new Date().getHours())) : Math.max(0, cur - 1);
+  else if (e.key === 'Home') i = 0;
+  else if (e.key === 'End') i = N - 1;
+  else return;
+  e.preventDefault();
+  const lab = g.querySelector('.lab').offsetWidth, col = (g.offsetWidth - lab) / N, x = lab + i * col;
+  // la colonna scelta resta visibile, non coperta dall'etichetta fissa a sinistra
+  if (x - tl.scrollLeft < lab) tl.scrollLeft = x - lab;
+  else if (x + col - tl.scrollLeft > tl.clientWidth) tl.scrollLeft = x + col - tl.clientWidth;
+  mostraOra(i, x - tl.scrollLeft + col, 70);
 }
 function giornaliero(d) {
   const g = d.giorno, p = ok(g.prob1mm) ? g.prob1mm : g.giornata.prob;
@@ -609,8 +641,9 @@ function collegaScheda(d) {
   if (tl) {
     tl.addEventListener('mousemove', sopra);
     tl.addEventListener('click', sopra); // sul telefono: un tocco mostra il dettaglio dell'ora
-    tl.addEventListener('blur', () => { const t = $('#tip'), h = $('#hov'); if (t) t.style.display = 'none'; if (h) h.style.display = 'none'; });
-    tl.addEventListener('mouseleave', () => { $('#hov').style.display = 'none'; $('#tip').style.display = 'none'; });
+    tl.addEventListener('keydown', tastiOra);
+    tl.addEventListener('blur', nascondiOra);
+    tl.addEventListener('mouseleave', nascondiOra);
     const now = tl.querySelector('.hr.now');
     if (now) tl.scrollLeft = Math.max(0, now.offsetLeft - 220);
     else if (tl.clientWidth < tl.scrollWidth) { // senza "adesso": dall'inizio della finestra migliore o dalle 7
@@ -689,10 +722,12 @@ function dialogoPreferiti() {
 let tostTimer = null;
 function collegaPreferiti(L) {
   const v = $('#view');
+  // chiusura della finestra: il fuoco torna al pulsante che l'aveva aperta (revisione 8/12/2026)
+  const chiudiDlg = () => { const k = P.dialogo; P.dialogo = null; vPreferiti(); const t = $(`.acts [data-dlg="${k}"]`) || $('[data-dlg]'); if (t) t.focus(); else v.focus({ preventScroll: true }); };
   v.onclick = async e => {
     const b = e.target.closest('button,[data-close]'); if (!b) return;
     const d = b.dataset;
-    if (d.close !== undefined && (e.target === b)) { P.dialogo = null; vPreferiti(); return; }
+    if (d.close !== undefined && (e.target === b)) { chiudiDlg(); return; }
     if (d.dlg) { P.dialogo = d.dlg; vPreferiti(); $('.dlg button')?.focus(); return; }
     if (d.mvp) { MR.preferiti.sposta(d.mvp, +d.d); vPreferiti(); $(`[data-mvp="${CSS.escape(d.mvp)}"][data-d="${d.d}"]`)?.focus(); return; }
     if (d.ren1) { P.modifica = d.ren1; vPreferiti(); const i = $('#rin'); if (i) { i.focus(); i.select(); } return; }
@@ -714,7 +749,7 @@ function collegaPreferiti(L) {
     if (d.scarica) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([MR.preferiti.esporta()], { type: 'application/json' })); a.download = 'meteo-radar-preferiti.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); b.textContent = 'Scaricato'; return; }
     if (d.imp) {
       const m = $('#impm');
-      try { const n = MR.preferiti.importa($('#imp').value); m.textContent = n ? `Aggiunti ${n} posti.` : 'Nessun posto nuovo: li avevi già tutti.'; setTimeout(() => { P.dialogo = null; vPreferiti(); }, 1200); }
+      try { const n = MR.preferiti.importa($('#imp').value); m.textContent = n ? `Aggiunti ${n} posti.` : 'Nessun posto nuovo: li avevi già tutti.'; setTimeout(() => { if (P.dialogo === 'importa') chiudiDlg(); }, 1200); }
       catch (err) { m.textContent = 'Il testo non è un file di preferiti di Meteo-Radar.'; }
       return;
     }
@@ -727,7 +762,17 @@ function collegaPreferiti(L) {
   }
   const fi = $('#impf');
   if (fi) fi.onchange = async () => { const file = fi.files[0]; if (file) $('#imp').value = await file.text(); };
-  if (P.dialogo) document.onkeydown = e => { if (e.key === 'Escape' && P.dialogo) { P.dialogo = null; vPreferiti(); } };
+  if (P.dialogo) document.onkeydown = e => {
+    if (!P.dialogo) return;
+    if (e.key === 'Escape') { chiudiDlg(); return; }
+    if (e.key === 'Tab') { // il fuoco resta nella finestra
+      const f = [...document.querySelectorAll('.dlg button,.dlg input,.dlg textarea')].filter(x => !x.disabled), a = f[0], z = f[f.length - 1];
+      if (!f.length) return;
+      if (!e.target.closest('.dlg')) { e.preventDefault(); a.focus(); }
+      else if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    }
+  };
+  else document.onkeydown = null;
 }
 
 // ------------------------------------------------ CONFRONTO
@@ -775,7 +820,7 @@ async function vConfronto() {
   collegaConfronto(P2);
 }
 function cercaAggiungi() {
-  return C.aggiungi ? `<div class="search" style="max-width:420px;text-align:left">${ic('i-cerca', 18)}<input id="cq" type="search" placeholder="Cerca una meta" aria-label="Cerca una meta da aggiungere" autocomplete="off" style="font-size:16px;min-height:44px;padding:9px 12px 9px 40px"><div class="drop" id="cdrop" role="listbox"></div></div>`
+  return C.aggiungi ? `<div class="search" style="max-width:420px;text-align:left">${ic('i-cerca', 18)}<input id="cq" type="search" placeholder="Cerca una meta" aria-label="Cerca una meta da aggiungere" autocomplete="off" style="font-size:16px;min-height:44px;padding:9px 12px 9px 40px"><div class="drop" id="cdrop" role="group" aria-label="Risultati: premi uno per aggiungerlo"></div></div>`
     : `<button class="btn" data-addopen="1">+ Aggiungi meta</button>`;
 }
 function collegaConfronto(P2) {
@@ -797,7 +842,7 @@ function collegaCercaConfronto() {
     timer = setTimeout(async () => {
       const lista = await MR.ricerca.cerca(t); if (ultima !== t) return;
       C.ris = lista.slice(0, 8);
-      drop.innerHTML = C.ris.length ? C.ris.map((x, i) => `<button role="option" data-cadd="${i}">${ic(iconaLuogo(x.l, x.tipo), 18)}<span><b>${esc(x.l.n)}</b><br><span class="cap">${[ok(x.l.q) ? mig(x.l.q) + ' m' : '', esc(x.dove || x.l.r || '')].filter(Boolean).join(' · ')}</span></span><span class="cap">aggiungi</span></button>`).join('') : `<div class="msg">Nessun posto trovato.</div>`;
+      drop.innerHTML = C.ris.length ? C.ris.map((x, i) => `<button data-cadd="${i}">${ic(iconaLuogo(x.l, x.tipo), 18)}<span><b>${esc(x.l.n)}</b><br><span class="cap">${[ok(x.l.q) ? mig(x.l.q) + ' m' : '', esc(x.dove || x.l.r || '')].filter(Boolean).join(' · ')}</span></span><span class="cap">aggiungi</span></button>`).join('') : `<div class="msg">Nessun posto trovato.</div>`;
       drop.classList.add('on');
     }, 250);
   };

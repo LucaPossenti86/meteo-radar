@@ -280,9 +280,11 @@ function disegnaStato() {
 
 // ------------------------------------------------ Play
 function vai(i) { R.i = Math.max(0, Math.min(R.fotogrammi.length - 1, i)); mostra(); }
-function ferma() { R.play = false; clearTimeout(R.timer); const b = $('#rPlay'); if (b) { b.innerHTML = '<span aria-hidden="true">▶</span> Play'; b.title = 'Avvia l\'animazione'; } }
+// durante il Play l'ora non si annuncia a ogni immagine (troppi messaggi per il lettore di schermo): si riaccende in pausa (revisione 8/12/2026)
+const annuncioOra = on => { const el = document.querySelector('.rora'); if (el) el.setAttribute('aria-live', on ? 'polite' : 'off'); };
+function ferma() { R.play = false; clearTimeout(R.timer); annuncioOra(true); const b = $('#rPlay'); if (b) { b.innerHTML = '<span aria-hidden="true">▶</span> Play'; b.title = 'Avvia l\'animazione'; } }
 function avvia() {
-  R.play = true; const b = $('#rPlay'); b.innerHTML = '<span aria-hidden="true">❚❚</span> Pausa'; b.title = 'Ferma l\'animazione';
+  R.play = true; annuncioOra(false); const b = $('#rPlay'); b.innerHTML = '<span aria-hidden="true">❚❚</span> Pausa'; b.title = 'Ferma l\'animazione';
   if (R.i >= R.fotogrammi.length - 1) vai(0);
   const passo = () => {
     if (!R.play || !R.mappa) return;
