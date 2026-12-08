@@ -458,10 +458,10 @@ function timeline(d) {
   let bg = O.map((o, i) => o.notte ? `<div class="bgc n" style="left:calc(var(--mr-col-label) + ${i}*var(--mr-col));width:var(--mr-col)"></div>` : '').join('');
   if (now >= 0) bg += `<div class="bgc now" style="left:calc(var(--mr-col-label) + ${now}*var(--mr-col));width:var(--mr-col)"></div>`;
   const wseg = curFin.map(w => `<div class="wseg ${w.ore < 3 ? 'ww' : ''}" style="left:calc(${w.da}*var(--mr-col) + 3px);width:calc(${w.ore}*var(--mr-col) - 6px)" title="Finestra ${hh(w.da)}–${hh(w.a)}">${w.ore >= 3 ? 'Finestra ' + hh(w.da) + '–' + hh(w.a) : ''}</div>`).join('');
-  const esposto = S.l.e, raff = !esposto && O.some(o => ok(o.R));
+  const esposto = S.l.e, raff = !esposto && O.some(o => ok(o.R)), passato = g.rel < 0;
   return `<div class="tlw"><div class="tl" id="tl" tabindex="0" role="region" aria-label="Tabella ora per ora, scorre in orizzontale. Frecce sinistra e destra per il dettaglio di ogni ora"><div class="tlg" id="tlg" style="grid-template-columns:var(--mr-col-label) repeat(${N},var(--mr-col))">${bg}<div class="hov" id="hov"></div>
   <div class="lab">Ora</div>${O.map((o, i) => `<div class="c hr ${i === now ? 'now' : ''}">${hh(o.h)}</div>`).join('')}
-  <div class="lab">Finestra<small>bel tempo</small></div><div class="full" style="height:34px">${wseg || '<span class="cap" style="position:absolute;left:10px;top:8px">nessuna ora sotto tutte le soglie</span>'}</div>
+  <div class="lab">Finestra<small>bel tempo</small></div><div class="full" style="height:34px">${passato ? '<span class="cap" style="position:absolute;left:10px;top:8px">non calcolata per i giorni passati</span>' : wseg || '<span class="cap" style="position:absolute;left:10px;top:8px">nessuna ora sotto tutte le soglie</span>'}</div>
   ${row('Cielo', '', o => gl(o.simbolo, 26, o.notte), 40)}
   <div class="lab">Temperatura<small>°C, vera e percepita</small></div><div class="full"><div class="chart" id="cT" style="height:120px"></div></div>
   ${row('Temperatura', '°C', o => ok(o.T) ? `<span class="val">${n0(ok(o.Tc) ? o.Tc : o.T)}</span>` : na)}
@@ -518,7 +518,7 @@ function mostraOra(i, px, py) {
   const o = curOre[i]; hov.style.display = 'block'; hov.style.left = (lab + i * col) + 'px';
   const fx = { pioggia: 'pioggia', temporali: 'temporali', vento: 'vento', visibilita: 'visibilità', buio: 'buio' };
   // si riscrive solo quando cambia l'ora: il lettore di schermo non ripete lo stesso dettaglio a ogni movimento del mouse
-  if (tip.dataset.i !== String(i)) { tip.dataset.i = i; tip.innerHTML = `<b>${hh(o.h)}:00 · ${esc(nomeSimbolo(o.simbolo))}</b>${o.F ? ' · <span style="color:#9fd3b0">in finestra</span>' : o.FX && o.FX.length ? ' · fuori per ' + o.FX.map(x => fx[x]).join(', ') : ''}<dl>
+  if (tip.dataset.i !== String(i)) { tip.dataset.i = i; tip.innerHTML = `<b>${hh(o.h)}:00 · ${esc(nomeSimbolo(o.simbolo))}</b>${S.rel < 0 ? ' · ricostruito' : o.F ? ' · <span style="color:#9fd3b0">in finestra</span>' : o.FX && o.FX.length ? ' · fuori per ' + o.FX.map(x => fx[x]).join(', ') : ''}<dl>
   <dt>Temperatura</dt><dd>${n0(ok(o.Tc) ? o.Tc : o.T)}°</dd><dt>Percepita</dt><dd>${n0(o.TA)}°</dd><dt>Pioggia</dt><dd>${ok(o.prob) ? n0(o.prob) + '% · ' : ''}${n1(o.P)} mm</dd><dt>Temporali</dt><dd>${n0(o.TS)}%</dd>
   <dt>${S.l.e ? 'Vento in quota' : 'Vento'}</dt><dd>${n0(o.V)} km/h ${dirS(o.DIR)}</dd>${ok(o.R) && !S.l.e ? `<dt>Raffiche</dt><dd>${n0(o.R)} km/h</dd>` : ''}<dt>Zero termico</dt><dd>${mig(o.ZT)} m</dd><dt>Umidità</dt><dd>${ok(o.UR) ? n0(o.UR) + '%' : '–'}</dd><dt>Visibilità</dt><dd>${ok(o.VIS) ? n1(o.VIS / 1000) + ' km' : '–'}</dd></dl>`; }
   tip.style.display = 'block';
@@ -555,7 +555,9 @@ function giornaliero(d) {
 function passato(d) {
   const g = d.giorno;
   return `<section class="sec" style="margin-top:22px"><div class="sech"><h2>${maiusc(giornoLungo(g.data))} · com'è andata</h2><span class="cap">misure della stazione dove c'è, altrimenti ricostruzione del servizio</span></div>
-  <div class="scroll" tabindex="0" role="region" aria-label="Tabella, scorre in orizzontale"><table class="t"><thead><tr><th></th><th>Min</th><th>Max</th><th>Pioggia</th></tr></thead><tbody><tr><td>Ricostruito ${S.l.e ? 'alla quota del posto' : 'al posto'}</td><td>${n0(g.tmin)}°</td><td>${n0(g.tmax)}°</td><td>${n1(g.mm)} mm</td></tr><tr id="rStaz"><td colspan="4" class="cap">Cerco una stazione vicina…</td></tr></tbody></table></div></section>`;
+  <div class="scroll" tabindex="0" role="region" aria-label="Tabella, scorre in orizzontale"><table class="t"><thead><tr><th></th><th>Min</th><th>Max</th><th>Pioggia</th></tr></thead><tbody><tr><td>Ricostruito ${S.l.e ? 'alla quota del posto' : 'al posto'}</td><td>${n0(g.tmin)}°</td><td>${n0(g.tmax)}°</td><td>${n1(g.mm)} mm</td></tr><tr id="rStaz"><td colspan="4" class="cap">Cerco una stazione vicina…</td></tr></tbody></table></div></section>
+  <section class="sec"><div class="sech"><h2>Ora per ora</h2><span class="cap">ricostruito dai modelli, non misurato · ${S.l.e ? 'alla quota del posto (aria libera)' : 'al suolo'} · passa sopra o tocca un'ora per il dettaglio (con la tastiera: frecce ← →)</span></div>${timeline(d)}
+  <div class="legend"><span><svg width="22" height="10" aria-hidden="true"><path d="M1 5h20" stroke="var(--mr-data-temp)" stroke-width="2"/></svg> temperatura</span><span><svg width="22" height="10" aria-hidden="true"><path d="M1 5h20" stroke="var(--mr-data-feel)" stroke-width="2" stroke-dasharray="4 3"/></svg> percepita</span><span><i class="sw" style="background:var(--mr-night)"></i>buio${d.luce ? ` · alba ${d.luce.alba}, tramonto ${d.luce.tramonto}` : ''}</span><span>○ △ ■ soglia superata</span></div></section>`;
 }
 function esperto(d) {
   const g = d.giorno, F = d.famiglie.filter(f => ok(f.min));
