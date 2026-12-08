@@ -303,10 +303,15 @@ function avvia() {
 
 // ------------------------------------------------ vista
 function scalaTempo() {
-  const f = R.fotogrammi, n = f.length - 1;
+  // barra del tempo ridisegnata (8/12/2026): passato pieno, futuro a righe, tacche dei giorni e delle ore 6, 12, 18
+  const f = R.fotogrammi, n = f.length - 1, pos = i => (i / n * 100).toFixed(2);
   const segni = [];
   let prima = null;
-  f.forEach((x, i) => { const g = giornoRoma(x.t); if (g !== prima) { segni.push(`<span class="rgiorno" style="left:${(i / n * 100).toFixed(2)}%">${etichettaGiorno(x.t)}</span>`); prima = g; } });
+  f.forEach((x, i) => {
+    const g = giornoRoma(x.t), hm = fmtOra.format(x.t);
+    if (g !== prima) { if (prima !== null) segni.push(`<span class="rgiorno" style="left:${pos(i)}%">${etichettaGiorno(x.t)}</span>`); else segni.push(`<span class="rgiorno primo" style="left:0">${etichettaGiorno(x.t)}</span>`); prima = g; }
+    else if (/^(06|12|18):00$/.test(hm)) segni.push(`<span class="rh" style="left:${pos(i)}%">${hm.slice(0, 2)}</span>`);
+  });
   const pa = R.iAdesso / n * 100;
   return `<div class="rscala" aria-hidden="true"><i class="rpass" style="width:${pa.toFixed(2)}%"></i><i class="rfut" style="left:${pa.toFixed(2)}%"></i>
     <span class="radesso" style="left:${pa.toFixed(2)}%">adesso</span>${segni.join('')}</div>`;
@@ -385,12 +390,14 @@ async function apri(contenitore) {
   <div class="rbarrasu"><div class="rlivelli" role="group" aria-label="Cosa mostrare">${CHIP.filter(([k]) => k !== 'preferiti' || pref.length).map(([k, t]) => `<button class="mchip" data-rl="${k}" aria-pressed="${R.livelli[k]}">${t}</button>`).join('')}</div>
    ${pref.length ? `<label class="rsel">Vai a <select id="rCentra"><option value="">Italia e Alpi</option>${pref.map((p, j) => `<option value="${j}">${esc(p.nome)}</option>`).join('')}</select></label>` : ''}</div>
   <div class="rmapw"><div id="rMappa" class="rmappa" role="region" aria-label="Mappa animata di pioggia, nuvole e fulmini"></div>
-   <div class="rora" aria-live="polite"><div id="rOra"></div><span id="rTipo" class="rtipo"></span></div></div>
-  <div class="rtl">
-   <div class="rctl"><button class="btn" id="rIndietro" aria-label="Un passo indietro">‹</button><button class="btn pri" id="rPlay" title="Avvia l'animazione"><span aria-hidden="true">▶</span> Play</button><button class="btn" id="rAvanti" aria-label="Un passo avanti">›</button><button class="btn" id="rAdesso">Adesso</button>
-    <label class="rsel">Velocità <select id="rVel">${VELOCITA_SCELTE.map(([t, v]) => `<option value="${v}"${v === R.velocita ? ' selected' : ''}>${t}</option>`).join('')}</select></label><span class="cap" id="rNota" role="status"></span></div>
-   <div class="rslw"><input type="range" id="rSlider" min="0" max="${R.fotogrammi.length - 1}" step="1" value="${R.i}" aria-label="Ora mostrata">${scalaTempo()}<div class="rcarichi" id="rCarichi" aria-hidden="true" title="Ore con le immagini già scaricate"></div></div>
+   <div class="rora" aria-live="polite"><div id="rOra"></div><span id="rTipo" class="rtipo"></span></div>
+   <p class="rnota" id="rNota" role="status"></p></div>
+  <div class="rplayer">
+   <div class="rctl"><button class="btn" id="rIndietro" aria-label="Un passo indietro" title="Un passo indietro">‹</button><button class="btn pri" id="rPlay" title="Avvia l'animazione"><span aria-hidden="true">▶</span> Play</button><button class="btn" id="rAvanti" aria-label="Un passo avanti" title="Un passo avanti">›</button></div>
+   <div class="rslw"><input type="range" id="rSlider" min="0" max="${R.fotogrammi.length - 1}" step="1" value="${R.i}" aria-label="Ora mostrata">${scalaTempo()}<div class="rcarichi" id="rCarichi" aria-hidden="true"></div></div>
+   <div class="rctl2"><button class="btn" id="rAdesso">Adesso</button><label class="rsel"><span class="hide-s">Velocità</span> <select id="rVel" aria-label="Velocità">${VELOCITA_SCELTE.map(([t, v]) => `<option value="${v}"${v === R.velocita ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
   </div>
+  <details class="rlegd"><summary>Legenda e fonti</summary>
   <div class="rleg">
    <div class="rscalap"><b>Pioggia, mm/h</b> <span class="cap">(stessa scala per misurato e previsto)</span>
     <div class="rbarra">${SCALA_PIOGGIA.map(([s, c]) => `<span><i style="background:${c}"></i>${String(s).replace('.', ',')}</span>`).join('')}</div></div>
@@ -400,13 +407,15 @@ async function apri(contenitore) {
     <li><span class="tri" aria-hidden="true">▲</span>△ temporale previsto (i fulmini futuri non si possono prevedere: si segna dove i modelli danno temporali)</li></ul>
     <p class="cap" id="rPrevStato"></p></div>
   </div>
-  <p class="cap" id="rFonti" style="margin-top:14px"></p>`;
+  <p class="cap" id="rFonti" style="margin-top:12px"></p></details>`;
   const m = R.mappa = L.map('rMappa', { zoomControl: false, attributionControl: true, minZoom: 5, maxZoom: 11, maxBounds: [[33, -2], [52, 26]] });
   m.attributionControl.setPrefix(false);
   L.control.zoom({ position: 'topright', zoomInTitle: 'Avvicina', zoomOutTitle: 'Allontana' }).addTo(m);
   [['mrNuvole', 410], ['mrPioggia', 420], ['mrPrev', 430], ['mrFulmini', 440], ['mrPref', 620]].forEach(([n, z]) => { m.createPane(n).style.zIndex = z; });
-  // sfondo OpenStreetMap reso grigio e chiaro (CSS), così pioggia, nuvole e fulmini si leggono sopra
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 12, className: 'rbase' }).addTo(m);
+  // sfondo OpenStreetMap a colori reali (8/12/2026); sopra pioggia, nuvole e fulmini
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap · radar DPC · EUMETSAT · Open-Meteo', maxZoom: 12, className: 'rbase' }).addTo(m);
+  contenitore.classList.add('vradar');
+  adattaAltezza();
   m.fitBounds(AREA_INIZIALE);
   collega();
   disegnaLegenda();
@@ -417,6 +426,16 @@ async function apri(contenitore) {
   m.on('moveend', () => { if (vista !== R.vista) return; disegnaStato(); });
   m.on('zoomend', () => { const z = m.getZoom(); if ((z >= 7) !== (zoomPrima >= 7)) disegnaPreferiti(); zoomPrima = z; });
 }
+// tutta la pagina in una schermata (8/12/2026): la mappa prende l'altezza che resta dopo titolo, comandi e legenda chiusa
+function adattaAltezza() {
+  const mp = $('#rMappa'), main = $('#view'); if (!mp || !main) return;
+  const tab = $('#tab'), barra = tab && getComputedStyle(tab).display !== 'none' ? tab.offsetHeight : 0;
+  const altro = main.getBoundingClientRect().height - mp.offsetHeight + barra;
+  const h = Math.max(260, Math.round(window.innerHeight - altro));
+  if (Math.abs(h - mp.offsetHeight) > 2) { mp.style.height = h + 'px'; if (R.mappa) R.mappa.invalidateSize(); }
+}
+let attesaAltezza = null;
+window.addEventListener('resize', () => { clearTimeout(attesaAltezza); attesaAltezza = setTimeout(() => { if (R.mappa) adattaAltezza(); }, 120); });
 function collega() {
   $('#rPlay').onclick = () => (R.play ? ferma() : avvia());
   $('#rIndietro').onclick = () => { ferma(); vai(R.i - 1); };
@@ -438,6 +457,7 @@ function collega() {
 }
 function chiudi() {
   R.vista++; ferma();
+  const v = $('#view'); if (v) v.classList.remove('vradar');
   if (R.mappa) { R.mappa.remove(); R.mappa = null; }
   R.strati.clear(); R.prevStrati.clear(); R.prefStrato = null;
   R.blob.forEach(u => URL.revokeObjectURL(u)); R.blob = [];
