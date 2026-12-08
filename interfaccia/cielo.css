@@ -32,18 +32,27 @@ main{--px:clamp(16px,2.6vw,36px);--pt:24px}
 
 /* ---------- Wow: grande cielo in testa a ogni pagina ---------- */
 body.tema-c.tema-d main::before{display:none}
-body.tema-c.tema-d :is(.head,.homehead,#view>.sech:first-child){position:relative;z-index:5;margin:calc(-1*var(--pt)) calc(-1*var(--px)) 0;padding:calc(var(--pt) + 14px) var(--px) 110px;border-bottom:0;color:#fff;
+body.tema-c.tema-d :is(.head,.homehead,#view>.sech:first-child){position:relative;z-index:5;margin:calc(-1*var(--pt)) calc(-1*var(--px)) 0;padding:14px var(--px) 34px;border-bottom:0;color:#fff;
  background:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='1200'%20height='120'%20viewBox='0%200%201200%20120'%3E%3Cpath%20fill='%23173a52'%20d='M0%20120V70L60%2052%20110%2064%20170%2034%20220%2050%20260%2040%20330%2012%20390%2046%20440%2038%20500%2058%20560%2026%20620%2044%20680%2030%20740%2052%20800%2020%20860%2048%20910%2040%20980%2060%201040%2030%201100%2048%201150%2036%201200%2052V120Z'/%3E%3Cpath%20fill='%230b1f2e'%20d='M0%20120V92L70%2078%20120%2088%20190%2066%20250%2084%20310%2072%20380%2092%20450%2070%20520%2086%20590%2076%20660%2094%20730%2074%20800%2088%20870%2070%20940%2090%201010%2080%201080%2096%201140%2082%201200%2090V120Z'/%3E%3C/svg%3E") left bottom/1200px 96px repeat-x,radial-gradient(1.2px 1.2px at 22px 18px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 96px 44px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 170px 12px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 240px 60px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 310px 26px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 372px 70px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 430px 8px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 64px 90px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 200px 96px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,radial-gradient(1.2px 1.2px at 470px 52px,rgba(255,255,255,.85),transparent 1.6px) 0 0/500px 110px repeat-x,linear-gradient(180deg,#0b2234 0%,#173f59 48%,#2c5d78 70%,#c98a6a 92%,#e7b58c 100%)}
 body.tema-c.tema-d #view>.sech:first-child{margin-bottom:18px!important}
 body.tema-c.tema-d :is(.head,.homehead,#view>.sech:first-child) :is(h1,.crumb,.crumb a,.kv b,.hero .t){color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35)}
-body.tema-c.tema-d :is(.head,.homehead,#view>.sech:first-child) h1{font-size:clamp(34px,5vw,54px);letter-spacing:-.01em}
+body.tema-c.tema-d :is(.head,.homehead,#view>.sech:first-child) h1{font-size:clamp(24px,2.8vw,32px);letter-spacing:-.01em}
 body.tema-c.tema-d :is(.head,.homehead,#view>.sech:first-child) :is(.cap,.stamp,.hero .t small,.u10,.kv .motivi){color:#d3e2ea}
 body.tema-c.tema-d .head .today{color:#fff}
 body.tema-c.tema-d :is(.head,.homehead,#view>.sech:first-child) .btn{color:var(--mr-ink)}
 body.tema-c.tema-d :is(.head,.homehead,#view>.sech:first-child) .btn.on{color:var(--mr-accent-ink)}
-body.tema-c.tema-d .homehead .search{margin-top:22px}
+body.tema-c.tema-d .homehead .search{margin-top:12px}
 body.tema-c.tema-d :is(.head,.homehead) .contour{display:none}
 body.tema-c.tema-d .head + .daysw{margin-top:-6px}
+/* testata compatta (8/12/2026, richiesta di Luca): meno altezza e scritte più piccole, stessi dati */
+body.tema-c.tema-d .head .crumb{font-size:13px;margin-bottom:2px}
+body.tema-c.tema-d .head .meta{margin-top:6px}
+body.tema-c.tema-d .head .today{margin-top:10px;gap:6px 24px}
+body.tema-c.tema-d .head .hero{gap:8px}
+body.tema-c.tema-d .head .hero svg{width:36px;height:36px}
+body.tema-c.tema-d .head .hero .t{font-size:clamp(30px,3.4vw,38px)}
+body.tema-c.tema-d .head .kv b{font-size:18px}
+body.tema-c.tema-d .head .kv{gap:0}
 
 /* ---------- cielo disegnato (cielo.js) ---------- */
 body.tema-w :is(.head,.homehead,#view>.sech:first-child){background:#0c2238!important;isolation:isolate}
@@ -72,3 +81,5 @@ body.tema-w .head{overflow:hidden}
 /* scritte piccole sul cielo: bianco pieno; la data/ora di aggiornamento su un fondo scuro, perché può cadere sopra sole e nuvole */
 body.tema-w :is(.head,.homehead,#view>.sech:first-child) :is(.cap,.stamp,.u10,.kv .motivi,.hero .t small){color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.45)}
 body.tema-w :is(.head,.homehead,#view>.sech:first-child) .stamp{background:rgba(6,16,28,.6);padding:3px 10px;border-radius:999px;text-shadow:none}
+/* telefono: le scritte occupano tutta la larghezza, quindi un velo scuro uniforme sopra il cielo */
+@container app (max-width:760px){.w-scena::after{content:"";position:absolute;inset:0;background:rgba(4,12,22,.36)}}
