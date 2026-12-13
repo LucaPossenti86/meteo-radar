@@ -10,6 +10,7 @@ aosta-mont-fleury,2026-12-08,-5.9,8.3
 aosta-mont-fleury,2026-12-09,-3.9,15.3
 aosta-mont-fleury,2026-12-10,6.4,15.9
 aosta-mont-fleury,2026-12-11,4.5,14.1
+aosta-mont-fleury,2026-12-12,-3.5,10.9
 aosta-piazza-plouves,2026-12-01,-2.8,6.6
 aosta-piazza-plouves,2026-12-02,-2.9,7.2
 aosta-piazza-plouves,2026-12-03,-2.1,7.9
@@ -21,6 +22,7 @@ aosta-piazza-plouves,2026-12-08,-2.9,7.5
 aosta-piazza-plouves,2026-12-09,-1.1,14.9
 aosta-piazza-plouves,2026-12-10,7.7,16.1
 aosta-piazza-plouves,2026-12-11,6.6,13.9
+aosta-piazza-plouves,2026-12-12,-0.7,9.1
 arvier-cooperativa-enfer,2026-12-01,-1.9,8.3
 arvier-cooperativa-enfer,2026-12-02,-1.6,7.6
 arvier-cooperativa-enfer,2026-12-03,-0.3,10.2
@@ -32,6 +34,7 @@ arvier-cooperativa-enfer,2026-12-08,-1.4,5.4
 arvier-cooperativa-enfer,2026-12-09,2.4,13.9
 arvier-cooperativa-enfer,2026-12-10,3.3,14.2
 arvier-cooperativa-enfer,2026-12-11,4.0,12.2
+arvier-cooperativa-enfer,2026-12-12,2.0,10.8
 ayas-champoluc,2026-12-01,-7.1,3.4
 ayas-champoluc,2026-12-02,-7.1,6.7
 ayas-champoluc,2026-12-03,-5.9,6.6
@@ -43,6 +46,7 @@ ayas-champoluc,2026-12-08,-6.7,5.0
 ayas-champoluc,2026-12-09,-4.5,8.0
 ayas-champoluc,2026-12-10,0.3,9.1
 ayas-champoluc,2026-12-11,-1.5,7.2
+ayas-champoluc,2026-12-12,-6.2,2.6
 bionaz-place-moulin,2026-12-01,-3.6,1.0
 bionaz-place-moulin,2026-12-02,-0.9,4.0
 bionaz-place-moulin,2026-12-03,0.9,4.6
@@ -54,6 +58,7 @@ bionaz-place-moulin,2026-12-08,-1.3,4.5
 bionaz-place-moulin,2026-12-09,-0.7,3.5
 bionaz-place-moulin,2026-12-10,-1.1,4.6
 bionaz-place-moulin,2026-12-11,-1.5,1.1
+bionaz-place-moulin,2026-12-12,-4.8,0.4
 brusson-tchampats,2026-12-01,-5.4,2.6
 brusson-tchampats,2026-12-02,-2.8,3.9
 brusson-tchampats,2026-12-03,-1.5,6.2
@@ -65,6 +70,7 @@ brusson-tchampats,2026-12-08,-1.8,5.6
 brusson-tchampats,2026-12-09,0.6,8.7
 brusson-tchampats,2026-12-10,0.5,10.8
 brusson-tchampats,2026-12-11,1.6,7.5
+brusson-tchampats,2026-12-12,-3.2,3.2
 chamois-lac-de-lou,2026-12-01,-4.9,2.2
 chamois-lac-de-lou,2026-12-02,-4.2,7.0
 chamois-lac-de-lou,2026-12-03,-1.7,6.9
@@ -76,6 +82,7 @@ chamois-lac-de-lou,2026-12-08,-3.7,4.7
 chamois-lac-de-lou,2026-12-09,-2.4,5.5
 chamois-lac-de-lou,2026-12-10,-1.1,4.8
 chamois-lac-de-lou,2026-12-11,-3.9,2.8
+chamois-lac-de-lou,2026-12-12,-7.4,0.5
 champorcher-petit-mont-blanc,2026-12-01,-2.4,4.1
 champorcher-petit-mont-blanc,2026-12-02,1.2,8.2
 champorcher-petit-mont-blanc,2026-12-03,3.1,8.0
@@ -87,6 +94,7 @@ champorcher-petit-mont-blanc,2026-12-08,1.4,7.6
 champorcher-petit-mont-blanc,2026-12-09,2.4,7.3
 champorcher-petit-mont-blanc,2026-12-10,2.4,9.8
 champorcher-petit-mont-blanc,2026-12-11,2.5,8.5
+champorcher-petit-mont-blanc,2026-12-12,-2.7,4.2
 cogne-gimillan,2026-12-01,-6.8,4.5
 cogne-gimillan,2026-12-02,-4.5,8.0
 cogne-gimillan,2026-12-03,-1.8,8.7
@@ -98,6 +106,7 @@ cogne-gimillan,2026-12-08,-3.4,6.9
 cogne-gimillan,2026-12-09,-2.0,7.7
 cogne-gimillan,2026-12-10,-0.6,7.3
 cogne-gimillan,2026-12-11,-2.2,3.5
+cogne-gimillan,2026-12-12,-6.5,4.0
 courmayeur-dolonne,2026-12-01,-4.4,5.5
 courmayeur-dolonne,2026-12-02,-3.8,7.4
 courmayeur-dolonne,2026-12-03,-1.5,8.4
@@ -109,6 +118,7 @@ courmayeur-dolonne,2026-12-08,-2.3,6.5
 courmayeur-dolonne,2026-12-09,-0.2,9.4
 courmayeur-dolonne,2026-12-10,2.0,10.7
 courmayeur-dolonne,2026-12-11,0.3,8.1
+courmayeur-dolonne,2026-12-12,-2.7,5.8
 donnas-clapey,2026-12-01,-1.3,4.7
 donnas-clapey,2026-12-02,-1.5,4.7
 donnas-clapey,2026-12-03,0.3,6.0
@@ -120,6 +130,7 @@ donnas-clapey,2026-12-08,1.0,8.6
 donnas-clapey,2026-12-09,-0.9,5.6
 donnas-clapey,2026-12-10,-1.3,12.7
 donnas-clapey,2026-12-11,-0.9,16.9
+donnas-clapey,2026-12-12,-0.7,12.7
 etroubles-chevriere,2026-12-01,-4.5,1.4
 etroubles-chevriere,2026-12-02,-2.9,4.1
 etroubles-chevriere,2026-12-03,-0.3,6.4
@@ -131,6 +142,7 @@ etroubles-chevriere,2026-12-08,-2.0,10.0
 etroubles-chevriere,2026-12-09,3.5,8.2
 etroubles-chevriere,2026-12-10,1.5,9.9
 etroubles-chevriere,2026-12-11,1.8,5.6
+etroubles-chevriere,2026-12-12,0.7,6.7
 gressan-pila-leisse,2026-12-01,-3.0,1.9
 gressan-pila-leisse,2026-12-02,-0.4,6.1
 gressan-pila-leisse,2026-12-03,0.9,5.2
@@ -142,6 +154,7 @@ gressan-pila-leisse,2026-12-08,-0.9,4.4
 gressan-pila-leisse,2026-12-09,-2.4,2.0
 gressan-pila-leisse,2026-12-10,-2.2,2.3
 gressan-pila-leisse,2026-12-11,-6.0,-1.9
+gressan-pila-leisse,2026-12-12,-6.2,0.2
 gressoney-la-trinite-dejola,2026-12-01,-4.7,5.2
 gressoney-la-trinite-dejola,2026-12-02,-2.8,7.5
 gressoney-la-trinite-dejola,2026-12-03,-1.1,7.2
@@ -153,6 +166,7 @@ gressoney-la-trinite-dejola,2026-12-08,-2.7,4.2
 gressoney-la-trinite-dejola,2026-12-09,-1.9,7.9
 gressoney-la-trinite-dejola,2026-12-10,0.2,7.5
 gressoney-la-trinite-dejola,2026-12-11,-1.4,7.0
+gressoney-la-trinite-dejola,2026-12-12,-6.2,1.7
 gressoney-saint-jean-bieltschocke,2026-12-01,-6.4,4.1
 gressoney-saint-jean-bieltschocke,2026-12-02,-6.7,6.7
 gressoney-saint-jean-bieltschocke,2026-12-03,-5.7,7.2
@@ -164,6 +178,7 @@ gressoney-saint-jean-bieltschocke,2026-12-08,-6.1,7.7
 gressoney-saint-jean-bieltschocke,2026-12-09,-2.5,9.4
 gressoney-saint-jean-bieltschocke,2026-12-10,3.1,11.0
 gressoney-saint-jean-bieltschocke,2026-12-11,3.1,8.4
+gressoney-saint-jean-bieltschocke,2026-12-12,-4.4,5.5
 jovencan-pompiod,2026-12-01,-2.4,5.2
 jovencan-pompiod,2026-12-02,-1.8,6.8
 jovencan-pompiod,2026-12-03,-0.1,7.8
@@ -175,6 +190,7 @@ jovencan-pompiod,2026-12-08,-1.0,7.1
 jovencan-pompiod,2026-12-09,1.7,14.3
 jovencan-pompiod,2026-12-10,7.2,15.6
 jovencan-pompiod,2026-12-11,5.5,12.7
+jovencan-pompiod,2026-12-12,0.8,10.4
 la-thuile-les-granges,2026-12-01,-5.9,2.2
 la-thuile-les-granges,2026-12-02,-3.8,7.9
 la-thuile-les-granges,2026-12-03,-1.0,8.1
@@ -186,6 +202,7 @@ la-thuile-les-granges,2026-12-08,-2.4,6.5
 la-thuile-les-granges,2026-12-09,0.1,4.4
 la-thuile-les-granges,2026-12-10,0.3,5.4
 la-thuile-les-granges,2026-12-11,-2.4,2.3
+la-thuile-les-granges,2026-12-12,-4.2,1.3
 morgex-capoluogo,2026-12-01,-4.2,3.6
 morgex-capoluogo,2026-12-02,-4.6,4.2
 morgex-capoluogo,2026-12-03,-2.9,7.9
@@ -197,6 +214,7 @@ morgex-capoluogo,2026-12-08,-4.0,7.6
 morgex-capoluogo,2026-12-09,3.8,11.8
 morgex-capoluogo,2026-12-10,3.3,12.2
 morgex-capoluogo,2026-12-11,4.3,9.6
+morgex-capoluogo,2026-12-12,0.1,7.8
 nus-saint-barthelemy-osservatorio,2026-12-01,-2.8,3.9
 nus-saint-barthelemy-osservatorio,2026-12-02,-0.5,8.1
 nus-saint-barthelemy-osservatorio,2026-12-03,2.0,8.4
@@ -208,6 +226,7 @@ nus-saint-barthelemy-osservatorio,2026-12-08,0.4,8.3
 nus-saint-barthelemy-osservatorio,2026-12-09,2.8,7.5
 nus-saint-barthelemy-osservatorio,2026-12-10,0.4,7.8
 nus-saint-barthelemy-osservatorio,2026-12-11,0.3,5.0
+nus-saint-barthelemy-osservatorio,2026-12-12,-2.6,3.3
 pre-saint-didier-plan-praz,2026-12-01,-3.9,2.1
 pre-saint-didier-plan-praz,2026-12-02,-1.2,7.4
 pre-saint-didier-plan-praz,2026-12-03,1.3,7.7
@@ -219,6 +238,7 @@ pre-saint-didier-plan-praz,2026-12-08,0.3,3.9
 pre-saint-didier-plan-praz,2026-12-09,-2.1,1.7
 pre-saint-didier-plan-praz,2026-12-10,-2.5,2.0
 pre-saint-didier-plan-praz,2026-12-11,-5.1,-0.5
+pre-saint-didier-plan-praz,2026-12-12,-5.6,-1.2
 quart-ollignan,2026-12-01,-1.8,5.9
 quart-ollignan,2026-12-02,-1.0,6.5
 quart-ollignan,2026-12-03,0.1,7.6
@@ -230,6 +250,7 @@ quart-ollignan,2026-12-08,-0.7,8.9
 quart-ollignan,2026-12-09,2.1,15.1
 quart-ollignan,2026-12-10,8.2,17.0
 quart-ollignan,2026-12-11,8.2,13.8
+quart-ollignan,2026-12-12,1.3,10.3
 rhemes-notre-dame-chaudanne,2026-12-01,-9.8,0.7
 rhemes-notre-dame-chaudanne,2026-12-02,-8.8,3.4
 rhemes-notre-dame-chaudanne,2026-12-03,-5.4,4.8
@@ -241,6 +262,7 @@ rhemes-notre-dame-chaudanne,2026-12-08,-7.6,3.0
 rhemes-notre-dame-chaudanne,2026-12-09,-5.1,3.7
 rhemes-notre-dame-chaudanne,2026-12-10,-4.8,5.7
 rhemes-notre-dame-chaudanne,2026-12-11,-6.8,1.5
+rhemes-notre-dame-chaudanne,2026-12-12,-10.3,-0.8
 saint-christophe-aeroporto,2026-12-01,-4.2,5.4
 saint-christophe-aeroporto,2026-12-02,-5.3,5.6
 saint-christophe-aeroporto,2026-12-03,-5.0,7.2
@@ -252,6 +274,7 @@ saint-christophe-aeroporto,2026-12-08,-6.5,5.5
 saint-christophe-aeroporto,2026-12-09,-4.3,15.0
 saint-christophe-aeroporto,2026-12-10,8.9,17.3
 saint-christophe-aeroporto,2026-12-11,8.5,14.3
+saint-christophe-aeroporto,2026-12-12,-3.2,8.5
 saint-denis-raffort,2026-12-01,-0.9,8.1
 saint-denis-raffort,2026-12-02,0.7,8.0
 saint-denis-raffort,2026-12-03,2.8,9.3
@@ -263,6 +286,7 @@ saint-denis-raffort,2026-12-08,2.2,9.3
 saint-denis-raffort,2026-12-09,6.2,13.1
 saint-denis-raffort,2026-12-10,7.4,15.6
 saint-denis-raffort,2026-12-11,6.8,12.4
+saint-denis-raffort,2026-12-12,3.1,9.7
 saint-vincent-terme,2026-12-01,-2.2,8.8
 saint-vincent-terme,2026-12-02,-2.0,9.6
 saint-vincent-terme,2026-12-03,-1.0,9.1
@@ -274,6 +298,7 @@ saint-vincent-terme,2026-12-08,-1.4,7.3
 saint-vincent-terme,2026-12-09,1.2,13.8
 saint-vincent-terme,2026-12-10,9.7,18.4
 saint-vincent-terme,2026-12-11,8.8,14.3
+saint-vincent-terme,2026-12-12,1.4,10.7
 valgrisenche-menthieu,2026-12-01,-4.8,2.2
 valgrisenche-menthieu,2026-12-02,-2.4,6.3
 valgrisenche-menthieu,2026-12-03,0.5,4.1
@@ -285,6 +310,7 @@ valgrisenche-menthieu,2026-12-08,-1.5,6.3
 valgrisenche-menthieu,2026-12-09,0.3,4.1
 valgrisenche-menthieu,2026-12-10,-0.5,4.5
 valgrisenche-menthieu,2026-12-11,-2.6,-0.5
+valgrisenche-menthieu,2026-12-12,-3.9,1.9
 valpelline-chosoz,2026-12-01,-1.9,4.5
 valpelline-chosoz,2026-12-02,0.2,6.4
 valpelline-chosoz,2026-12-03,2.3,7.3
@@ -296,6 +322,7 @@ valpelline-chosoz,2026-12-08,1.0,9.1
 valpelline-chosoz,2026-12-09,4.9,10.2
 valpelline-chosoz,2026-12-10,5.1,13.7
 valpelline-chosoz,2026-12-11,4.1,9.4
+valpelline-chosoz,2026-12-12,1.0,5.9
 valsavarenche-pont,2026-12-01,-7.0,4.1
 valsavarenche-pont,2026-12-02,-5.8,5.2
 valsavarenche-pont,2026-12-03,-3.0,5.9
@@ -307,6 +334,7 @@ valsavarenche-pont,2026-12-08,-4.6,3.4
 valsavarenche-pont,2026-12-09,-3.7,5.2
 valsavarenche-pont,2026-12-10,-3.5,6.9
 valsavarenche-pont,2026-12-11,-6.1,2.0
+valsavarenche-pont,2026-12-12,-8.5,0.5
 valtournenche-breuil-cervinia,2026-12-01,-6.9,5.0
 valtournenche-breuil-cervinia,2026-12-02,-5.9,5.2
 valtournenche-breuil-cervinia,2026-12-03,-3.6,4.6
@@ -318,6 +346,7 @@ valtournenche-breuil-cervinia,2026-12-08,-5.9,2.9
 valtournenche-breuil-cervinia,2026-12-09,-4.1,5.6
 valtournenche-breuil-cervinia,2026-12-10,-0.8,5.2
 valtournenche-breuil-cervinia,2026-12-11,-2.3,2.6
+valtournenche-breuil-cervinia,2026-12-12,-8.7,-0.7
 valtournenche-lago-goillet,2026-12-01,-5.2,-0.1
 valtournenche-lago-goillet,2026-12-02,-2.8,2.6
 valtournenche-lago-goillet,2026-12-03,-1.5,2.5
@@ -329,6 +358,7 @@ valtournenche-lago-goillet,2026-12-08,-3.1,3.1
 valtournenche-lago-goillet,2026-12-09,-2.4,0.5
 valtournenche-lago-goillet,2026-12-10,-3.9,1.2
 valtournenche-lago-goillet,2026-12-11,-5.3,-1.3
+valtournenche-lago-goillet,2026-12-12,-6.5,-0.8
 valtournenche-maen,2026-12-01,-4.6,4.6
 valtournenche-maen,2026-12-02,-4.7,8.0
 valtournenche-maen,2026-12-03,-3.1,8.5
@@ -340,6 +370,7 @@ valtournenche-maen,2026-12-08,-3.9,6.3
 valtournenche-maen,2026-12-09,-2.1,9.8
 valtournenche-maen,2026-12-10,1.7,11.3
 valtournenche-maen,2026-12-11,0.6,9.2
+valtournenche-maen,2026-12-12,-3.8,5.5
 verres-capoluogo,2026-12-01,-1.5,6.7
 verres-capoluogo,2026-12-02,0.3,7.2
 verres-capoluogo,2026-12-03,0.6,8.3
@@ -351,6 +382,7 @@ verres-capoluogo,2026-12-08,0.7,8.2
 verres-capoluogo,2026-12-09,0.3,15.2
 verres-capoluogo,2026-12-10,4.0,15.2
 verres-capoluogo,2026-12-11,3.8,17.3
+verres-capoluogo,2026-12-12,0.3,12.1
 villeneuve-s-r-saint-nicolas,2026-12-01,-1.5,6.6
 villeneuve-s-r-saint-nicolas,2026-12-02,0.4,8.7
 villeneuve-s-r-saint-nicolas,2026-12-03,2.3,8.8
@@ -362,3 +394,4 @@ villeneuve-s-r-saint-nicolas,2026-12-08,1.2,9.6
 villeneuve-s-r-saint-nicolas,2026-12-09,6.1,14.6
 villeneuve-s-r-saint-nicolas,2026-12-10,7.0,15.1
 villeneuve-s-r-saint-nicolas,2026-12-11,5.4,13.0
+villeneuve-s-r-saint-nicolas,2026-12-12,2.9,10.7
