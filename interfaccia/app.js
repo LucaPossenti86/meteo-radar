@@ -500,7 +500,7 @@ function dettagliato(d) {
   ${profilo(d)}</div>
 </section>`;
   const luce = d.luce;
-  h += `<section class="sec"><div class="sech"><h2>Ora per ora</h2><span class="cap">${S.l.e ? 'alla quota del posto (aria libera)' : 'al suolo'} · media per famiglie di modelli · passa sopra o tocca un'ora per il dettaglio (con la tastiera: frecce ← →)</span></div>${timeline(d)}
+  h += `<section class="sec"><div class="sech"><h2>Ora per ora</h2><span class="cap">${S.l.e ? 'alla quota del posto (aria libera)' : 'al suolo'} · media per famiglie di modelli</span></div>${timeline(d)}
   <div class="legend"><span><i class="sw" style="background:var(--mr-window)"></i>finestra di bel tempo</span><span><svg width="22" height="10" aria-hidden="true"><path d="M1 5h20" stroke="var(--mr-data-temp)" stroke-width="2"/></svg> temperatura</span><span><svg width="22" height="10" aria-hidden="true"><path d="M1 5h20" stroke="var(--mr-data-feel)" stroke-width="2" stroke-dasharray="4 3"/></svg> percepita</span><span><i class="sw" style="background:var(--mr-night)"></i>buio${luce ? ` · alba ${luce.alba}, tramonto ${luce.tramonto}` : ''}</span><span>○ △ ■ soglia superata</span></div></section>`;
   return h;
 }
@@ -537,7 +537,7 @@ function timeline(d) {
   if (now >= 0) bg += `<div class="bgc now" style="left:calc(var(--mr-col-label) + ${now}*var(--mr-col));width:var(--mr-col)"></div>`;
   const wseg = curFin.map(w => `<div class="wseg ${w.ore < 3 ? 'ww' : ''}" style="left:calc(${w.da}*var(--mr-col) + 3px);width:calc(${w.ore}*var(--mr-col) - 6px)" title="Finestra ${hh(w.da)}–${hh(w.a)}">${w.ore >= 3 ? 'Finestra ' + hh(w.da) + '–' + hh(w.a) : ''}</div>`).join('');
   const esposto = S.l.e, raff = !esposto && O.some(o => ok(o.R)), passato = g.rel < 0;
-  return `<div class="tlw"><div class="tl" id="tl" tabindex="0" role="region" aria-label="Tabella ora per ora, scorre in orizzontale. Frecce sinistra e destra per il dettaglio di ogni ora"><div class="tlg" id="tlg" style="grid-template-columns:var(--mr-col-label) repeat(${N},var(--mr-col))">${bg}<div class="hov" id="hov"></div>
+  return `<div class="tlw"><div class="tl" id="tl" tabindex="0" role="region" aria-label="Tabella ora per ora, scorre in orizzontale"><div class="tlg" id="tlg" style="grid-template-columns:var(--mr-col-label) repeat(${N},var(--mr-col))">${bg}
   <div class="lab">Ora</div>${O.map((o, i) => `<div class="c hr ${i === now ? 'now' : ''}">${hh(o.h)}</div>`).join('')}
   <div class="lab">Finestra<small>bel tempo</small></div><div class="full" style="height:34px">${passato ? '<span class="cap" style="position:absolute;left:10px;top:8px">non calcolata per i giorni passati</span>' : wseg || '<span class="cap" style="position:absolute;left:10px;top:8px">nessuna ora sotto tutte le soglie</span>'}</div>
   ${row('Cielo', '', o => gl(o.simbolo, 26, o.notte), 40)}
@@ -553,7 +553,7 @@ function timeline(d) {
   ${row('Nuvole', '%', o => ok(o.C) ? n0(o.C) : na)}
   ${row('Umidità', '%, relativa', o => ok(o.UR) ? n0(o.UR) : na)}
   ${row('Visibilità', 'km', o => ok(o.VIS) ? lv(lvVIS(o.VIS), o.VIS >= 10000 ? n0(o.VIS / 1000) : n1(o.VIS / 1000)) : na)}
-  </div></div><div class="tip" id="tip" role="status"></div></div>`;
+  </div></div></div>`;
 }
 function disegnaGrafici() {
   const O = curOre, cT = $('#cT'), cP = $('#cP'); if (!O || !cT) return;
@@ -576,51 +576,6 @@ function disegnaGrafici() {
   P.forEach((v, h) => { if (!ok(v) || v < 1) return; const bx = col * h + col * .22, bw = col * .56, top = yp(v), bh = Hp - 4 - top; p += `<path d="M${bx} ${Hp - 4}V${top + Math.min(4, bh)}q0-4 4-4h${bw - 8}q4 0 4 4V${Hp - 4}z" fill="var(--mr-data-rain)"/>`; p += `<text x="${bx + bw / 2}" y="${top - 3}" text-anchor="middle" font-size="11" fill="var(--mr-ink-2)">${n0(v)}%</text>`; /* sempre, anche se bassa (8/12/2026) */ });
   cP.innerHTML = p + '</svg>';
 }
-function sopra(e) {
-  const tl = $('#tl'), g = $('#tlg'), hov = $('#hov'), tip = $('#tip'); if (!tl || !curOre) return;
-  const lab = g.querySelector('.lab').offsetWidth, N = curOre.length, col = (g.offsetWidth - lab) / N;
-  const rect = tl.getBoundingClientRect(), rx = e.clientX - rect.left + tl.scrollLeft - lab, i = Math.floor(rx / col);
-  if (rx < 0 || i < 0 || i >= N || e.clientX - rect.left < lab) { nascondiOra(); return; }
-  const wr = $('.tlw').getBoundingClientRect();
-  mostraOra(i, e.clientX - wr.left, e.clientY - wr.top);
-}
-function nascondiOra() {
-  const t = $('#tip'), h = $('#hov');
-  if (t) { t.style.display = 'none'; delete t.dataset.i; }
-  if (h) h.style.display = 'none';
-}
-// dettaglio di un'ora: lo usano mouse, tocco e tastiera (revisione 8/12/2026). px, py: posizione dentro .tlw
-function mostraOra(i, px, py) {
-  const g = $('#tlg'), hov = $('#hov'), tip = $('#tip'); if (!g || !curOre || !curOre[i]) return;
-  const lab = g.querySelector('.lab').offsetWidth, col = (g.offsetWidth - lab) / curOre.length;
-  const o = curOre[i]; hov.style.display = 'block'; hov.style.left = (lab + i * col) + 'px';
-  const fx = { pioggia: 'pioggia', temporali: 'temporali', vento: 'vento', visibilita: 'visibilità', buio: 'buio' };
-  // si riscrive solo quando cambia l'ora: il lettore di schermo non ripete lo stesso dettaglio a ogni movimento del mouse
-  if (tip.dataset.i !== String(i)) { tip.dataset.i = i; tip.innerHTML = `<b>${hh(o.h)}:00 · ${esc(nomeSimbolo(o.simbolo))}</b>${S.rel < 0 ? ' · ricostruito' : o.F ? ' · <span style="color:#9fd3b0">in finestra</span>' : o.FX && o.FX.length ? ' · fuori per ' + o.FX.map(x => fx[x]).join(', ') : ''}<dl>
-  <dt>Temperatura</dt><dd>${n0(ok(o.Tc) ? o.Tc : o.T)}°</dd><dt>Percepita</dt><dd>${n0(o.TA)}°</dd><dt>Pioggia</dt><dd>${ok(o.prob) ? n0(o.prob) + '% · ' : ''}${n1(o.P)} mm</dd><dt>Temporali</dt><dd>${n0(o.TS)}%</dd>
-  <dt>${S.l.e ? 'Vento in quota' : 'Vento'}</dt><dd>${n0(o.V)} km/h ${dirS(o.DIR)}</dd>${ok(o.R) && !S.l.e ? `<dt>Raffiche</dt><dd>${n0(o.R)} km/h</dd>` : ''}<dt>Zero termico</dt><dd>${mig(o.ZT)} m</dd><dt>Umidità</dt><dd>${ok(o.UR) ? n0(o.UR) + '%' : '–'}</dd><dt>Visibilità</dt><dd>${ok(o.VIS) ? n1(o.VIS / 1000) + ' km' : '–'}</dd></dl>`; }
-  tip.style.display = 'block';
-  const larga = $('.tlw').clientWidth; let lx = px + 16; if (lx + 230 > larga) lx = px - 246;
-  tip.style.left = Math.max(0, lx) + 'px'; tip.style.top = Math.max(0, py - 40) + 'px';
-}
-// tastiera sulla tabella ora per ora: ← → un'ora, Home / Fine prima e ultima, Esc chiude
-function tastiOra(e) {
-  const tl = $('#tl'), g = $('#tlg'), tip = $('#tip'); if (!tl || !g || !curOre) return;
-  const N = curOre.length, cur = tip && tip.dataset.i !== undefined ? +tip.dataset.i : -1;
-  let i;
-  if (e.key === 'Escape') { if (cur >= 0) { e.preventDefault(); nascondiOra(); } return; }
-  if (e.key === 'ArrowRight') i = cur < 0 ? Math.max(0, curOre.findIndex(o => o.h === new Date().getHours())) : Math.min(N - 1, cur + 1);
-  else if (e.key === 'ArrowLeft') i = cur < 0 ? Math.max(0, curOre.findIndex(o => o.h === new Date().getHours())) : Math.max(0, cur - 1);
-  else if (e.key === 'Home') i = 0;
-  else if (e.key === 'End') i = N - 1;
-  else return;
-  e.preventDefault();
-  const lab = g.querySelector('.lab').offsetWidth, col = (g.offsetWidth - lab) / N, x = lab + i * col;
-  // la colonna scelta resta visibile, non coperta dall'etichetta fissa a sinistra
-  if (x - tl.scrollLeft < lab) tl.scrollLeft = x - lab;
-  else if (x + col - tl.scrollLeft > tl.clientWidth) tl.scrollLeft = x + col - tl.clientWidth;
-  mostraOra(i, x - tl.scrollLeft + col, 70);
-}
 function giornaliero(d) {
   const g = d.giorno, p = ok(g.prob1mm) ? g.prob1mm : g.giornata.prob;
   const aff = g.affidabilita, lvA = aff === 'bassa' ? 'nota' : '';
@@ -634,7 +589,7 @@ function passato(d) {
   const g = d.giorno;
   return `<section class="sec" style="margin-top:22px"><div class="sech"><h2>${maiusc(giornoLungo(g.data))} · com'è andata</h2><span class="cap">misure della stazione dove c'è, altrimenti ricostruzione del servizio</span></div>
   <div class="scroll" tabindex="0" role="region" aria-label="Tabella, scorre in orizzontale"><table class="t"><thead><tr><th></th><th>Min</th><th>Max</th><th>Pioggia</th></tr></thead><tbody><tr><td>Ricostruito ${S.l.e ? 'alla quota del posto' : 'al posto'}</td><td>${n0(g.tmin)}°</td><td>${n0(g.tmax)}°</td><td>${n1(g.mm)} mm</td></tr><tr id="rStaz"><td colspan="4" class="cap">Cerco una stazione vicina…</td></tr></tbody></table></div></section>
-  <section class="sec"><div class="sech"><h2>Ora per ora</h2><span class="cap">ricostruito dai modelli, non misurato · ${S.l.e ? 'alla quota del posto (aria libera)' : 'al suolo'} · passa sopra o tocca un'ora per il dettaglio (con la tastiera: frecce ← →)</span></div>${timeline(d)}
+  <section class="sec"><div class="sech"><h2>Ora per ora</h2><span class="cap">ricostruito dai modelli, non misurato · ${S.l.e ? 'alla quota del posto (aria libera)' : 'al suolo'}</span></div>${timeline(d)}
   <div class="legend"><span><svg width="22" height="10" aria-hidden="true"><path d="M1 5h20" stroke="var(--mr-data-temp)" stroke-width="2"/></svg> temperatura</span><span><svg width="22" height="10" aria-hidden="true"><path d="M1 5h20" stroke="var(--mr-data-feel)" stroke-width="2" stroke-dasharray="4 3"/></svg> percepita</span><span><i class="sw" style="background:var(--mr-night)"></i>buio${d.luce ? ` · alba ${d.luce.alba}, tramonto ${d.luce.tramonto}` : ''}</span><span>○ △ ■ soglia superata</span></div></section>`;
 }
 // Pagella della pioggia (9/12/2026): cosa dice dati/verifica/pioggia.json, rifatto ogni mattina su GitHub.
@@ -766,11 +721,6 @@ function collegaScheda(d) {
   }
   const tl = $('#tl');
   if (tl) {
-    tl.addEventListener('mousemove', sopra);
-    tl.addEventListener('click', sopra); // sul telefono: un tocco mostra il dettaglio dell'ora
-    tl.addEventListener('keydown', tastiOra);
-    tl.addEventListener('blur', nascondiOra);
-    tl.addEventListener('mouseleave', nascondiOra);
     const now = tl.querySelector('.hr.now');
     if (now) tl.scrollLeft = Math.max(0, now.offsetLeft - 220);
     else if (tl.clientWidth < tl.scrollWidth) { // senza "adesso": dall'inizio della finestra migliore o dalle 7

@@ -15,7 +15,7 @@ In alternativa, da un terminale nella cartella `meteo-radar 2`: `python -m http.
   - intestazione con quota, tipo, ora dell'aggiornamento, modelli e famiglie; pulsanti Preferiti e Confronta;
   - i 12 giorni (−4…+7);
   - oggi e i due giorni dopo hanno la sintesi a 6 fattori (finestra di bel tempo, temporali con ora d'inizio,
-    vento, zero termico, percepita, valanghe), il profilo di quota e la timeline ora per ora con grafici e dettaglio al passaggio del mouse;
+    vento, zero termico, percepita, valanghe), il profilo di quota e la timeline ora per ora con grafici;
   - i giorni dopo hanno solo i valori giornalieri; i giorni passati mostrano ricostruzione e stazione;
   - dettaglio per esperti: famiglie di modelli, correzione, altri valori, valanghe, stazione vicina, com'è andata;
   - fonti e ora sempre visibili; avviso fisso nei posti di montagna.
@@ -63,7 +63,7 @@ In alternativa, da un terminale nella cartella `meteo-radar 2`: `python -m http.
   dal 20% "possibili", dal 40% "probabili".
 
 - **Migliorie del 7/12 sera** (senza toccare il motore):
-  - umidità relativa nella tabella "ora per ora" (riga e dettaglio al passaggio del mouse; il dato c'era già nel motore, campo UR);
+  - umidità relativa nella tabella "ora per ora" (il dato c'era già nel motore, campo UR);
   - soglie personali della finestra di bel tempo: "Cambia soglie" nel riquadro della scheda (pioggia, temporali, vento,
     visibilità; salvate nel browser, chiave mr-soglie-finestra). L'interfaccia cambia MR.previsione.SOGLIE_FINESTRA e ricalcola
     le finestre dei giorni dai dati orari (MR.previsione.finestreGiorno), quindi vale anche per le schede già in memoria;
@@ -75,7 +75,7 @@ In alternativa, da un terminale nella cartella `meteo-radar 2`: `python -m http.
 
 - **Correzioni del 7/12 sera (segnalate da Luca)**: l'elenco dei posti della ricerca in Pianifica era tagliato dal riquadro
   del titolo (overflow nascosto), ora si vede; il voto si scrive "7/10" ovunque (tolta la barra a quadratini); nell'ora per
-  ora un tocco sul telefono mostra il dettaglio dell'ora; confronto un po' più stretto sul telefono.
+  (la finestrella di dettaglio dell'ora è stata tolta il 14/12/2026, scelta di Luca); confronto un po' più stretto sul telefono.
 
 ## Verifiche fatte
 - Prove automatiche in un browser senza rete, con dati Open-Meteo simulati: desktop 1280 px e telefono 390 px,
