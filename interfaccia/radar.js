@@ -347,7 +347,7 @@ function scalaTempo() {
   return `<div class="rscala" aria-hidden="true"><i class="rpass" style="width:${pa.toFixed(2)}%"></i><i class="rfut" style="left:${pa.toFixed(2)}%"></i>
     <span class="radesso" style="left:${pa.toFixed(2)}%">adesso</span>${segni.join('')}</div>`;
 }
-const CHIP = [['pioggia', 'Pioggia'], ['nuvole', 'Nuvole'], ['fulmini', 'Fulmini e temporali'], ['preferiti', 'Preferiti']];
+const CHIP = [['pioggia', 'Pioggia'], ['nuvole', 'Nuvole'], ['fulmini', 'Fulmini<span class="solo-pc"> e temporali</span>'], ['preferiti', 'Preferiti']];
 
 // ------------------------------------------------ preferiti sulla mappa
 function luoghiPreferiti() {
@@ -396,7 +396,7 @@ function disegnaLegenda() {
 async function apri(contenitore) {
   const vista = ++R.vista;
   ferma();
-  contenitore.innerHTML = `<div class="sech" style="margin-bottom:6px"><div><p class="cap" style="margin:0 0 4px">Italia e Alpi · da ieri a domani</p><h1>Radar e previsione</h1></div></div>
+  contenitore.innerHTML = `<div class="sech" style="margin-bottom:6px"><div><p class="cap solo-pc" style="margin:0 0 4px">Italia e Alpi · da ieri a domani</p><h1>Radar e previsione</h1></div></div>
   <div class="loadline"><span class="spin"></span>Preparo la mappa…</div>`;
   try {
     await caricaLeaflet();
@@ -410,9 +410,9 @@ async function apri(contenitore) {
   if (R.prev && Date.now() - R.prev.ora > VALIDITA_PREV) R.prev = null;
   R.errorePrev = null;
   const pref = luoghiPreferiti();
-  contenitore.innerHTML = `<div class="sech" style="margin-bottom:6px"><div><p class="cap" style="margin:0 0 4px">Italia e Alpi · da ieri a domani</p><h1>Radar e previsione</h1></div></div>
+  contenitore.innerHTML = `<div class="sech" style="margin-bottom:6px"><div><p class="cap solo-pc" style="margin:0 0 4px">Italia e Alpi · da ieri a domani</p><h1>Radar e previsione</h1></div></div>
   <div class="rbarrasu"><div class="rlivelli" role="group" aria-label="Cosa mostrare">${CHIP.filter(([k]) => k !== 'preferiti' || pref.length).map(([k, t]) => `<button class="mchip" data-rl="${k}" aria-pressed="${R.livelli[k]}">${t}</button>`).join('')}</div>
-   ${pref.length ? `<label class="rsel">Vai a <select id="rCentra"><option value="">Italia e Alpi</option>${pref.map((p, j) => `<option value="${j}">${esc(p.nome)}</option>`).join('')}</select></label>` : ''}</div>
+   ${pref.length ? `<label class="rsel rvai"><span class="solo-pc">Vai a</span> <select id="rCentra" aria-label="Vai a"><option value="">Italia e Alpi</option>${pref.map((p, j) => `<option value="${j}">${esc(p.nome)}</option>`).join('')}</select></label>` : ''}</div>
   <div class="rmapw"><div id="rMappa" class="rmappa" role="region" aria-label="Mappa animata di pioggia, nuvole e fulmini"></div>
    <div class="rora" aria-live="polite"><div id="rOra"></div><span id="rTipo" class="rtipo"></span></div>
    <p class="rnota" id="rNota" role="status"></p></div>
@@ -470,7 +470,9 @@ async function apri(contenitore) {
 function adattaAltezza() {
   const mp = $('#rMappa'), main = $('#view'); if (!mp || !main) return;
   const tab = $('#tab'), barra = tab && getComputedStyle(tab).display !== 'none' ? tab.offsetHeight : 0;
-  const altro = main.getBoundingClientRect().height - mp.offsetHeight + barra;
+  const ultimo = [...main.children].reverse().find(x => x.getClientRects().length), sotto = ultimo ? ultimo.getBoundingClientRect().bottom + parseFloat(getComputedStyle(ultimo).marginBottom || 0) : 0;
+  const contenuto = sotto - main.getBoundingClientRect().top + parseFloat(getComputedStyle(main).paddingBottom || 0);
+  const altro = contenuto - mp.offsetHeight + barra;
   const h = Math.max(260, Math.round(window.innerHeight - altro));
   if (Math.abs(h - mp.offsetHeight) > 2) { mp.style.height = h + 'px'; if (R.mappa) R.mappa.invalidateSize(); }
 }

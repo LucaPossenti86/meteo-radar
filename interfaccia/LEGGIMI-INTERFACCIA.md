@@ -10,7 +10,7 @@ In alternativa, da un terminale nella cartella `meteo-radar 2`: `python -m http.
 
 ## Cosa c'è
 - **Pianifica**: ricerca mentre scrivi (elenchi locali, GeoNames, Open-Meteo per l'estero, OpenStreetMap solo col pulsante),
-  le tue mete per i prossimi 4 giorni (2 sul telefono), le schede aperte di recente, il contatore della quota.
+  le tue mete per i prossimi 4 giorni (anche sul telefono, in un riquadro per meta), le schede aperte di recente, il contatore della quota.
 - **Scheda**:
   - intestazione con quota, tipo, ora dell'aggiornamento, modelli e famiglie; pulsanti Preferiti e Confronta;
   - i 12 giorni (−4…+7);
@@ -119,3 +119,39 @@ In alternativa, da un terminale nella cartella `meteo-radar 2`: `python -m http.
   (il voto resta in testa alla scheda e, per i lettori di schermo, nel testo della tessera). Tutte le 12 tessere stanno nella
   larghezza, senza barra di scorrimento: una fila sopra gli 880 px di spazio, due file da 6 sotto (container query su `.daysw`;
   lì si nascondono "ora per ora"/"giornaliero"). Provato a 1280, 1024, 800, 390 e 320 px; axe 0 problemi.
+
+## Fondale su tutta la pagina e ritocchi dal mockup (13/12/2026, mockup approvato da Luca)
+Mockup: `mockup/meteo-radar-pc.mockup.json`; decisioni in `mockup/DECISIONI.md`. Copia di prima: `backup-interfaccia-2026-12-13/`.
+- **Fondale** (`cielo.js`, `cielo.css`): il cielo non è più solo in testa; è un livello dietro a tutta la pagina
+  (cielo, sole o luna, nuvole, tre catene di monti con neve, foschia, pini, più in basso fondo scuro con curve di livello).
+  Le testate sono trasparenti. Cambia con l'ora di consultazione (notte/alba/giorno/tramonto, con alba e tramonto del posto)
+  e con il tempo di adesso nel posto: il simbolo della fascia di oggi in corso (notte, mattina, pomeriggio, sera);
+  vento forte se il vento massimo di oggi arriva a 30 km/h.
+  Posto: nella scheda quello aperto; nelle altre pagine la prima meta dei preferiti; senza preferiti centro Italia, sereno.
+  La scheda non scarica niente in più (usa i dati che ha appena salvato). Per la prima meta si usano i dati leggeri in memoria
+  (validi un'ora): se sono scaduti e si apre direttamente Mappa, Radar, Confronto o Preferiti, si riscaricano (circa 4,5 chiamate).
+  Prove: `?cielo=tramonto,neve` (fase: notte, alba, giorno, tramonto; tempo: sereno, poco-nuvoloso, nuvoloso, coperto,
+  pioggia, temporale, neve, nebbia, vento).
+- **Testi sul fondale**: fuori dai riquadri bianchi i colori dell'inchiostro diventano chiari; dentro tornano quelli di sempre
+  (elenco dei riquadri bianchi in fondo a `cielo.css`: se si aggiunge un riquadro bianco nuovo, va messo lì).
+  Le tabelle del dettaglio per esperti stanno direttamente sul fondale.
+- **Pianifica**: tolte la legenda sotto le mete e il riquadro «Come si aggiorna».
+- **Mappa e Confronto**: tolta la scritta «vista d'insieme / vista leggera, aggiornata alle…».
+- **Radar**: fascia dei comandi più bassa (la mappa si allunga da sola); nel riquadro dell'ora solo giorno e ora
+  («misurato · ultimo» / «previsto» restano solo per i lettori di schermo).
+- Versione dei file: `?v=2026121301` per app.css, cielo.css, app.js, cielo.js.
+- Verificato nel browser (1280×800 e telefono 390×844): 6 pagine, nessun testo scuro sul fondale, varianti tramonto+neve,
+  giorno+temporale, alba+nebbia. Gli errori del ponte radar (`workers.dev`, CORS) nelle prove da 127.0.0.1 c'erano già.
+
+## Versione per telefono (14/12/2026, mockup approvato da Luca)
+Mockup: `mockup/meteo-radar-telefono.mockup.json`; piano e prove in `PIANO-TELEFONO.md`.
+Vale per schermi fino a 760 px; sopra, il PC è quello di prima. Copie di prima: `backup-telefono-2026-12-14/` (e `-fase4/`).
+- **Pianifica**: un riquadro per meta con 4 giorni (riquadro scuro sul giorno migliore); un tocco apre la scheda.
+- **Scheda**: freccia indietro, percorso, due pulsanti tondi (preferiti e confronto); i giorni su una riga che scorre.
+- **Radar**: mappa da bordo a bordo alta quanto lo spazio libero; comandi compatti in basso; niente «Legenda e fonti».
+- **Mappa**: senza fascia «Notte»; i posti della regione in un pannello dal basso, sopra la barra
+  (si chiude con ×, Esc, tocco fuori o trascinandolo in giù).
+- **Confronto**: tabella compatta (voto, temperature, pioggia, «temporali» solo se possibili); ogni cella apre la scheda;
+  «+ Aggiungi meta» sotto.
+- **Preferiti**: riquadri con maniglia per trascinare e menu «⋯»; «Condividi», «Esporta», «Importa».
+- Nel codice: `telefono()` in `app.js`, regole `@container app (max-width:760px)` in `app.css`, classi `solo-pc` / `solo-tel`.

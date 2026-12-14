@@ -187,6 +187,13 @@ function disegnaQuota() {
   el.innerHTML = `<div class="qt"><span>Dati meteo utilizzati</span><b class="num">${pc}%</b></div><div class="meter${pc >= 80 ? ' pieno' : ''}" role="img" aria-label="${pc}% del limite gratuito"><i style="width:${pc}%"></i></div>`;
 }
 
+// ------------------------------------------------ telefono (14/12/2026, mockup approvato da Luca)
+// stessa soglia delle regole @container app (max-width:760px) del foglio di stile
+const telefono = () => (document.querySelector('.stage') || document.body).offsetWidth <= 760;
+const SVG_MANIGLIA = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const SVG_ALTRO = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg>';
+const SVG_AVANTI = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 // ------------------------------------------------ PIANIFICA (home)
 let cercaTimer = null, cercaUltima = '', cercaRis = [], cercaSel = -1;
 function vHome() {
@@ -194,19 +201,22 @@ function vHome() {
   const pref = MR.preferiti.tutti();
   const rec = recenti();
   let h = `<div class="homehead">${contour()}<p class="cap" style="position:relative;margin:0 0 6px">${maiusc(GIORNI_L[oggi.getDay()])} ${oggi.getDate()} ${MESI[oggi.getMonth()]}</p><h1>Dove vale la pena andare nei prossimi giorni?</h1>
-  <div class="search">${ic('i-cerca', 20)}<input id="q" type="search" placeholder="Cerca una cima, un rifugio, un passo o un paese" aria-label="Cerca un posto" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="drop" aria-autocomplete="list"><div class="drop" id="drop" role="listbox" aria-label="Risultati"></div></div></div>
+  <div class="search">${ic('i-cerca', 20)}<input id="q" type="search" placeholder="Cerca una cima, un rifugio, un passo${telefono() ? '' : ' o un paese'}" aria-label="Cerca un posto" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="drop" aria-autocomplete="list"><div class="drop" id="drop" role="listbox" aria-label="Risultati"></div></div></div>
   <div class="cols"><section><div class="sech"><h2>Le tue mete</h2><span class="stamp" id="prefStamp"></span></div>`;
   if (!pref.length) {
     h += `<div class="empty">${ic('i-stella', 36)}<h2>Nessuna meta salvata</h2><p>Apri la scheda di un posto e premi <b>Aggiungi ai preferiti</b>: qui vedrai il voto e il vento dei prossimi quattro giorni per tutte le tue mete.</p></div>`;
   } else {
     const head = [0, 1, 2, 3].map(r => r === 0 ? 'Oggi' : r === 1 ? 'Domani' : '');
+    if (telefono()) { // telefono: un riquadro per meta con 4 giorni; un tocco apre la scheda
+      h += `<ul class="mcards">${pref.map((p, i) => `<li><a class="mcard" href="${linkScheda(p.luogo)}"><div class="mct">${ic(iconaLuogo(p.luogo), 22)}<div class="mcn"><div class="nm">${esc(p.nome)}</div><div class="cap">${[ok(p.luogo.q) ? `<span class="num">${mig(p.luogo.q)} m</span>` : '', esc(p.luogo.r || '')].filter(Boolean).join(' · ')}</div></div>${SVG_AVANTI}</div>
+      <div class="mcg">${[0, 1, 2, 3].map(r => `<div class="mcc"><span class="ml" data-rel="${r}">${head[r] || '…'}</span><div class="mcv load" id="pc${i}_${r}"><div class="skel" style="width:70%"></div></div></div>`).join('')}</div></a></li>`).join('')}</ul>`;
+    } else
     h += `<div class="scroll" tabindex="0" role="region" aria-label="Tabella, scorre in orizzontale"><table class="mx"><thead><tr><th>Meta</th>${head.map((t, i) => `<th id="ph${i}">${t || '…'}</th>`).join('')}</tr></thead><tbody>
     ${pref.map((p, i) => `<tr data-href="${linkScheda(p.luogo)}" tabindex="0" aria-label="Apri la scheda di ${esc(p.nome)}"><td><div style="display:flex;gap:8px;align-items:flex-start">${ic(iconaLuogo(p.luogo), 20)}<div><div class="nm">${esc(p.nome)}</div><div class="cap">${[ok(p.luogo.q) ? `<span class="num" style="white-space:nowrap">${mig(p.luogo.q)} m</span>` : '', esc(p.luogo.r || '')].filter(Boolean).join(' · ')}</div></div></div></td>${[0, 1, 2, 3].map(r => `<td class="load" id="pc${i}_${r}"><div class="skel" style="width:70%"></div></td>`).join('')}</tr>`).join('')}
-    </tbody></table></div>
-    <div class="legend"><span>${LEGENDA_VOTO}</span><span>Riquadro scuro: giorno migliore per la meta</span><span>Vento: il più forte tra le 8 e le 20, km/h, con la provenienza (nei posti esposti è quello in quota)</span></div>`;
+    </tbody></table></div>`; // legenda tolta il 13/12/2026 (mockup approvato da Luca)
   }
   h += `</section><aside><h2>Aperte di recente</h2>${rec.length ? rec.slice(0, 5).map(r => `<a class="rec" href="${linkScheda(r.tipo && !r.l.k && (r.l.t === 'G' || r.l.t === 'X' || !r.l.t) ? Object.assign({}, r.l, { k: r.tipo.split(' · ')[0] }) : r.l)}">${ic(iconaLuogo(r.l, r.tipo), 22)}<div><div class="nm" style="font-weight:600">${esc(r.l.n)}</div><div class="cap">${[ok(r.l.q) ? mig(r.l.q) + ' m' : '', esc(r.l.r || '')].filter(Boolean).join(' · ')}</div></div><span class="cap">${fa(r.ora)}</span></a>`).join('') : '<p class="cap">Le schede che apri compaiono qui.</p>'}
-  <div class="note"><b>Come si aggiorna.</b> Le mete qui usano dati leggeri (circa 4,5 chiamate per meta, vento compreso, 8 per i posti esposti). La scheda completa (19 modelli, scenari, stazioni) si scarica solo quando la apri e costa circa 55 chiamate della quota gratuita. Tutto resta valido un'ora.</div></aside></div>
+  </aside></div>
   <p class="cap" style="margin-top:28px">Fonti: dati meteo Open-Meteo.com (CC BY 4.0) · ricerca GeoNames e Open-Meteo · OpenStreetMap solo a richiesta.</p>`;
   $('#view').innerHTML = h;
   collegaRicerca();
@@ -226,18 +236,24 @@ async function caricaMete(pref) {
     if (vista !== vistaAttuale) return; // si è cambiata pagina
     disegnaQuota();
     const giorni = m && m.media ? m.media.filter(g => g.rel >= 0 && g.rel <= 3) : [];
-    if (!giorni.length) { errori++; for (let r = 0; r < 4; r++) { const c = $('#pc' + i + '_' + r); if (c) { c.className = ''; c.innerHTML = r === 0 ? '<span class="cap">dati non arrivati</span>' : ''; } } continue; }
-    if (!intestato) { giorni.forEach(g => { const th = $('#ph' + g.rel); if (th && g.rel >= 2) th.textContent = maiusc(giornoBreve(g.data)); }); intestato = true; }
+    if (!giorni.length) { errori++; for (let r = 0; r < 4; r++) { const c = $('#pc' + i + '_' + r); if (c) { c.className = c.classList.contains('mcv') ? 'mcv' : ''; c.innerHTML = r === 0 ? '<span class="cap">dati non arrivati</span>' : ''; } } continue; }
+    if (!intestato) { giorni.forEach(g => { if (g.rel < 2) return; const th = $('#ph' + g.rel); if (th) th.textContent = maiusc(giornoBreve(g.data)); document.querySelectorAll(`.ml[data-rel="${g.rel}"]`).forEach(x => { x.textContent = maiusc(giornoBreve(g.data)); }); }); intestato = true; }
     const migliore = giorni.reduce((b, g) => ((g.giornata.voto || 0) > (b.giornata.voto || 0) ? g : b), giorni[0]);
     const tutti = giorni.every(g => g.giornata.voto === migliore.giornata.voto);
     giorni.forEach(g => {
       const c = $('#pc' + i + '_' + g.rel); if (!c) return;
-      c.className = !tutti && g === migliore ? 'bestd' : '';
-      c.innerHTML = cellaMeta(g, m);
+      const tel = c.classList.contains('mcv');
+      c.className = (tel ? 'mcv' : '') + (!tutti && g === migliore ? ' bestd' : '');
+      c.innerHTML = tel ? cellaMetaTel(g, m) : cellaMeta(g, m);
     });
   }
   const st = $('#prefStamp');
   if (st) st.innerHTML = `<i></i>media dei modelli, aggiornata alle ${ora(Date.now())}${errori ? ` · ${errori} ${errori === 1 ? 'meta senza dati' : 'mete senza dati'}` : ''}`;
+}
+// telefono: solo voto e temperature (come nel mockup); il perché del voto resta nel suggerimento
+function cellaMetaTel(g, m) {
+  const corr = m && m.corretti && m.corretti[g.data];
+  return `<b class="num" title="${esc(motiviVoto(g.giornata.motivi))}">${su10(g.giornata.voto)}</b><small class="num">${n0(corr && ok(corr.tmax) ? corr.tmax : g.tmax)}°/${n0(corr && ok(corr.tmin) ? corr.tmin : g.tmin)}°</small>`;
 }
 function cellaMeta(g, m) {
   const voto = g.giornata.voto;
@@ -334,18 +350,22 @@ function intestazione(d) {
   let stamp = '';
   if (d) stamp = `<span class="stamp ${vecchio ? 'old' : ''}" style="margin-left:4px"><i></i>${vecchio ? 'dati delle ' + ora(d.scaricata) : 'aggiornata alle ' + ora(d.scaricata)}</span>`;
   else if (S.caricando) stamp = `<span class="stamp"><span class="spin" style="width:10px;height:10px"></span>scarico i dati…</span>`;
-  return `<header class="head">${contour()}<div class="crumb"><a href="#home">Pianifica</a>${l.r ? ' › ' + esc(l.r) : ''}</div>
+  const tel = telefono();
+  const briciole = `<div class="crumb"><a href="#home">Pianifica</a>${l.r ? ' › ' + esc(l.r) : ''}</div>`;
+  const barra = tel ? `<div class="tbar"><button class="indietro" id="bIndietro" aria-label="Torna indietro">${SVG_INDIETRO}</button>${briciole}${azioniTesta(pref, conf)}</div>` : briciole;
+  return `<header class="head">${contour()}${barra}
   <div class="hrow"><div><h1>${esc(l.n)}</h1>
   <div class="meta">${ok(quota) ? `<span class="pill num">${mig(quota)} m</span>` : ''}${tipo ? `<span class="pill">${esc(tipo)}${l.e ? ' · posto esposto' : ''}</span>` : ''}${stamp}</div></div>
-  ${d ? '' : azioniTesta(pref, conf)}</div>
-  ${d ? oggiTesta(d, azioniTesta(pref, conf)) : ''}</header>`;
+  ${d || tel ? '' : azioniTesta(pref, conf)}</div>
+  ${d ? oggiTesta(d, tel ? '' : azioniTesta(pref, conf)) : ''}</header>`;
 }
 // pulsanti della testata (8/12/2026): stanno nella riga dei dati del giorno; la scritta resta "Aggiungi ai preferiti",
 // la stella piena e il pulsante evidenziato dicono che il posto è già salvato
-function bottonePref(on) { return `<button class="btn ${on ? 'on' : ''}" id="bPref" aria-pressed="${on}">${ic(on ? 'i-stellap' : 'i-stella', 18)}Aggiungi ai preferiti</button>`; }
-function azioniTesta(pref, conf) {
-  return `<div class="acts">${bottonePref(pref)}<button class="btn ${conf ? 'on' : ''}" id="bConf" aria-pressed="${conf}">${ic('i-conf', 18)}${conf ? 'Nel confronto' : 'Confronta'}</button></div>`;
-}
+// Sul telefono (14/12/2026) sono due tondi con la sola icona, in alto a destra: il nome resta per i lettori di schermo.
+function bottonePref(on) { const t = telefono(); return `<button class="btn ${on ? 'on' : ''}${t ? ' tondo' : ''}" id="bPref" aria-pressed="${on}"${t ? ' aria-label="Aggiungi ai preferiti" title="Aggiungi ai preferiti"' : ''}>${ic(on ? 'i-stellap' : 'i-stella', t ? 22 : 18)}${t ? '' : 'Aggiungi ai preferiti'}</button>`; }
+function bottoneConf(on) { const t = telefono(); return `<button class="btn ${on ? 'on' : ''}${t ? ' tondo' : ''}" id="bConf" aria-pressed="${on}"${t ? ' aria-label="Nel confronto" title="Nel confronto"' : ''}>${ic('i-conf', t ? 22 : 18)}${t ? '' : on ? 'Nel confronto' : 'Confronta'}</button>`; }
+function azioniTesta(pref, conf) { return `<div class="acts">${bottonePref(pref)}${bottoneConf(conf)}</div>`; }
+const SVG_INDIETRO = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function oggiTesta(d, azioni) {
   const g = d.giorno, c = d.corretto;
   const aff = g.affidabilita ? maiusc(g.affidabilita) : '–';
@@ -604,7 +624,7 @@ function tastiOra(e) {
 function giornaliero(d) {
   const g = d.giorno, p = ok(g.prob1mm) ? g.prob1mm : g.giornata.prob;
   const aff = g.affidabilita, lvA = aff === 'bassa' ? 'nota' : '';
-  return `<section class="sec" style="margin-top:22px"><div class="sech"><h2>${maiusc(giornoLungo(g.data))} · previsione del giorno</h2><span class="cap">oltre dopodomani l'ora esatta è poco sicura: solo valori giornalieri</span></div>
+  return `<section class="sec" style="margin-top:22px"><div class="sech"><h2>${maiusc(giornoLungo(g.data))} · previsione del giorno</h2><span class="cap nota-cielo">oltre dopodomani l'ora esatta è poco sicura: solo valori giornalieri</span></div>
   <div class="syn">${fat('Temperatura', `${n0(g.tmax)}° / ${n0(g.tmin)}°`, S.l.e ? 'alla quota del posto' : 'al suolo', 'media per famiglie', '')}
   ${fat('Pioggia di almeno 1 mm', ok(p) ? `${n0(p)}<small>%</small>` : null, `${n1(g.mm)} mm in media`, ok(g.prob1mm) ? testoScenari(d.modelli) : 'quota di modelli che la danno', '')}
   ${fat('Affidabilità', aff ? maiusc(aff) : null, ok(g.scarto) ? `le previsioni differiscono di ${n1(g.scarto)}°` : '', `alta sotto ${n1(MR.previsione.REGOLE.sogliaAlta)}°, bassa sopra ${n1(MR.previsione.REGOLE.sogliaBassa)}°`, lvA)}
@@ -731,15 +751,18 @@ async function caricaStazione(d) {
 function collegaScheda(d) {
   const bp = $('#bPref'), bc = $('#bConf'), br = $('#bRiprova');
   if (bp) bp.onclick = () => { MR.preferiti.cambia(S.l); const on = MR.preferiti.contiene(S.l); bp.outerHTML = bottonePref(on); annuncia(on ? 'Aggiunto ai preferiti' : 'Tolto dai preferiti'); collegaScheda(d); };
-  if (bc) bc.onclick = () => { MR.confronto.cambia(S.l); const on = MR.confronto.contiene(S.l); bc.outerHTML = `<button class="btn ${on ? 'on' : ''}" id="bConf" aria-pressed="${on}">${ic('i-conf', 18)}${on ? 'Nel confronto' : 'Confronta'}</button>`; annuncia(on ? 'Aggiunto al confronto' : 'Tolto dal confronto'); collegaScheda(d); };
+  if (bc) bc.onclick = () => { MR.confronto.cambia(S.l); const on = MR.confronto.contiene(S.l); bc.outerHTML = bottoneConf(on); annuncia(on ? 'Aggiunto al confronto' : 'Tolto dal confronto'); collegaScheda(d); };
   if (br) br.onclick = () => { S.v = null; vScheda(S.codice); };
+  const bi = $('#bIndietro');
+  if (bi) bi.onclick = () => { if (navigatoDentro) history.back(); else location.hash = '#home'; };
   const bs = $('#bSoglie');
   if (bs) bs.onclick = () => dialogoSoglie(() => { ricalcolaFinestre(S.v); disegnaScheda(); $('#bSoglie')?.focus(); });
   if (!d) return;
   const days = $('#days');
   if (days) {
     days.onclick = e => { const b = e.target.closest('[data-day]'); if (!b) return; S.rel = +b.dataset.day; const sl = days.scrollLeft; disegnaScheda(); const nd = $('#days'); if (nd) nd.scrollLeft = sl; $('[data-day="' + S.rel + '"]')?.focus({ preventScroll: true }); };
-    if (!collegaScheda.giaScorso) { const sel = days.querySelector('[aria-pressed=true]'); if (sel) days.scrollLeft = Math.max(0, sel.offsetLeft - days.offsetLeft - 120); }
+    const sel = days.querySelector('[aria-pressed=true]');
+    if (sel) days.scrollLeft = Math.max(0, telefono() ? sel.getBoundingClientRect().right - days.getBoundingClientRect().right + 12 : sel.offsetLeft - days.offsetLeft - 120);
   }
   const tl = $('#tl');
   if (tl) {
@@ -778,22 +801,24 @@ async function caricaAvvisi(d) {
 }
 
 // ------------------------------------------------ PREFERITI
-const P = { modifica: null, tolto: null, dialogo: null, meteo: new Map() };
+const P = { modifica: null, tolto: null, dialogo: null, menu: null, meteo: new Map() };
 function vPreferiti() {
   const L = MR.preferiti.tutti();
-  let h = `<div class="sech"><div><p class="cap" style="margin:0 0 4px">${L.length} ${L.length === 1 ? 'posto' : 'posti'} · salvati in questo browser</p><h1>Preferiti</h1></div><div class="acts">${L.length ? '<button class="btn" data-dlg="link">Porta sul telefono</button><button class="btn" data-dlg="esporta">Esporta</button>' : ''}<button class="btn" data-dlg="importa">Importa</button></div></div>`;
+  let h = `<div class="sech"><div><p class="cap solo-pc" style="margin:0 0 4px">${L.length} ${L.length === 1 ? 'posto' : 'posti'} · salvati in questo browser</p><h1>Preferiti</h1></div><div class="acts">${L.length ? '<button class="btn" data-dlg="link"><span class="solo-pc">Porta sul telefono</span><span class="solo-tel">Condividi</span></button><button class="btn" data-dlg="esporta">Esporta</button>' : ''}<button class="btn" data-dlg="importa">Importa</button></div></div>`;
   if (!L.length) h += `<div class="empty">${ic('i-stella', 40)}<h2>Nessun preferito</h2><p>Apri la scheda di una cima, di un rifugio o di un paese e premi <b>Aggiungi ai preferiti</b>. Li ritrovi qui e in Pianifica, con il meteo di oggi e domani.</p><div class="acts" style="justify-content:center"><a class="btn pri" href="#home">Cerca un posto</a><button class="btn" data-dlg="importa">Importa da un file</button></div></div>`;
   else {
     if (MR.preferiti.daRicordare()) h += `<div class="banner l-nota">${ic('i-info', 20)}<div style="flex:1"><b>Nessuna copia recente.</b> I preferiti vivono solo in questo browser: se cancelli i dati di navigazione spariscono.</div><button class="btn" data-dlg="esporta" style="min-height:36px;padding:4px 12px">Esporta ora</button></div>`;
     h += `<ol class="pfl">${L.map((p, i) => {
       const l = p.luogo;
-      return `<li class="pf"><div class="ord"><button class="ib" data-mvp="${esc(p.id)}" data-d="-1" aria-label="Sposta su ${esc(p.nome)}" ${i === 0 ? 'disabled' : ''}>▲</button><button class="ib" data-mvp="${esc(p.id)}" data-d="1" aria-label="Sposta giù ${esc(p.nome)}" ${i === L.length - 1 ? 'disabled' : ''}>▼</button></div>
+      const menu = P.menu === p.id;
+      return `<li class="pf" data-pid="${esc(p.id)}"><button class="mani solo-tel" data-trasc="${esc(p.id)}" aria-label="Cambia posto a ${esc(p.nome)}: trascina, oppure frecce su e giù">${SVG_MANIGLIA}</button><div class="ord"><button class="ib" data-mvp="${esc(p.id)}" data-d="-1" aria-label="Sposta su ${esc(p.nome)}" ${i === 0 ? 'disabled' : ''}>▲</button><button class="ib" data-mvp="${esc(p.id)}" data-d="1" aria-label="Sposta giù ${esc(p.nome)}" ${i === L.length - 1 ? 'disabled' : ''}>▼</button></div>
       <div class="pfn">${ic(iconaLuogo(l), 22)}<div style="flex:1">${P.modifica === p.id ? `<form data-ren="${esc(p.id)}" class="renf"><input id="rin" value="${esc(p.nome)}" maxlength="60" aria-label="Nuovo nome"><button class="btn pri" style="min-height:40px">Salva</button><button type="button" class="btn" data-canc="1" style="min-height:40px">Annulla</button></form>`
         : `<a class="nm" href="${linkScheda(l)}">${esc(p.nome)}</a>${p.nome !== l.n ? `<div class="cap">${esc(l.n)}</div>` : ''}<div class="cap">${[ok(l.q) ? `<span class="num">${mig(l.q)} m</span>` : '', esc(l.r || '')].filter(Boolean).join(' · ')}</div>`}</div></div>
       <div class="pfd" id="pfm${i}">${[0, 1].map(d => `<div class="mini"><span class="cap">${d ? 'Domani' : 'Oggi'}</span><div class="skel" style="width:48px;height:22px"></div></div>`).join('')}</div>
-      <div class="pfa"><button class="btn" data-ren1="${esc(p.id)}">Rinomina</button><button class="btn" data-del="${esc(p.id)}" aria-label="Togli ${esc(p.nome)}">Togli</button></div></li>`;
+      <div class="pfa"><button class="btn" data-ren1="${esc(p.id)}">Rinomina</button><button class="btn" data-del="${esc(p.id)}" aria-label="Togli ${esc(p.nome)}">Togli</button></div>
+      <div class="pfm solo-tel"><button class="ib3" data-menu="${esc(p.id)}" aria-haspopup="menu" aria-expanded="${menu}" aria-label="Altro per ${esc(p.nome)}">${SVG_ALTRO}</button>${menu ? `<div class="pmenu" role="menu" aria-label="${esc(p.nome)}"><button role="menuitem" data-ren1="${esc(p.id)}">Rinomina</button><button role="menuitem" data-mvp="${esc(p.id)}" data-d="-1" ${i === 0 ? 'disabled' : ''}>Sposta su</button><button role="menuitem" data-mvp="${esc(p.id)}" data-d="1" ${i === L.length - 1 ? 'disabled' : ''}>Sposta giù</button><button role="menuitem" data-cmp="${esc(p.id)}">${MR.confronto.contiene(l) ? 'Togli dal confronto' : 'Nel confronto'}</button><button role="menuitem" data-del="${esc(p.id)}">Togli</button></div>` : ''}</div></li>`;
     }).join('')}</ol>
-    <p class="cap">Oggi e domani: voto e temperature (corrette con una stazione dove c'è). I nomi che scegli valgono solo per te; sotto resta il nome originale.</p>`;
+    <p class="cap solo-pc">Oggi e domani: voto e temperature (corrette con una stazione dove c'è). I nomi che scegli valgono solo per te; sotto resta il nome originale.</p>`;
   }
   if (P.tolto) h += `<div class="toast" role="status">Tolto <b>${esc(P.tolto.nome)}</b> dai preferiti.<button data-undo="1">Annulla</button></div>`;
   if (P.dialogo) h += dialogoPreferiti();
@@ -841,16 +866,45 @@ function dialogoPreferiti() {
   return `<div class="ovl" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgt">${body.replace('<h2>', '<h2 id="dlgt">')}<div class="acts" style="justify-content:flex-end;margin-top:14px">${azioni}<button class="btn" data-close="1">Chiudi</button></div></div></div>`;
 }
 let tostTimer = null;
+// telefono: la maniglia a sinistra di ogni meta. Col dito si trascina su o giù; da tastiera le frecce spostano di un posto.
+function collegaTrascina() {
+  document.querySelectorAll('.mani[data-trasc]').forEach(m => {
+    const id = m.dataset.trasc;
+    m.onkeydown = e => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault(); MR.preferiti.sposta(id, e.key === 'ArrowUp' ? -1 : 1); vPreferiti(); $(`.mani[data-trasc="${CSS.escape(id)}"]`)?.focus(); annuncia('Spostato');
+    };
+    m.onpointerdown = e => {
+      const li = m.closest('.pf'), lista = [...li.parentElement.children], da = lista.indexOf(li), y0 = e.clientY;
+      let a = da;
+      m.setPointerCapture(e.pointerId); li.classList.add('trascina'); e.preventDefault();
+      m.onpointermove = ev => {
+        const dy = ev.clientY - y0; li.style.transform = `translateY(${dy}px)`;
+        const centro = li.getBoundingClientRect().top + li.offsetHeight / 2;
+        a = da; lista.forEach((x, j) => { if (x === li) return; const r = x.getBoundingClientRect(), mezzo = r.top + r.height / 2; if (j > da && centro > mezzo) a = Math.max(a, j); if (j < da && centro < mezzo) a = Math.min(a, j); });
+      };
+      m.onpointerup = m.onpointercancel = () => {
+        m.onpointermove = m.onpointerup = m.onpointercancel = null; li.classList.remove('trascina'); li.style.transform = '';
+        if (a !== da) { for (let k = 0; k < Math.abs(a - da); k++) MR.preferiti.sposta(id, a > da ? 1 : -1); vPreferiti(); annuncia('Spostato'); }
+      };
+    };
+  });
+}
 function collegaPreferiti(L) {
   const v = $('#view');
   // chiusura della finestra: il fuoco torna al pulsante che l'aveva aperta (revisione 8/12/2026)
   const chiudiDlg = () => { const k = P.dialogo; P.dialogo = null; vPreferiti(); const t = $(`.acts [data-dlg="${k}"]`) || $('[data-dlg]'); if (t) t.focus(); else v.focus({ preventScroll: true }); };
   v.onclick = async e => {
-    const b = e.target.closest('button,[data-close]'); if (!b) return;
+    const b = e.target.closest('button,[data-close]');
+    if (P.menu && (!b || !b.closest('.pfm'))) { const id = P.menu; P.menu = null; vPreferiti(); if (!b) { $(`[data-menu="${CSS.escape(id)}"]`)?.focus(); return; } }
+    if (!b) return;
     const d = b.dataset;
+    if (d.menu) { P.menu = P.menu === d.menu ? null : d.menu; vPreferiti(); (P.menu ? $('.pmenu button:not([disabled])') : $(`[data-menu="${CSS.escape(d.menu)}"]`))?.focus(); return; }
+    if (b.closest('.pmenu')) P.menu = null; // una voce del menu lo chiude
+    if (d.cmp) { const p = MR.preferiti.tutti().find(x => x.id === d.cmp); if (p) { MR.confronto.cambia(p.luogo); annuncia(MR.confronto.contiene(p.luogo) ? 'Aggiunto al confronto' : 'Tolto dal confronto'); } vPreferiti(); $(`[data-menu="${CSS.escape(d.cmp)}"]`)?.focus(); return; }
     if (d.close !== undefined && (e.target === b)) { chiudiDlg(); return; }
     if (d.dlg) { P.dialogo = d.dlg; vPreferiti(); $('.dlg button')?.focus(); return; }
-    if (d.mvp) { MR.preferiti.sposta(d.mvp, +d.d); vPreferiti(); $(`[data-mvp="${CSS.escape(d.mvp)}"][data-d="${d.d}"]`)?.focus(); return; }
+    if (d.mvp) { MR.preferiti.sposta(d.mvp, +d.d); vPreferiti(); const t = $(`.ord [data-mvp="${CSS.escape(d.mvp)}"][data-d="${d.d}"]`); (t && t.offsetParent && !t.disabled ? t : $(`[data-menu="${CSS.escape(d.mvp)}"]`))?.focus(); annuncia('Spostato'); return; }
     if (d.ren1) { P.modifica = d.ren1; vPreferiti(); const i = $('#rin'); if (i) { i.focus(); i.select(); } return; }
     if (d.canc) { P.modifica = null; vPreferiti(); return; }
     if (d.del) {
@@ -876,6 +930,14 @@ function collegaPreferiti(L) {
     }
     if (d.unisci) { const n = MR.preferiti.unisci(P.daLink); P.daLink = null; P.dialogo = null; history.replaceState(null, '', '#preferiti'); vPreferiti(); annuncia(`Aggiunti ${n} posti`); }
   };
+  // menu «⋯» da tastiera: frecce tra le voci, Esc chiude e torna al pulsante
+  if (P.menu && !P.dialogo) document.onkeydown = e => {
+    if (!P.menu) return;
+    const voci = [...document.querySelectorAll('.pmenu button:not([disabled])')], i = voci.indexOf(document.activeElement);
+    if (e.key === 'Escape') { const id = P.menu; P.menu = null; vPreferiti(); $(`[data-menu="${CSS.escape(id)}"]`)?.focus(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); voci[(i + (e.key === 'ArrowDown' ? 1 : voci.length - 1)) % voci.length]?.focus(); }
+  };
+  collegaTrascina();
   const f = $('form[data-ren]');
   if (f) {
     f.onsubmit = e => { e.preventDefault(); MR.preferiti.rinomina(f.dataset.ren, $('#rin').value); P.modifica = null; vPreferiti(); };
@@ -893,14 +955,14 @@ function collegaPreferiti(L) {
       else if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
     }
   };
-  else document.onkeydown = null;
+  else if (!P.menu) document.onkeydown = null;
 }
 
 // ------------------------------------------------ CONFRONTO
 const C = { aggiungi: false };
 async function vConfronto() {
   const posti = MR.confronto.luoghi(), vista = vistaAttuale;
-  const testa = `<div class="sech"><div><p class="cap" style="margin:0 0 4px">${posti.length} ${posti.length === 1 ? 'meta' : 'mete'} su ${MR.confronto.MAX} · oggi e 7 giorni</p><h1>Confronto mete</h1></div><span class="stamp" id="cStamp"></span></div>`;
+  const testa = `<div class="sech"><div><p class="cap solo-pc" style="margin:0 0 4px">${posti.length} ${posti.length === 1 ? 'meta' : 'mete'} su ${MR.confronto.MAX} · oggi e 7 giorni</p><h1>Confronto mete</h1></div></div>`; // scritta «vista leggera, aggiornata alle…» tolta il 13/12/2026
   if (posti.length < 2) {
     $('#view').innerHTML = testa + `<div class="empty">${ic('i-conf', 40)}<h2>${posti.length ? 'Aggiungi almeno un\'altra meta' : 'Nessuna meta da confrontare'}</h2><p>${posti.length ? `Hai già <b>${esc(posti[0].n)}</b>. ` : ''}Premi <b>Aggiungi meta</b> qui sotto, oppure premi <b>Confronta</b> nella sua scheda. Si confrontano fino a ${MR.confronto.MAX} mete.</p>${cercaAggiungi()}</div>`;
     collegaConfronto(); return;
@@ -923,7 +985,8 @@ async function vConfronto() {
   const pari = vinti.filter(v => v === top).length > 1;
   let h = testa;
   if (t.errori.length) h += `<div class="banner l-nota">${ic('i-info', 20)}<div>${esc(t.errori[0])}</div></div>`;
-  h += top > 0 ? `<p class="verdict">${pari ? 'Più mete hanno' : `<b>${esc(P2[jb].n)}</b> ha`} il voto più alto in <b>${top} ${top === 1 ? 'giorno' : 'giorni'} su ${D.length}</b>.<span class="cap"> Il riquadro scuro segna la meta migliore di ogni giorno (anche più di una, se hanno lo stesso voto); se sono tutte pari non si segna nessuna. La decisione resta tua.</span></p>` : '';
+  h += top > 0 ? `<p class="verdict">${pari ? 'Più mete hanno' : `<b>${esc(P2[jb].n)}</b> ha`} il voto più alto in <b>${top} ${top === 1 ? 'giorno' : 'giorni'} su ${D.length}</b>.<span class="cap solo-pc"> Il riquadro scuro segna la meta migliore di ogni giorno (anche più di una, se hanno lo stesso voto); se sono tutte pari non si segna nessuna. La decisione resta tua.</span><span class="cap solo-tel"> Il riquadro scuro segna la meta migliore del giorno.</span></p>` : '';
+  if (telefono()) { $('#view').innerHTML = h + tabellaConfrontoTel(P2, D, temporali); collegaConfronto(P2); return; }
   h += `<div id="caddbar" class="caddbar">${C.aggiungi ? cercaAggiungi() : ''}</div><div class="cmpw"><table class="cmp"><thead><tr><th class="dcol">Giorno</th>${P2.map((l, j) => `<th><div class="mh">${ic(iconaLuogo(l), 20)}<div><div class="nm">${esc(l.n)}</div><div class="cap">${[ok(l.q) ? `<span class="num">${mig(l.q)} m</span>` : '', esc(l.r || '')].filter(Boolean).join(' · ')}</div></div><button class="x" data-rm="${j}" aria-label="Togli ${esc(l.n)} dal confronto">×</button></div><a class="cap" href="${linkScheda(l)}">Apri la scheda completa</a></th>`).join('')}
   ${P2.length < MR.confronto.MAX ? `<th class="addc"><button class="btn" data-addopen="1" aria-expanded="${!!C.aggiungi}" aria-controls="caddbar">+ Aggiungi meta</button></th>` : ''}</tr></thead><tbody>
   ${D.map(g => `<tr class="${g.rel === 3 ? 'sepd' : ''}"><th class="dcol"><b>${g.rel === 0 ? 'Oggi' : g.rel === 1 ? 'Domani' : maiusc(giornoBreve(g.data))}</b><div class="cap">${g.rel <= 2 ? 'ora per ora' : 'giornaliero'}</div></th>${g.celle.map((c, j) => {
@@ -936,9 +999,23 @@ async function vConfronto() {
   <div class="note">Il confronto usa la vista leggera (circa 4,5 chiamate per meta, vento compreso; 8 per i posti esposti), valida un'ora. La scheda completa di una meta si scarica solo quando la apri.</div>
   <p class="cap" style="margin-top:18px">Fonti: dati meteo Open-Meteo.com (CC BY 4.0), media dei modelli per la vista d'insieme.</p>`;
   $('#view').innerHTML = h;
-  const ag = MR.luoghiDati.aggiornamento(P2), st = $('#cStamp');
-  if (st) { st.classList.toggle('old', !!(ag && ag.vecchio)); st.innerHTML = `<i></i>vista leggera, ${ag && ag.vecchio ? 'dati delle ' : 'aggiornata alle '}${ora(ag ? ag.ora : Date.now())}`; }
   collegaConfronto(P2);
+}
+// Confronto sul telefono (14/12/2026, mockup approvato da Luca): tabella compatta con voto, temperature e pioggia;
+// la scritta «temporali» compare solo quando sono possibili o più (scelta di Luca: in montagna conta). Vento solo nella scheda.
+// Ogni cella apre la scheda della meta. Niente legenda e nota in fondo; «Aggiungi meta» sotto la tabella.
+function tabellaConfrontoTel(P2, D, temporali) {
+  const nomeG = g => g.rel === 0 ? 'Oggi' : g.rel === 1 ? 'Domani' : maiusc(giornoBreve(g.data));
+  const parolaTS = { nota: 'possibili', att: 'probabili', all: 'molto probabili' };
+  return `<div class="cmpw"><table class="cmp cmpm"><thead><tr><th class="dcol">Giorno</th>${P2.map((l, j) => `<th><div class="mht"><a href="${linkScheda(l)}">${esc(l.n)}</a><button class="x" data-rm="${j}" aria-label="Togli ${esc(l.n)} dal confronto">×</button></div></th>`).join('')}</tr></thead><tbody>
+  ${D.map(g => `<tr class="${g.rel === 3 ? 'sepd' : ''}"><th class="dcol" scope="row">${nomeG(g)}</th>${g.celle.map((c, j) => {
+    if (!c) return '<td><span class="cap cml">dati non arrivati</span></td>';
+    const lts = lvTS(temporali(P2[j], g.data)), piog = ok(c.prob) ? n0(c.prob) + '%' : '';
+    const etichetta = `${P2[j].n}, ${nomeG(g)}: voto ${c.voto} su 10, massima ${n0(c.tmax)}°, minima ${n0(c.tmin)}°${piog ? ', pioggia ' + piog : ''}${lts ? ', temporali ' + parolaTS[lts] : ''}${c.migliore ? ', migliore del giorno' : ''}. Apri la scheda`;
+    return `<td class="${c.migliore ? 'bestd' : ''}"><a class="cml" href="${linkScheda(P2[j])}" aria-label="${esc(etichetta)}"><b class="num">${su10(c.voto)}</b><span class="num cap">${n0(c.tmax)}°/${n0(c.tmin)}°${piog ? ' · ' + piog : ''}</span>${lts ? `<span class="badge l-${lts}">${LVSYM[lts]} temporali</span>` : ''}</a></td>`;
+  }).join('')}</tr>`).join('')}</tbody></table></div>
+  ${P2.length < MR.confronto.MAX ? `<div class="cmpagg">${cercaAggiungi()}</div>` : ''}
+  <p class="cap" style="margin-top:18px">Fonti: dati meteo Open-Meteo.com (CC BY 4.0), media dei modelli per la vista d'insieme.</p>`;
 }
 function cercaAggiungi() {
   return C.aggiungi ? `<div class="search" style="max-width:420px;text-align:left">${ic('i-cerca', 18)}<input id="cq" type="search" placeholder="Cerca una meta" aria-label="Cerca una meta da aggiungere" autocomplete="off" style="font-size:16px;min-height:44px;padding:9px 12px 9px 40px"><div class="drop" id="cdrop" role="group" aria-label="Risultati: premi uno per aggiungerlo"></div></div>`
@@ -1006,14 +1083,18 @@ function formeRegioni() {
   return M.forme;
 }
 async function vMappa() {
-  const vista = vistaAttuale, F = formeRegioni();
+  const vista = vistaAttuale, F = formeRegioni(), tel = telefono();
+  // telefono (14/12/2026, scelta di Luca): niente fascia «Notte», «Giornata» senza orario; il PC resta com'era
+  if (tel && M.fascia === 0) M.fascia = -1;
+  const fasceVis = tel ? FASCE_M.filter(([f]) => f !== 0).map(([f, t]) => [f, f < 0 ? 'Giornata' : t]) : FASCE_M;
+  if (!tel) chiudiPannello(false);
   const passato = M.rel < 0, perEff = M.per === 'pioggia' && passato ? 'pioggiaMm' : M.per;
   if (M.rel > MR.scheda.ULTIMO_DETTAGLIATO || passato) M.fascia = M.rel > MR.scheda.ULTIMO_DETTAGLIATO ? -1 : M.fascia;
   const giorni = MR.luoghiDati.giorniDisponibili().filter(g => g.rel >= -1 && g.rel <= 7);
   const chips = (giorni.length ? giorni : [{ rel: 0, etichetta: 'Oggi' }]).map(g => `<button class="mchip" data-mg="${g.rel}" aria-pressed="${g.rel === M.rel}">${esc(g.etichetta)}</button>`).join('');
-  const testa = `<div class="sech" style="margin-bottom:6px"><div><p class="cap" style="margin:0 0 4px">Italia · ${F.r.length} regioni · valori del capoluogo</p><h1>Dove farà più bello</h1></div><span class="stamp" id="mStamp"></span></div>
+  const testa = `<div class="sech" style="margin-bottom:6px"><div><p class="cap" style="margin:0 0 4px">Italia · ${F.r.length} regioni · valori del capoluogo</p><h1>Dove farà più bello</h1></div></div>
   <div class="mctl"><div class="days mdays" role="group" aria-label="Giorno">${chips}</div>
-  <div style="display:flex;flex-wrap:wrap;gap:8px"><span class="seg" role="group" aria-label="Fascia">${FASCE_M.map(([f, t]) => `<button data-mf="${f}" aria-pressed="${f === M.fascia}" ${M.rel > MR.scheda.ULTIMO_DETTAGLIATO && f >= 0 ? 'disabled title="fasce solo fino a dopodomani"' : ''}>${t}</button>`).join('')}</span>
+  <div style="display:flex;flex-wrap:wrap;gap:8px"><span class="seg" role="group" aria-label="Fascia">${fasceVis.map(([f, t]) => `<button data-mf="${f}" aria-pressed="${f === M.fascia}" ${M.rel > MR.scheda.ULTIMO_DETTAGLIATO && f >= 0 ? 'disabled title="fasce solo fino a dopodomani"' : ''}>${t}</button>`).join('')}</span>
   <span class="seg" role="group" aria-label="Valore">${['voto', 'temperatura', 'pioggia'].map(k => `<button data-mv="${k}" aria-pressed="${k === M.per}">${SCALE[k][0].split(' ')[0]}</button>`).join('')}</span></div></div>`;
   if (!$('#mapw')) $('#view').innerHTML = testa + `<div class="loadline"><span class="spin"></span>Scarico i ${F.r.length} capoluoghi (vista leggera, circa 3,5 chiamate ciascuno, valida un'ora)…</div>`;
   let cl, val;
@@ -1032,25 +1113,92 @@ async function vMappa() {
   if (!M.sel || !perReg[M.sel]) M.sel = cl.length ? cl[0].regione : F.r[0].n;
   const sel = perReg[M.sel];
   const fmt = v => !ok(v) ? '–' : M.per === 'temperatura' ? n0(v) : M.per === 'pioggia' && passato ? n1(v) : n0(v);
-  const telefono = $('.stage').clientWidth < 760, cr = telefono ? 21 : 14, cf = telefono ? 19 : 13;
+  const cr = tel ? 21 : 14, cf = tel ? 19 : 13;
+  M.ult = { perReg, passato };
   const svg = `<svg viewBox="-20 -20 ${F.w + 40} ${F.h + 40}" role="group" aria-label="Mappa delle regioni italiane colorata per ${sc[0].toLowerCase()}">${F.r.map(r => { const v = val[r.n]; return `<path class="rg ${r.n === M.sel ? 'sel' : ''}" data-reg="${esc(r.n)}" d="${r.d}" fill="${ok(v) ? RAMP[sc[3](v)] : 'var(--mr-sunken)'}" tabindex="0" role="button" aria-pressed="${r.n === M.sel}" aria-label="${esc(r.n)}: ${sc[0]} ${fmt(v)} ${sc[1]}"/>`; }).join('')}
   ${F.r.map(r => { const v = val[r.n], b = ok(v) ? sc[3](v) : 0; return `<g pointer-events="none"><circle cx="${r.x}" cy="${r.y}" r="${cr}" fill="var(--mr-surface)" stroke="${b >= 3 ? 'var(--mr-surface)' : 'var(--mr-ink-3)'}" stroke-width="1"/><text x="${r.x}" y="${r.y + cf * .35}" text-anchor="middle" font-size="${cf}" font-weight="700" fill="var(--mr-ink)">${fmt(v)}</text></g>`; }).join('')}</svg>`;
-  const vs = sel && sel.v;
   let h = testa + `<div class="mapgrid"><figure class="mapfig"><div class="mapw" id="mapw">${svg}<div class="tip" id="mtip"></div></div>
   <figcaption class="mleg"><span class="cap">${sc[0]} (${sc[1]})${M.per === 'pioggia' && !passato ? ': probabilità che piova' : ''}</span><span class="ramp">${RAMP.map((c, i) => `<span><i style="background:${c}"></i>${sc[2][i]}</span>`).join('')}</span><span class="cap">Il numero nel cerchio è il valore: il colore lo ripete, non lo sostituisce.</span></figcaption></figure>
-  <aside><section class="regp"><div class="sech" style="margin-bottom:6px"><h2 style="margin:0">${esc(M.sel)}</h2>${sel ? `<span class="cap">capoluogo ${esc(sel.luogo.n)}</span>` : ''}</div>
-  ${vs ? `<div class="kvrow"><div class="kv"><span class="cap">Voto</span><b class="num">${su10(vs.s.voto)}</b>${vs.s.motivi ? `<span class="cap motivi">${motiviVoto(vs.s.motivi, 2)}</span>` : ''}</div><div class="kv"><span class="cap">${M.fascia < 0 || M.rel > 2 ? 'Massima' : 'Media'}</span><b class="num">${n0(vs.temp)}°</b></div><div class="kv"><span class="cap">Pioggia</span><b class="num">${passato ? n1(vs.s.mm) + ' mm' : ok(vs.s.prob) ? n0(vs.s.prob) + '%' : n1(vs.s.mm) + ' mm'}</b></div></div>` : '<p class="cap">Dati del capoluogo non arrivati.</p>'}
-  <div class="seg" role="group" aria-label="Ordina" style="margin:12px 0 4px"><button data-mo="0" aria-pressed="${!M.ordine}">Per importanza</button><button data-mo="1" aria-pressed="${!!M.ordine}">Dal voto più alto</button></div>
-  <div id="mLuoghi"><div class="loadline" style="padding:10px 0"><span class="spin"></span>Luoghi della regione…</div></div></section>
-  <section style="margin-top:24px"><h2>Classifica</h2><p class="cap" style="margin:-6px 0 8px">Voto del capoluogo; a parità vince la temperatura.</p><ol class="rank">${cl.slice(0, 8).map((x, i) => `<li><button data-reg="${esc(x.regione)}" class="rkb ${x.regione === M.sel ? 'on' : ''}"><span class="cap num">${i + 1}</span><span class="rn">${esc(x.regione)}</span><b class="num">${su10(x.v.s.voto)}</b></button></li>`).join('')}</ol></section></aside></div>
+  <aside>${tel ? '' : `<section class="regp"><div class="sech" style="margin-bottom:6px"><h2 style="margin:0">${esc(M.sel)}</h2>${sel ? `<span class="cap">capoluogo ${esc(sel.luogo.n)}</span>` : ''}</div>
+  ${riepilogoRegione(sel, passato)}
+  ${ordinaLuoghi()}
+  <div id="mLuoghi">${attesaLuoghi()}</div></section>`}
+  <section style="margin-top:${tel ? 4 : 24}px"><h2>Classifica</h2><p class="cap" style="margin:-6px 0 8px">Voto del capoluogo; a parità vince la temperatura.</p><ol class="rank">${cl.slice(0, 8).map((x, i) => `<li><button data-reg="${esc(x.regione)}" class="rkb ${x.regione === M.sel ? 'on' : ''}"><span class="cap num">${i + 1}</span><span class="rn">${esc(x.regione)}</span><b class="num">${su10(x.v.s.voto)}</b></button></li>`).join('')}</ol></section></aside></div>
   <p class="cap" style="margin-top:18px">Fonti: dati meteo Open-Meteo.com (CC BY 4.0), vista leggera con 7 modelli · confini regionali ISTAT.</p>`;
   const sx = $('.mdays') ? $('.mdays').scrollLeft : 0;
   $('#view').innerHTML = h;
   if ($('.mdays')) $('.mdays').scrollLeft = sx;
-  const ag = MR.luoghiDati.aggiornamento(cl.map(x => x.luogo)), st = $('#mStamp');
-  if (st && ag) st.innerHTML = `<span class="stamp ${ag.vecchio ? 'old' : ''}"><i></i>vista d'insieme, ${ag.vecchio ? 'dati delle ' : 'aggiornata alle '}${ora(ag.ora)}</span>`;
+  // scritta «vista d'insieme, aggiornata alle…» tolta il 13/12/2026 (mockup approvato da Luca)
   collegaMappa();
+  if (!tel) luoghiRegione();
+  else if ($('#msheet')) apriPannello(M.sel); // ridisegno col pannello aperto (es. telefono girato): resta aperto e si aggiorna
+}
+function riepilogoRegione(sel, passato) {
+  const vs = sel && sel.v;
+  return vs ? `<div class="kvrow"><div class="kv"><span class="cap">Voto</span><b class="num">${su10(vs.s.voto)}</b>${vs.s.motivi ? `<span class="cap motivi">${motiviVoto(vs.s.motivi, 2)}</span>` : ''}</div><div class="kv"><span class="cap">${M.fascia < 0 || M.rel > 2 ? 'Massima' : 'Media'}</span><b class="num">${n0(vs.temp)}°</b></div><div class="kv"><span class="cap">Pioggia</span><b class="num">${passato ? n1(vs.s.mm) + ' mm' : ok(vs.s.prob) ? n0(vs.s.prob) + '%' : n1(vs.s.mm) + ' mm'}</b></div></div>` : '<p class="cap">Dati del capoluogo non arrivati.</p>';
+}
+const ordinaLuoghi = () => `<div class="seg" role="group" aria-label="Ordina" style="margin:12px 0 4px"><button data-mo="0" aria-pressed="${!M.ordine}">Per importanza</button><button data-mo="1" aria-pressed="${!!M.ordine}">Dal voto più alto</button></div>`;
+const attesaLuoghi = () => '<div class="loadline" style="padding:10px 0"><span class="spin"></span>Luoghi della regione…</div>';
+
+// Mappa sul telefono (14/12/2026, mockup approvato da Luca): un tocco su una regione o sulla classifica apre un pannello dal basso
+// con i suoi posti. Sta sopra la barra in basso, che resta usabile (scelta di Luca). Si chiude con ×, con Esc, toccando fuori
+// o trascinandolo in giù; il fuoco resta dentro finché è aperto e poi torna dove era. È agganciato a <body> perché dentro
+// la pagina un elemento «fisso» seguirebbe il contenuto e non lo schermo.
+function segnaSelezione() {
+  document.querySelectorAll('#view path.rg').forEach(p => { const on = p.dataset.reg === M.sel; p.classList.toggle('sel', on); p.setAttribute('aria-pressed', on); });
+  document.querySelectorAll('#view .rkb').forEach(b => b.classList.toggle('on', b.dataset.reg === M.sel));
+}
+function apriPannello(reg, da) {
+  M.sel = reg; segnaSelezione();
+  const ult = M.ult || {}, sel = ult.perReg && ult.perReg[reg];
+  let o = $('#msheet'); const nuovo = !o;
+  if (nuovo) {
+    M.daDove = da || null;
+    o = document.createElement('div'); o.id = 'msheet'; o.className = 'msh-ovl entra';
+    document.body.appendChild(o);
+    document.documentElement.classList.add('msh-aperto');
+    document.addEventListener('keydown', tastiPannello, true);
+  }
+  const nav = $('.tabbar');
+  o.style.setProperty('--navh', (nav && nav.offsetParent ? Math.round(nav.getBoundingClientRect().height) : 0) + 'px');
+  o.innerHTML = `<div class="msh" role="dialog" aria-modal="true" aria-labelledby="mshT" tabindex="-1">
+  <div class="msh-grip"><div class="msh-t"><div><h2 id="mshT">${esc(reg)}</h2>${sel ? `<span class="cap">capoluogo ${esc(sel.luogo.n)}</span>` : ''}</div><button class="x" data-mchiudi="1" aria-label="Chiudi i posti di ${esc(reg)}">×</button></div></div>
+  <div class="msh-corpo">${riepilogoRegione(sel, ult.passato)}${ordinaLuoghi()}<div id="mLuoghi">${attesaLuoghi()}</div></div></div>`;
+  collegaPannello(o);
+  if (nuovo) requestAnimationFrame(() => requestAnimationFrame(() => o.classList.remove('entra')));
+  o.querySelector('[data-mchiudi]').focus({ preventScroll: true });
   luoghiRegione();
+}
+function chiudiPannello(fuoco) {
+  const o = $('#msheet'); if (!o) return;
+  o.remove(); document.documentElement.classList.remove('msh-aperto');
+  document.removeEventListener('keydown', tastiPannello, true);
+  if (fuoco) { const t = M.daDove && document.contains(M.daDove) ? M.daDove : document.querySelector(`#view [data-reg="${CSS.escape(M.sel || '')}"]`); if (t) t.focus({ preventScroll: true }); }
+  M.daDove = null;
+}
+function tastiPannello(e) {
+  const o = $('#msheet'); if (!o) return;
+  if (e.key === 'Escape') { e.preventDefault(); chiudiPannello(true); return; }
+  if (e.key !== 'Tab') return;
+  const f = [...o.querySelectorAll('button,a[href]')].filter(x => !x.disabled && x.offsetParent), a = f[0], z = f[f.length - 1];
+  if (!a) return;
+  if (!o.contains(document.activeElement)) { e.preventDefault(); a.focus(); }
+  else if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+  else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+}
+function collegaPannello(o) {
+  o.onclick = e => {
+    if (e.target === o) { chiudiPannello(true); return; } // tocco fuori dal pannello
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.mchiudi) chiudiPannello(true);
+    else if (b.dataset.mo !== undefined) { M.ordine = +b.dataset.mo; o.querySelectorAll('[data-mo]').forEach(x => x.setAttribute('aria-pressed', x.dataset.mo === b.dataset.mo)); luoghiRegione(); }
+  };
+  // trascinare in giù la parte alta del pannello lo chiude (oltre 80 px), altrimenti torna su
+  const g = o.querySelector('.msh-grip'), sh = o.querySelector('.msh');
+  let y0 = null, dy = 0;
+  g.onpointerdown = e => { if (e.target.closest('button')) return; y0 = e.clientY; dy = 0; sh.style.transition = 'none'; g.setPointerCapture(e.pointerId); };
+  g.onpointermove = e => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); sh.style.transform = `translateY(${dy}px)`; };
+  g.onpointerup = g.onpointercancel = () => { if (y0 === null) return; y0 = null; sh.style.transition = ''; if (dy > 80) chiudiPannello(true); else sh.style.transform = ''; };
 }
 async function luoghiRegione() {
   const vista = vistaAttuale, reg = M.sel, el = () => $('#mLuoghi');
@@ -1074,13 +1222,14 @@ function collegaMappa() {
     else if (d.mf !== undefined) { M.fascia = +d.mf; vMappa(); }
     else if (d.mv) { M.per = d.mv; vMappa(); }
     else if (d.mo !== undefined) { M.ordine = +d.mo; v.querySelectorAll('[data-mo]').forEach(x => x.setAttribute('aria-pressed', x.dataset.mo === d.mo)); luoghiRegione(); }
-    else if (d.reg) { M.sel = d.reg; vMappa(); }
+    else if (d.reg) { if (telefono()) apriPannello(d.reg, b); else { M.sel = d.reg; vMappa(); } }
   };
-  v.onkeydown = e => { const p = e.target.closest && e.target.closest('path.rg'); if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); M.sel = p.dataset.reg; vMappa(); } };
+  v.onkeydown = e => { const p = e.target.closest && e.target.closest('path.rg'); if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (telefono()) apriPannello(p.dataset.reg, p); else { M.sel = p.dataset.reg; vMappa(); } } };
   const w = $('#mapw');
   if (w) {
     w.onmousemove = e => {
       const p = e.target.closest && e.target.closest('path.rg'), t = $('#mtip'); if (!t) return;
+      if (telefono()) { t.style.display = 'none'; return; } // sul telefono i dati della regione stanno nel pannello dal basso
       if (!p) { t.style.display = 'none'; return; }
       const r = MR.luoghiDati.valore(MR.luoghiDati.capoluoghi('IT').find(c => c.r === p.dataset.reg), M.rel, M.fascia), wr = w.getBoundingClientRect();
       t.innerHTML = `<b>${esc(p.dataset.reg)}</b>${r ? `<dl><dt>Voto</dt><dd>${r.s.voto}/10</dd><dt>Temperatura</dt><dd>${n0(r.temp)}°</dd><dt>Pioggia</dt><dd>${M.rel < 0 ? n1(r.s.mm) + ' mm' : ok(r.s.prob) ? n0(r.s.prob) + '%' : n1(r.s.mm) + ' mm'}</dd><dt>Cielo</dt><dd>${esc(nomeSimbolo(r.s.simbolo))}</dd></dl>` : '<br>dati non arrivati'}`;
@@ -1094,6 +1243,7 @@ function collegaMappa() {
 let vistaAttuale = 0;
 function instrada() {
   vistaAttuale++;
+  chiudiPannello(false); // il pannello dal basso della Mappa non segue nelle altre pagine
   const h = location.hash.replace(/^#/, '') || 'home';
   const [vista, codice] = h.split('/');
   disegnaNav(vista === 'scheda' ? 'home' : vista);
@@ -1116,7 +1266,10 @@ function instrada() {
   instrada.giaAvviata = true;
 }
 let ridisegno = null;
-window.addEventListener('resize', () => { clearTimeout(ridisegno); ridisegno = setTimeout(() => { if (location.hash === '#mappa' && $('#mapw')) vMappa(); if (S.v && location.hash.startsWith('#scheda')) { disegnaGrafici(); disegnaProfilo(MR.scheda.giorno(S.l, S.v, S.rel)); } }, 150); });
+let eraTelefono = telefono();
+let navigatoDentro = false;
+window.addEventListener('hashchange', () => { navigatoDentro = true; });
+window.addEventListener('resize', () => { clearTimeout(ridisegno); ridisegno = setTimeout(() => { const tel = telefono(), cambiato = tel !== eraTelefono; eraTelefono = tel; if (cambiato && (location.hash === '' || location.hash === '#' || location.hash === '#home')) vHome(); if (cambiato && location.hash.startsWith('#scheda')) disegnaScheda(); if (location.hash === '#mappa' && $('#mapw')) vMappa(); if (cambiato && location.hash === '#confronto') vConfronto(); if (S.v && location.hash.startsWith('#scheda')) { disegnaGrafici(); disegnaProfilo(MR.scheda.giorno(S.l, S.v, S.rel)); } }, 150); });
 window.addEventListener('hashchange', instrada);
 // con <base href="../"> un link "#…" porterebbe alla cartella sopra: i collegamenti interni cambiano solo l'ancora di questa pagina
 document.addEventListener('click', e => {

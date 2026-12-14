@@ -164,7 +164,7 @@ table.t thead th{font-weight:600;color:var(--mr-ink-2);border-bottom:1px solid v
  .cols{grid-template-columns:1fr}
 }
 @container app (max-width:760px){
- .app{grid-template-columns:1fr}
+ .app{grid-template-columns:1fr;grid-template-rows:1fr auto} /* 14/12/2026: il contenuto prende lo spazio libero, la barra resta in fondo anche nelle pagine corte */
  .side{display:none}
  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:sticky;bottom:0;background:var(--mr-surface);border-top:1px solid var(--mr-line);z-index:40}
  .tabbar a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 10px;font-size:12px;text-decoration:none;color:var(--mr-ink-3);min-height:58px}
@@ -450,3 +450,123 @@ html,body{overflow-x:clip}
 .rcitta{position:relative;width:0;height:0}
 .rcitta i{position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
 .rcitta span{position:absolute;left:6px;top:-8px;white-space:nowrap;font:600 11px/1 var(--mr-font,inherit);color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000}
+
+/* Radar (13/12/2026, mockup approvato da Luca): fascia dei comandi più bassa, così la mappa si allunga;
+   nel riquadro dell'ora solo giorno e ora ("misurato · ultimo" / "previsto" tolti; il testo resta per i lettori di schermo) */
+.rplayer{padding:4px 12px}
+.rslw{padding:14px 0 10px}
+.rora .rtipo{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;padding:0}
+
+/* ---- telefono dal mockup approvato da Luca (14/12/2026) ---- */
+.solo-tel{display:none}
+@container app (max-width:760px){
+ .solo-pc{display:none!important}
+ .solo-tel{display:revert}
+ /* Pianifica: un riquadro per meta con 4 giorni */
+ .mcards{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+ .mcard{display:block;background:var(--mr-surface);border:1px solid var(--mr-line);border-radius:12px;padding:10px 12px 8px;color:var(--mr-ink);text-decoration:none;box-shadow:0 1px 3px rgba(20,48,60,.08)}
+ .mcard:focus-visible{outline:3px solid var(--mr-accent);outline-offset:2px}
+ .mct{display:flex;gap:10px;align-items:flex-start}.mcn{flex:1;min-width:0}.mct .nm{font-weight:600;font-size:17px}.mct>svg:last-child{color:var(--mr-ink-3);margin-top:2px}
+ .mcg{display:grid;grid-template-columns:repeat(4,1fr);margin-top:8px;border-top:1px solid var(--mr-line-soft)}
+ .mcc{display:flex;flex-direction:column;gap:2px;padding:6px 4px 2px}
+ .ml{font-size:12px;font-weight:600;color:var(--mr-ink-2)}
+ .mcv{display:flex;flex-direction:column;padding:2px 4px;border:2px solid transparent;border-radius:4px;min-height:40px}
+ .mcv b{font:600 17px/1.1 var(--mr-font-num)}.mcv small{font-size:12px;color:var(--mr-ink-3)}
+ .mcv.bestd{border-color:var(--mr-ink)}
+ /* Preferiti: riquadri separati, maniglia a sinistra, menu «⋯» a destra */
+ .pfl{border:0;background:transparent;display:grid;gap:12px}
+ .pf{grid-template-columns:32px minmax(0,1fr) 44px;gap:4px 8px;background:var(--mr-surface);border:1px solid var(--mr-line);border-radius:12px;padding:10px 6px 12px 4px;position:relative;touch-action:pan-y}
+ .pf:last-child{border-bottom:1px solid var(--mr-line)}
+ .pf .ord,.pf .pfa{display:none}
+ .pf .pfn{grid-column:2;grid-row:1}.pf .pfd{grid-column:2/-1;grid-row:2}
+ .pf .mani{grid-column:1;grid-row:1/3;align-self:center;width:32px;height:48px;border:0;background:none;color:var(--mr-ink-3);cursor:grab;touch-action:none;display:grid;place-items:center;border-radius:8px}
+ .pf.trascina{z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:.95}
+ .pfm{grid-column:3;grid-row:1;position:relative;justify-self:end}
+ .ib3{width:44px;height:44px;border:0;background:none;border-radius:22px;color:var(--mr-ink-2);display:grid;place-items:center;cursor:pointer}
+ .ib3[aria-expanded=true]{background:var(--mr-sunken)}
+ .pmenu{position:absolute;right:0;top:46px;z-index:20;min-width:190px;background:var(--mr-surface);border:1px solid var(--mr-line);border-radius:12px;box-shadow:var(--mr-shadow-pop);padding:6px;display:flex;flex-direction:column}
+ .pmenu button{text-align:left;min-height:44px;padding:0 12px;border:0;background:none;border-radius:8px;font:inherit;color:var(--mr-ink);cursor:pointer}
+ .pmenu button:hover,.pmenu button:focus-visible{background:var(--mr-sunken)}
+ .pmenu button:disabled{color:var(--mr-ink-3);opacity:.6;cursor:default}
+ .pmenu button[data-del]{color:#a3361b}
+}
+/* Scheda sul telefono (14/12/2026): barra in alto con freccia e due pulsanti tondi; fila dei giorni su una riga che scorre */
+@container app (max-width:760px){
+ .tbar{display:flex;align-items:center;gap:6px;margin:-6px -8px 4px}
+ .tbar .crumb{flex:1;min-width:0;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .tbar .acts{flex:none;gap:6px}
+ .indietro{flex:none;width:44px;height:44px;border:0;background:none;border-radius:22px;color:inherit;display:grid;place-items:center;cursor:pointer}
+ .daysw{margin:0 calc(-1*var(--px))}
+ .daysw .days{display:flex;overflow-x:auto;gap:6px;padding:10px var(--px) 6px;scrollbar-width:none;scroll-snap-type:none}
+ .daysw .days::-webkit-scrollbar{display:none}
+ .daysw .day{flex:0 0 64px;justify-content:flex-start}
+ .daysw .dsep{display:block;flex:0 0 2px;margin:6px 1px}
+ .daysw .day .k.kf{display:block}.daysw .day .k{font-size:10px}
+ .daysw .day .tt{flex-direction:row;gap:4px}
+}
+/* Radar sul telefono (14/12/2026, mockup approvato da Luca): titolo e «Vai a» sulla stessa riga, etichette su una riga,
+   mappa da bordo a bordo, comandi compatti in basso (pulsanti alti 32: scelta di Luca), niente «Legenda e fonti»
+   (le fonti restano nell'angolo della mappa) */
+@container app (max-width:760px){
+ #view.vradar{padding-bottom:0}
+ #view.vradar>.sech{margin-bottom:4px!important;min-height:40px;display:flex;align-items:center;padding-right:150px}
+ #view.vradar .rbarrasu{margin:6px 0 8px;display:block}
+ #view.vradar .rvai{position:absolute;top:var(--pt);right:var(--px);z-index:6}
+ #view.vradar .rvai select{min-height:40px;max-width:140px;background:var(--mr-surface)}
+ #view.vradar .rlivelli{flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:none;margin:0}
+ #view.vradar .rlivelli::-webkit-scrollbar{display:none}
+ #view.vradar .rlivelli .mchip{flex:none;min-height:32px;padding:4px 12px;font-size:14px}
+ #view.vradar .rmapw{margin:0 calc(-1*var(--px));border-radius:0;border-left:0;border-right:0}
+ #view.vradar .rmappa{min-height:240px}
+ #view.vradar .rplayer{margin:0 calc(-1*var(--px));border-radius:0;border:0;padding:2px var(--px) 6px;gap:6px 8px}
+ #view.vradar .rplayer .rslw{padding:14px 0 8px}
+ #view.vradar .rplayer .rctl2{display:contents}
+ #view.vradar .rplayer .btn{min-height:32px;height:32px;padding:0 12px}
+ #view.vradar .rplayer #rIndietro,#view.vradar .rplayer #rAvanti{min-width:48px}
+ #view.vradar .rplayer #rPlay{min-width:112px}
+ #view.vradar .rplayer #rAdesso{margin-left:auto;min-width:112px;justify-content:center}
+ #view.vradar .rplayer .rctl2 .rsel{flex:1 1 100%;justify-content:flex-end}
+ #view.vradar .rplayer .rsel select{min-height:32px;height:32px;padding:0 6px}
+ #view.vradar .rlegd{display:none}
+}
+/* Mappa sul telefono (14/12/2026, mockup approvato da Luca): giorni su una riga che scorre, fasce e valori a tutta larghezza;
+   i posti della regione stanno nel pannello dal basso (sotto) */
+@container app (max-width:760px){
+ .mctl{gap:8px;margin:10px 0 14px}
+ .mctl .seg{display:flex;flex-wrap:nowrap;width:100%}
+ .mctl .seg button{flex:1 1 0;min-width:0;padding:6px 4px}
+ .mdays{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+ .mdays::-webkit-scrollbar{display:none}
+}
+/* pannello dal basso: agganciato a <body>, fuori dalla pagina, quindi regole valide ovunque; esiste solo sul telefono */
+.msh-ovl{position:fixed;left:0;right:0;top:0;bottom:var(--navh,0px);z-index:90;background:rgba(8,20,30,.45);display:flex;flex-direction:column;justify-content:flex-end;transition:background .22s}
+.msh{background:var(--mr-surface);color:var(--mr-ink);border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.3);max-height:72%;display:flex;flex-direction:column;transition:transform .22s ease-out;outline:none}
+.msh-ovl.entra{background:transparent}.msh-ovl.entra .msh{transform:translateY(100%)}
+.msh-grip{padding:6px 16px 6px;touch-action:none;cursor:grab;border-bottom:1px solid var(--mr-line-soft)}
+.msh-grip::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--mr-line);margin:0 auto 8px}
+.msh-t{display:flex;align-items:flex-start;gap:8px}.msh-t>div{flex:1;min-width:0}.msh-t h2{margin:0}
+.msh-t .x{width:44px;height:44px;margin:-6px -10px 0 0}
+.msh-corpo{overflow-y:auto;overscroll-behavior:contain;padding:12px 16px 16px}
+.msh .rec:last-child{border-bottom:0}
+html.msh-aperto{overflow:hidden}
+@media (prefers-reduced-motion:reduce){.msh,.msh-ovl{transition:none}}
+/* Confronto sul telefono (14/12/2026, mockup approvato da Luca): tabella compatta, ogni cella apre la scheda */
+.verdict .cap.solo-tel{display:none} /* «.verdict .cap» la mostrerebbe anche sul PC */
+@container app (max-width:760px){
+ .verdict .cap.solo-tel{display:block}
+ #view .verdict{font-size:16px;margin:4px 0 12px}
+ .cmpm{min-width:0;width:100%}
+ .cmpm .dcol{min-width:64px;width:64px;padding:8px 6px;font-size:14px;vertical-align:middle}
+ .cmpm td,.cmpm thead th:not(.dcol){min-width:88px;padding:0}
+ .cmpm thead th:not(.dcol){padding:8px 4px 8px 8px}
+ .mht{display:flex;flex-direction:column}
+ .mht a{font-weight:600;font-size:14px;line-height:1.25;color:var(--mr-ink);text-decoration:none;overflow-wrap:break-word}
+ .mht .x{order:-1;align-self:flex-end;width:36px;height:28px;font-size:20px;margin:-4px -2px 0 0}
+ .cmpm thead th:not(.dcol){padding:6px 6px 8px 8px}
+ .cml{display:flex;flex-direction:column;gap:2px;padding:8px;min-height:58px;color:var(--mr-ink);text-decoration:none}
+ a.cml:focus-visible{outline:3px solid var(--mr-accent);outline-offset:-3px}
+ .cml b{font:600 20px/1.1 var(--mr-font-num)}
+ .cml .cap{font-size:12px;white-space:nowrap}
+ .cml .badge{font-size:11px;padding:0 4px;align-self:flex-start;white-space:nowrap;margin-top:2px}
+ .cmpagg{margin-top:12px;position:relative;z-index:30}
+}
